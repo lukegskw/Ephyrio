@@ -34,6 +34,10 @@ struct DebugPlayerPanel: View {
                     Button { player.next() } label: { Image(systemName: "forward.fill") }
                 }
                 .buttonStyle(.bordered)
+                // Lets you finish a track in seconds, to check that the server counts the play.
+                Button("Jump to 5 s before the end") { Task { await player.seek(to: max(player.duration - 5, 0)) } }
+                    .font(.footnote)
+                    .buttonStyle(.borderless)
             }
 
             if let error = player.error {

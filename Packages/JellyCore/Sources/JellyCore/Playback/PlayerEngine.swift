@@ -49,6 +49,9 @@ public final class PlayerEngine {
     /// Changes whenever the playback position jumps instead of flowing (new track, seek, restart, replay). The lock
     /// screen watches it to resync its own clock; ordinary ticks of `elapsed` do not change it.
     public private(set) var positionEpoch = 0
+    /// Identifies the track being played: new for every track that starts (including a repeat or a replay), unchanged
+    /// by pause, resume and seek, nil when nothing is playing. It doubles as the server's `PlaySessionId`.
+    public private(set) var playSessionID: String?
 
     @ObservationIgnored private let backend: PlaybackBackend
     @ObservationIgnored private let session: AudioSessionController?
@@ -137,6 +140,7 @@ public final class PlayerEngine {
         backend.stop()
         session?.deactivate()
         resumeAfterInterruption = false
+        playSessionID = nil
         queueState.clear()
         isPlaying = false
         isBuffering = false
@@ -176,6 +180,7 @@ public final class PlayerEngine {
             } else {
                 backend.stop()
                 session?.deactivate()
+                playSessionID = nil
                 isPlaying = false
                 isBuffering = false
                 elapsed = 0
@@ -223,6 +228,7 @@ public final class PlayerEngine {
             if let url = streamURL(track) {
                 queueState.jump(to: candidate)
                 positionEpoch += 1
+                playSessionID = UUID().uuidString
                 elapsed = 0
                 duration = track.duration
                 error = nil
@@ -239,6 +245,7 @@ public final class PlayerEngine {
         // Nothing playable from here on.
         isPlaying = false
         isBuffering = false
+        playSessionID = nil
         backend.stop()
         session?.deactivate()
     }
@@ -269,6 +276,7 @@ public final class PlayerEngine {
             guard let next = queueState.indexAfterCurrent(automatic: true) else { return }
             queueState.jump(to: next)
             positionEpoch += 1
+            playSessionID = UUID().uuidString
             elapsed = 0
             duration = currentTrack?.duration ?? 0
             error = nil
@@ -283,6 +291,7 @@ public final class PlayerEngine {
                 isBuffering = false
                 elapsed = 0
                 positionEpoch += 1
+                playSessionID = nil
                 needsReload = true
                 session?.deactivate()   // the music ended: let other apps have the audio back
             }
@@ -306,6 +315,7 @@ public final class PlayerEngine {
                 isPlaying = false
                 isBuffering = false
                 needsReload = true
+                playSessionID = nil
                 backend.stop()
                 session?.deactivate()
             }

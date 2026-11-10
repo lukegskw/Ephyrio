@@ -90,3 +90,60 @@ import Testing
         print("[live] done; signing out.")
     }
 }
+
+/// Opt-in, like the other live tests: sends real playback reports to your server (no audio is played) and then asks the
+/// server which sessions exist, to prove it registered "playing", "paused" and "stopped". Approve the printed Quick
+/// Connect code in Jellyfin. Run: `JELLYBEAT_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore
+/// --filter serverRegistersPlaybackReports`.
+@MainActor @Suite struct PlaybackReportLiveTests {
+    @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"),
+          .timeLimit(.minutes(5)))
+    func serverRegistersPlaybackReports() async throws {
+        let address = try #require(liveServerAddress)
+        let discovered = try await ServerDiscovery().discover(address)
+        print("\n[live] Server: \(discovered.info.serverName) \(discovered.info.version)")
+
+        let store = InMemorySecretStore()
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat report test")
+        let auth = AuthService(store: store, client: client)
+        let challenge = try await auth.startQuickConnect(on: discovered.url)
+        print("[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")
+        let session = try await auth.completeQuickConnect(challenge, pollInterval: .seconds(2), timeout: .seconds(120))
+        defer { Task { await auth.signOut() } }
+
+        let track = try #require(try await LibraryClient(session: session, client: client).randomTracks(limit: 1).first)
+        print("[live] reporting playback of: \(track.artistName) - \(track.title)")
+
+        let reporter = PlaybackReportClient(session: session, client: client)
+        let requester = AuthenticatedRequester(session: session, client: client, urlSession: .shared)
+        let playSession = UUID().uuidString
+        func info(position: Double, paused: Bool) -> PlaybackReportInfo {
+            PlaybackReportInfo(itemID: track.id, playSessionID: playSession, positionTicks: PlaybackReportInfo.ticks(fromSeconds: position),
+                               isPaused: paused, playMethod: .directPlay, repeatMode: .off, isShuffled: false)
+        }
+        /// Our own session as the server sees it right now.
+        func mySession() async throws -> SessionInfoDto? {
+            let url = try #require(requester.url(path: "/Sessions", query: [("deviceId", client.deviceId)]))
+            let data = try await requester.send(requester.request(url: url, method: "GET"))
+            return try JellyfinJSON.decoder().decode([SessionInfoDto].self, from: data).first { $0.deviceID == client.deviceId }
+        }
+
+        try await reporter.send(.started(info(position: 0, paused: false)))
+        let playing = try await mySession()
+        print("[live] after start: now playing = \(playing?.nowPlayingItem?.name ?? "nothing"), paused = \(String(describing: playing?.playState?.isPaused))")
+        #expect(playing?.nowPlayingItem?.id == track.id, "the dashboard should show the track as playing")
+        #expect(playing?.playState?.isPaused == false)
+
+        try await reporter.send(.progress(info(position: 12, paused: true)))
+        let paused = try await mySession()
+        print("[live] after pause: paused = \(String(describing: paused?.playState?.isPaused)), position = \(String(describing: paused?.playState?.positionTicks))")
+        #expect(paused?.playState?.isPaused == true)
+        #expect(paused?.playState?.positionTicks == PlaybackReportInfo.ticks(fromSeconds: 12))
+
+        try await reporter.send(.stopped(info(position: 12, paused: false)))
+        let stopped = try await mySession()
+        print("[live] after stop: now playing = \(stopped?.nowPlayingItem?.name ?? "nothing")")
+        #expect(stopped?.nowPlayingItem == nil, "the session should no longer show a playing track")
+        print("[live] done; signing out.")
+    }
+}

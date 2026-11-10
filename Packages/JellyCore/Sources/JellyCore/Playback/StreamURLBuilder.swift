@@ -55,6 +55,13 @@ public struct StreamURLBuilder: Sendable {
         return components.url
     }
 
+    /// What the dashboard should say about this track: untouched file in a format the player takes as is, or a
+    /// transcode. An estimate (the server decides in the end): a capped bitrate is reported as a transcode.
+    public static func playMethod(for track: Track, quality: StreamQuality) -> ReportedPlayMethod {
+        guard quality == .original, let container = track.container?.lowercased() else { return .transcode }
+        return directPlayContainers.contains(container) ? .directPlay : .transcode
+    }
+
     /// The URL as text with the access token hidden, safe for logs.
     public static func redacted(_ url: URL) -> String {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "<invalid url>" }

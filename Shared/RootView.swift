@@ -29,7 +29,7 @@ private struct SignedInPlaceholder: View {
             Text("The library arrives with the tab shell (P3.1).")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Button("Sign out") { Task { await auth.signOut() } }
+            Button("Sign out") { Task { await AppEnvironment.shared.signOut() } }
                 .buttonStyle(.bordered)
             #if DEBUG
             DebugPlayerPanel()

@@ -13,6 +13,15 @@ final class AppEnvironment {
     /// Keep these alive for the whole process: they publish "now playing" and answer the remote controls.
     let nowPlaying: NowPlayingService
     let remoteCommands: RemoteCommandService
+    /// Tells the server what is playing (dashboard session, play counts).
+    let reporter: PlaybackReporter
+
+    /// Signs out cleanly: playback stops and the server is told, and only then does the session (token) go away.
+    func signOut() async {
+        player.stop()
+        await reporter.flush()
+        await auth.signOut()
+    }
 
     /// A library reader for the signed-in user, or nil when signed out.
     func libraryClient() -> LibraryClient? {
@@ -51,6 +60,15 @@ final class AppEnvironment {
                 return await ArtworkLoader(session: session, client: client).data(for: image)
             },
             makeArtwork: NowPlayingArtwork.make
+        )
+        reporter = PlaybackReporter(
+            engine: player,
+            playMethod: { [network] track in
+                StreamURLBuilder.playMethod(for: track, quality: settings.quality(for: network.kind))
+            },
+            sender: { [auth, client] in
+                auth.session.map { PlaybackReportClient(session: $0, client: client) }
+            }
         )
         remoteCommands = RemoteCommandService(engine: player) { [auth, client, player] track, wanted in
             guard let session = auth.session else { return }
