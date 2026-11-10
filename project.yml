@@ -108,3 +108,13 @@ schemes:
     test:
       targets:
         - JellyBeatTests-iOS
+  # Declared explicitly so the schemes are shared files: Xcode's automatic schemes are per-user and can disappear
+  # (or stay hidden) after the project is regenerated on another machine.
+  JellyBeat-tvOS:
+    build:
+      targets:
+        JellyBeat-tvOS: all
+  JellyBeat-macOS:
+    build:
+      targets:
+        JellyBeat-macOS: all
