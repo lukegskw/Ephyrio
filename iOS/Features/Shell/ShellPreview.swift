@@ -1,0 +1,48 @@
+#if DEBUG
+import SwiftUI
+import JellyCore
+
+/// Local, silent fixtures for previews and opt-in UI tests. Never signs in or creates AppEnvironment.
+struct ShellPreview: View {
+    @State private var player: PlayerEngine
+    @State private var signedOut = false
+
+    init(queued: Bool) { _player = State(initialValue: Self.player(queued: queued)) }
+
+    var body: some View {
+        if signedOut {
+            Text("Signed out").jellyBeatTheme()
+        } else {
+            AppShell(player: player, playMix: {
+                player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
+                return true
+            }, signOut: {
+                player.stop()
+                signedOut = true
+            })
+            .environment(\.artworkStore, ComponentPreviewData.artwork)
+        }
+    }
+
+    static func player(queued: Bool) -> PlayerEngine {
+        let backend = PreviewPlaybackBackend()
+        let player = PlayerEngine(backend: backend) { _ in URL(string: "https://preview.invalid/audio") }
+        if queued {
+            player.play(ComponentPreviewData.tracks)
+            backend.onEvent?(.timeChanged(elapsed: 94, duration: 222))
+        }
+        return player
+    }
+}
+
+@MainActor
+private final class PreviewPlaybackBackend: PlaybackBackend {
+    var onEvent: (@MainActor (PlaybackEvent) -> Void)?
+    func load(current: URL, next: URL?, autoplay: Bool) {}
+    func setNext(_ url: URL?) {}
+    func play() {}
+    func pause() {}
+    func seek(to seconds: TimeInterval) async {}
+    func stop() {}
+}
+#endif

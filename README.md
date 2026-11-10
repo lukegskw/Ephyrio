@@ -3,8 +3,9 @@
 A native music player for a self-hosted [Jellyfin](https://jellyfin.org) server, for iPhone, CarPlay, Apple TV and Mac.
 Swift 6, SwiftUI, one shared Swift package (`Packages/JellyCore`).
 
-**Status:** early development. Sign-in, streaming, the playback engine, lock-screen controls and server reporting work;
-the library screens, CarPlay, the tvOS and Mac interfaces do not exist yet. See `PLAN.md` ("0.1 Current state") for exactly
+**Status:** early development. Sign-in, streaming, the playback engine, lock-screen controls and server reporting work.
+iOS has four tabs, a persistent mini-player and a starter Home action that plays a shuffled mix. The full library screens,
+CarPlay, and the tvOS and Mac interfaces do not exist yet. See `PLAN.md` ("0.1 Current state") for exactly
 where things stand and what to do next.
 
 ## Start
@@ -30,3 +31,8 @@ Quick Connect). Both `http://` and `https://` servers work.
 
 Tests against a real server are opt-in and need you to approve a Quick Connect code; see `PLAN.md` ("Live tests").
 No server address, username, password or token is ever stored in the repository.
+
+The iOS scheme also runs UI tests for navigation and the mini-player using a silent local backend, without a server or
+Keychain access. SwiftUI previews for the shell are in `iOS/Features/Shell/`; shared component previews and their usage
+are documented in `docs/design/COMPONENTS.md`. The DEBUG-only `--ui-testing-shell` launch argument opens the local shell
+fixture (`--empty-queue` starts it empty); Release builds always use normal onboarding and authentication.

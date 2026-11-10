@@ -2,9 +2,8 @@
 import SwiftUI
 import JellyCore
 
-/// Temporary developer aid, compiled into DEBUG builds only: lets you start real music from the server to check
-/// the audio session (lock screen, interruptions, headphones) before the library screens exist (Phase 3).
-/// Delete it when the real player UI lands (P3.1/P3.7).
+/// Temporary TV developer aid, compiled into DEBUG builds only. The iOS app now uses AppShell/MiniPlayer;
+/// the TV keeps its real-server playback controls until the Phase 5 interface replaces them.
 struct DebugPlayerPanel: View {
     @State private var status = ""
     @State private var isLoading = false

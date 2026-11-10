@@ -67,7 +67,7 @@ targets:
     # Onboarding and RootView are iOS/tvOS only for now; the Mac UI is Phase 8 (P8.5).
     sources:
       - path: Shared
-        excludes: [Onboarding, RootView.swift, DebugPlayerPanel.swift]
+        excludes: [Onboarding, RootView.swift]
       - macOS
     dependencies:
       - package: JellyCore
@@ -100,6 +100,17 @@ targets:
         PRODUCT_NAME: JellyBeatTests
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/JellyBeat.app/JellyBeat"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  JellyBeatUITests-iOS:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [iOSUITests]
+    dependencies:
+      - target: JellyBeat-iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat.uitests
+        PRODUCT_NAME: JellyBeatUITests
+        TEST_TARGET_NAME: JellyBeat-iOS
 schemes:
   JellyBeat-iOS:
     build:
@@ -108,6 +119,7 @@ schemes:
     test:
       targets:
         - JellyBeatTests-iOS
+        - JellyBeatUITests-iOS
   # Declared explicitly so the schemes are shared files: Xcode's automatic schemes are per-user and can disappear
   # (or stay hidden) after the project is regenerated on another machine.
   JellyBeat-tvOS:
