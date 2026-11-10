@@ -12,6 +12,21 @@ public struct Album: Codable, Hashable, Sendable, Identifiable {
     public let genres: [String]
     public let isFavorite: Bool
     public let image: ImageRef?
+
+    public init(id: String, title: String, artistName: String, artists: [EntityRef] = [], year: Int? = nil,
+                trackCount: Int? = nil, duration: TimeInterval? = nil, genres: [String] = [],
+                isFavorite: Bool = false, image: ImageRef? = nil) {
+        self.id = id
+        self.title = title
+        self.artistName = artistName
+        self.artists = artists
+        self.year = year
+        self.trackCount = trackCount
+        self.duration = duration
+        self.genres = genres
+        self.isFavorite = isFavorite
+        self.image = image
+    }
 }
 
 public struct Artist: Codable, Hashable, Sendable, Identifiable {
@@ -22,6 +37,17 @@ public struct Artist: Codable, Hashable, Sendable, Identifiable {
     public let genres: [String]
     public let isFavorite: Bool
     public let image: ImageRef?
+
+    public init(id: String, name: String, albumCount: Int? = nil, trackCount: Int? = nil,
+                genres: [String] = [], isFavorite: Bool = false, image: ImageRef? = nil) {
+        self.id = id
+        self.name = name
+        self.albumCount = albumCount
+        self.trackCount = trackCount
+        self.genres = genres
+        self.isFavorite = isFavorite
+        self.image = image
+    }
 }
 
 public struct Playlist: Codable, Hashable, Sendable, Identifiable {

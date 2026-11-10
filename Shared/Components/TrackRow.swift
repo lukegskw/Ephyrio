@@ -1,0 +1,76 @@
+import SwiftUI
+import JellyCore
+
+/// A label, so the caller can wrap it in a Button or NavigationLink and attach a context menu.
+struct TrackRow: View {
+    let track: Track
+    var isCurrent = false
+    var isPlaying = false
+    var showsArtwork = true
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if showsArtwork {
+                ArtworkView(image: track.image, cornerRadius: 8, pixelWidth: 160)
+                    .frame(width: 48, height: 48)
+            } else {
+                Group {
+                    if isCurrent {
+                        Image(systemName: isPlaying ? "waveform" : "pause.fill")
+                            .foregroundStyle(Theme.accent)
+                    } else {
+                        Text(track.trackNumber.map(String.init) ?? "–")
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                .font(.subheadline.monospacedDigit())
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(track.title)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(isCurrent ? Theme.accent : Theme.text)
+                    .lineLimit(1)
+                Text(track.artistName)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if track.isFavorite {
+                Image(systemName: "heart.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.gold)
+                    .accessibilityHidden(true)
+            }
+            Text(Duration.seconds(track.duration.isFinite ? max(track.duration, 0) : 0)
+                .formatted(.time(pattern: .minuteSecond)))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(accessibilityStatus)
+    }
+
+    private var accessibilityStatus: String {
+        [isCurrent ? (isPlaying ? "Now playing" : "Paused") : nil, track.isFavorite ? "Favorite" : nil]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+#if DEBUG
+#Preview("Tracks · normal, playing, paused") {
+    VStack(spacing: 0) {
+        TrackRow(track: ComponentPreviewData.tracks[0])
+        TrackRow(track: ComponentPreviewData.tracks[1], isCurrent: true, isPlaying: true, showsArtwork: false)
+        TrackRow(track: ComponentPreviewData.tracks[2], isCurrent: true, showsArtwork: false)
+    }
+    .frame(width: 340)
+    .padding()
+    .environment(\.artworkStore, ComponentPreviewData.artwork)
+    .jellyBeatTheme()
+}
+#endif

@@ -18,11 +18,27 @@ final class AppEnvironment {
     /// Remembers the queue and position between launches; `RootView` flushes it when the app leaves the foreground.
     let persister: PlaybackStatePersister
 
+    private var artworkSession: UserSession?
+    private var artwork: ArtworkImageStore?
+
+    /// Shared by every library component, scoped to the current server and account.
+    func artworkStore(for session: UserSession) -> ArtworkImageStore {
+        if artworkSession == session, let artwork { return artwork }
+        artwork?.clear()
+        let store = ArtworkImageStore(session: session, client: client)
+        artwork = store
+        artworkSession = session
+        return store
+    }
+
     /// Signs out cleanly: playback stops and the server is told, and only then does the session (token) go away.
     func signOut() async {
         player.stop()
         await reporter.flush()
         persister.flushNow()          // the queue is empty now, so this deletes the saved playback state
+        artwork?.clear()
+        artwork = nil
+        artworkSession = nil
         await auth.signOut()
     }
 

@@ -4,11 +4,6 @@ import JellyCore
 import UIKit
 #endif
 
-/// Temporary colors until the shared theme tokens exist (ADR-001, built in P3.2).
-extension Color {
-    static let onboardingInk = Color(red: 13 / 255, green: 16 / 255, blue: 14 / 255)
-}
-
 #if os(tvOS)
 private let contentWidth: CGFloat = 900
 private let logoSize: CGFloat = 160
@@ -26,7 +21,7 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            Color.onboardingInk.ignoresSafeArea()
+            Theme.ink.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 28) {
                     header
@@ -89,7 +84,7 @@ private struct ServerStep: View {
                 .onSubmit { Task { await model.connect() } }
             Text("Both http:// and https:// addresses work.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
             Button {
                 Task { await model.connect() }
             } label: {
@@ -144,13 +139,13 @@ private struct LoginStep: View {
         return VStack(spacing: 6) {
             HStack {
                 Image(systemName: isSecure ? "lock.fill" : "lock.open.fill")
-                    .foregroundStyle(isSecure ? Color.accentColor : Color.orange)
+                    .foregroundStyle(isSecure ? Theme.accent : Color.orange)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading) {
                     Text(model.server?.info.serverName ?? "").font(.headline)
                     Text("Jellyfin \(model.server?.info.version ?? "") · \(model.server?.url.host() ?? "")")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 Button("Change") { model.changeServer() }
@@ -211,15 +206,15 @@ private struct QuickConnectPanel: View {
             case .starting:
                 ProgressView("Requesting a code…")
             case .waiting(let code):
-                Text("Your code").font(.footnote).foregroundStyle(.secondary)
+                Text("Your code").font(.footnote).foregroundStyle(Theme.muted)
                 Text(Self.grouped(code))
                     .font(.system(size: 48, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.accent)
                     .accessibilityLabel("Quick Connect code: \(code.map(String.init).joined(separator: " "))")
                 Text("On a device where you're signed in to Jellyfin, open your user menu, choose Quick Connect and enter this code.")
                     .font(.callout)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                 #if os(iOS)
                 CopyCodeButton(code: code)
                     .id(code)   // a new code starts with a fresh "Copy" state

@@ -10,11 +10,12 @@ struct RootView: View {
         Group {
             if let session = auth.session {
                 SignedInPlaceholder(auth: auth, session: session)
+                    .environment(\.artworkStore, AppEnvironment.shared.artworkStore(for: session))
             } else {
                 OnboardingView(auth: auth)
             }
         }
-        .preferredColorScheme(.dark)   // ADR-001: the dark appearance is the designed one
+        .jellyBeatTheme()
         .onChange(of: scenePhase) { _, phase in
             // Leaving the foreground may be the last chance to save the position before the system ends the app.
             if phase != .active { AppEnvironment.shared.persister.flushNow() }
