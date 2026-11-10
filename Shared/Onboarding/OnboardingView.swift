@@ -1,5 +1,8 @@
 import SwiftUI
 import JellyCore
+#if os(iOS)
+import UIKit
+#endif
 
 /// Temporary colors until the shared theme tokens exist (ADR-001, built in P3.2).
 extension Color {
@@ -217,6 +220,10 @@ private struct QuickConnectPanel: View {
                     .font(.callout)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
+                #if os(iOS)
+                CopyCodeButton(code: code)
+                    .id(code)   // a new code starts with a fresh "Copy" state
+                #endif
                 ProgressView("Waiting for approval…")
                 Button("Get a new code") { model.startQuickConnect() }
                     .buttonStyle(.borderless)
@@ -232,3 +239,31 @@ private struct QuickConnectPanel: View {
         return code.prefix(3) + " " + code.suffix(3)
     }
 }
+
+#if os(iOS)
+/// Copies the Quick Connect code so it can be pasted into Jellyfin on another app or, through Universal Clipboard, another device.
+/// Not on tvOS: Apple TV has no pasteboard for apps.
+private struct CopyCodeButton: View {
+    let code: String
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            // The code is only valid for a few minutes, so let the clipboard entry expire with it.
+            UIPasteboard.general.setItems(
+                [["public.utf8-plain-text": code]],
+                options: [.expirationDate: Date().addingTimeInterval(300)])
+            copied = true
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                copied = false
+            }
+        } label: {
+            Label(copied ? "Copied" : "Copy code", systemImage: copied ? "checkmark" : "doc.on.doc")
+        }
+        .buttonStyle(.bordered)
+        .sensoryFeedback(.success, trigger: copied) { _, new in new }
+        .accessibilityHint("Copies the code to the clipboard")
+    }
+}
+#endif
