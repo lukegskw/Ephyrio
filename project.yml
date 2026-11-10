@@ -17,6 +17,7 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_CFBundleDisplayName: JellyBeat
     CODE_SIGN_STYLE: Automatic
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     DEVELOPMENT_TEAM: Q2U989KS97
 packages:
   JellyCore:
@@ -28,6 +29,12 @@ targets:
     sources: [Shared, iOS]
     dependencies:
       - package: JellyCore
+    info:
+      path: iOS/Info.plist
+      properties:
+        NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -41,15 +48,30 @@ targets:
     sources: [Shared, tvOS]
     dependencies:
       - package: JellyCore
+    info:
+      path: tvOS/Info.plist
+      properties:
+        NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
     settings:
       base:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
   JellyBeat-macOS:
     type: application
     platform: macOS
-    sources: [Shared, macOS]
+    # Onboarding and RootView are iOS/tvOS only for now; the Mac UI is Phase 8 (P8.5).
+    sources:
+      - path: Shared
+        excludes: [Onboarding, RootView.swift]
+      - macOS
     dependencies:
       - package: JellyCore
+    info:
+      path: macOS/Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
     entitlements:
       path: macOS/App/JellyBeat.entitlements
       properties:

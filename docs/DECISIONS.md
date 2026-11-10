@@ -116,3 +116,21 @@ The owner chose "JellyBeat" over "Biolume" after the first scaffold (P1.1-P1.4) 
 - **CarPlay entitlement:** the request (ADR-005) was submitted citing `com.gigliodev.biolume`. The owner must tell Apple about the new bundle ID (reply to the request or resubmit). Until Apple confirms, assume the approval may not carry over.
 - **Name check (US App Store, 2026-11-10):** no app named "JellyBeat". Similar: "Jelly Beats - Beat Maker" (Music, Jacob Doran); two small GitHub repos named jellybeat/jellybeats. Not checked: trademark registries (USPTO/EUIPO), other App Store regions, domain, social handles, and Jellyfin's brand guidelines. Because the name contains "Jelly", read those guidelines before any public release.
 - A Keychain created by an earlier Biolume build (simulator only) is not migrated; nothing shipped, so nothing is lost.
+
+## ADR-007: Allow http and https servers (App Transport Security) and local-network access
+
+**Date:** 2026-11-10
+**Status:** Accepted
+
+### Context
+Jellyfin servers are self-hosted: many are plain `http://` on the LAN (IP or local name, port 8096), others sit behind HTTPS on a public domain, and some are plain `http://` on a public domain. iOS/tvOS/macOS App Transport Security (ATS) blocks `http://` by default. `NSAllowsLocalNetworking` would only cover IPs and local/unqualified names, not a public domain over http, and per-domain exceptions are impossible because the server is user-chosen. The owner requires that both http and https work everywhere.
+
+### Decision
+- Set `NSAppTransportSecurity` → `NSAllowsArbitraryLoads = YES` on the iOS, tvOS and macOS targets (via the generated Info.plist in `project.yml`).
+- iOS and tvOS also declare `NSLocalNetworkUsageDescription` so the system can ask for LAN access (needed to reach a server on the home network).
+- The onboarding screen tells the user when the address is plain `http` (traffic unencrypted); https is never forced.
+- Credentials: the password is sent only to the server the user typed, and only the access token is stored (ADR-free rule from P1.4).
+
+### Consequences
+- App Store review: `NSAllowsArbitraryLoads` needs a written justification (user-configured self-hosted servers). Prepare it before the first TestFlight/App Store submission. If Apple pushes back, fall back to `NSAllowsLocalNetworking` plus requiring https for non-local hosts.
+- Users who connect over http on an untrusted network expose their password and token. The in-app notice is the mitigation; do not log URLs with credentials or tokens.

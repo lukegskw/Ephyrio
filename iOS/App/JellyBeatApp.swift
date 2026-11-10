@@ -4,7 +4,7 @@ import SwiftUI
 struct JellyBeatApp: App {
     var body: some Scene {
         WindowGroup {
-            HelloView()
+            RootView(auth: AppEnvironment.shared.auth)
         }
     }
 }
