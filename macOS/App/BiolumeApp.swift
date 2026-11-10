@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct BiolumeApp: App {
+struct JellyBeatApp: App {
     var body: some Scene {
         WindowGroup {
             HelloView()

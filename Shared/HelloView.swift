@@ -5,7 +5,7 @@ import JellyCore
 struct HelloView: View {
     var body: some View {
         VStack(spacing: 12) {
-            Text("Hello, Biolume")
+            Text("Hello, JellyBeat")
                 .font(.largeTitle.bold())
             Text("JellyCore \(JellyCoreInfo.version)")
                 .foregroundStyle(.secondary)

@@ -1,4 +1,4 @@
-name: Biolume
+name: JellyBeat
 options:
   bundleIdPrefix: com.gigliodev
   createIntermediateGroups: true
@@ -12,17 +12,17 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-    PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.biolume
-    PRODUCT_NAME: Biolume
+    PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat
+    PRODUCT_NAME: JellyBeat
     GENERATE_INFOPLIST_FILE: YES
-    INFOPLIST_KEY_CFBundleDisplayName: Biolume
+    INFOPLIST_KEY_CFBundleDisplayName: JellyBeat
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: Q2U989KS97
 packages:
   JellyCore:
     path: Packages/JellyCore
 targets:
-  Biolume-iOS:
+  JellyBeat-iOS:
     type: application
     platform: iOS
     sources: [Shared, iOS]
@@ -35,7 +35,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
-  Biolume-tvOS:
+  JellyBeat-tvOS:
     type: application
     platform: tvOS
     sources: [Shared, tvOS]
@@ -44,14 +44,14 @@ targets:
     settings:
       base:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-  Biolume-macOS:
+  JellyBeat-macOS:
     type: application
     platform: macOS
     sources: [Shared, macOS]
     dependencies:
       - package: JellyCore
     entitlements:
-      path: macOS/App/Biolume.entitlements
+      path: macOS/App/JellyBeat.entitlements
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
@@ -60,25 +60,25 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
-  BiolumeTests-iOS:
+  JellyBeatTests-iOS:
     type: bundle.unit-test
     platform: iOS
     sources: [iOSTests]
     dependencies:
       # Do not add `package: JellyCore` here: the host app already contains it, and a second
       # dependency makes Xcode build the SDK as a dynamic product that fails to link NIO.
-      - target: Biolume-iOS
+      - target: JellyBeat-iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.biolume.tests
-        PRODUCT_NAME: BiolumeTests
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Biolume.app/Biolume"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat.tests
+        PRODUCT_NAME: JellyBeatTests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/JellyBeat.app/JellyBeat"
         BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
-  Biolume-iOS:
+  JellyBeat-iOS:
     build:
       targets:
-        Biolume-iOS: all
+        JellyBeat-iOS: all
     test:
       targets:
-        - BiolumeTests-iOS
+        - JellyBeatTests-iOS

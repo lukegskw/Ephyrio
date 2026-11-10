@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Biolume macOS app icon">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="JellyBeat macOS app icon">
   <defs><radialGradient id="bg" cx="50%" cy="40%" r="62%"><stop offset="0" stop-color="#0f4a2c"/><stop offset="1" stop-color="#0d100e"/></radialGradient></defs>
   <!-- macOS variant: transparent canvas, rounded square with margin (macOS does not mask icons). -->
   <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>

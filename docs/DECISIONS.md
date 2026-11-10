@@ -41,7 +41,7 @@ Rules:
 ## ADR-002: App name "Biolume" and logo
 
 **Date:** 2026-11-10
-**Status:** Accepted
+**Status:** Superseded by ADR-006 (the app is now called JellyBeat; text below kept as history, logo files were renamed)
 
 ### Context
 The working name "JellyMusic" was provisional. The first-choice name "Medusa" was rejected: an app named "Medusa - Jellyfin Client" (Entertainment) already exists on the US App Store, plus several other "Medusa" apps. Candidates were checked by exact-name search on the US App Store; "Biolume" had zero hits.
@@ -63,7 +63,7 @@ The working name "JellyMusic" was provisional. The first-choice name "Medusa" wa
 The repo needs three app targets (iOS, tvOS, macOS) plus a local Swift package. A hand-maintained `.xcodeproj` is hard for agents to edit and produces noisy diffs.
 
 ### Decision
-Use [XcodeGen](https://github.com/yonaskolb/XcodeGen) (installed with Homebrew, v2.46.0) to generate `Biolume.xcodeproj` from `project.yml`. It is a development tool only: it adds no code or dependency to the app. The generated project is git-ignored; run `xcodegen generate` after changing `project.yml` or the file layout.
+Use [XcodeGen](https://github.com/yonaskolb/XcodeGen) (installed with Homebrew, v2.46.0) to generate `JellyBeat.xcodeproj` from `project.yml`. It is a development tool only: it adds no code or dependency to the app. The generated project is git-ignored; run `xcodegen generate` after changing `project.yml` or the file layout.
 
 ### Consequences
 - Anyone building the app needs XcodeGen installed (`brew install xcodegen`).
@@ -78,7 +78,7 @@ Use [XcodeGen](https://github.com/yonaskolb/XcodeGen) (installed with Homebrew, 
 The verification commands named `iPhone 16` and `Apple TV`, which do not exist on this machine (Xcode 27.2: iPhone 17, Apple TV 4K (4th generation)).
 
 ### Decision
-Verification destinations: `platform=iOS Simulator,name=iPhone 17` and `platform=tvOS Simulator,name=Apple TV 4K (4th generation)`. Bundle ID for all three apps: `com.gigliodev.biolume` (same ID across platforms, for universal purchase). Deployment targets: iOS 18, tvOS 18, macOS 15.
+Verification destinations: `platform=iOS Simulator,name=iPhone 17` and `platform=tvOS Simulator,name=Apple TV 4K (4th generation)`. Bundle ID for all three apps: `com.gigliodev.jellybeat` (same ID across platforms, for universal purchase). Deployment targets: iOS 18, tvOS 18, macOS 15.
 
 ### Consequences
 Another machine may have different simulator names; adjust the commands in `CLAUDE.md` and `PLAN.md` together if so.
@@ -93,8 +93,26 @@ Running on a device, using CarPlay and distributing the app need a paid Apple De
 
 ### Decision
 - Apple Developer **Team ID: `Q2U989KS97`** (not a secret). Set as `DEVELOPMENT_TEAM` in `project.yml`.
-- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10 for bundle ID `com.gigliodev.biolume`. Status: pending Apple approval.
+- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10 citing the **old** bundle ID `com.gigliodev.biolume` (before the rename to JellyBeat, ADR-006). Status: pending Apple approval.
 
 ### Consequences
 - Until approval, CarPlay is developed and tested only in the CarPlay Simulator (P4.1-P4.6). Do not add the entitlement to a build that is signed for a real device before approval: signing fails without it in the provisioning profile.
 - When approved: enable the CarPlay Audio capability for the App ID, regenerate the provisioning profile, add the entitlement to the iOS target in `project.yml` and unblock P4.7.
+
+## ADR-006: Rename the app from Biolume to JellyBeat
+
+**Date:** 2026-11-10
+**Status:** Accepted
+
+### Context
+The owner chose "JellyBeat" over "Biolume" after the first scaffold (P1.1-P1.4) existed. The name keeps the jellyfish link to Jellyfin and adds the music ("beat"), which the logo (tentacles as equalizer bars) already suggests.
+
+### Decision
+- App name **JellyBeat**; bundle ID **`com.gigliodev.jellybeat`** (all three platforms). Replaces ADR-002's name and the bundle ID in ADR-004.
+- Renamed everywhere: schemes `JellyBeat-iOS/tvOS/macOS`, test target `JellyBeatTests-iOS`, `JellyBeatApp`, `Client="JellyBeat"` in the auth header, Keychain service `com.gigliodev.jellybeat`, logo files `docs/design/logo/jellybeat-*.svg`. ADR-001/003/004/005 were updated in place for the new name. `JellyCore` keeps its name.
+- The logo mark is unchanged; only the lockup text changed.
+
+### Consequences
+- **CarPlay entitlement:** the request (ADR-005) was submitted citing `com.gigliodev.biolume`. The owner must tell Apple about the new bundle ID (reply to the request or resubmit). Until Apple confirms, assume the approval may not carry over.
+- **Name check (US App Store, 2026-11-10):** no app named "JellyBeat". Similar: "Jelly Beats - Beat Maker" (Music, Jacob Doran); two small GitHub repos named jellybeat/jellybeats. Not checked: trademark registries (USPTO/EUIPO), other App Store regions, domain, social handles, and Jellyfin's brand guidelines. Because the name contains "Jelly", read those guidelines before any public release.
+- A Keychain created by an earlier Biolume build (simulator only) is not migrated; nothing shipped, so nothing is lost.

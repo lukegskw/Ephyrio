@@ -17,12 +17,12 @@ Native Jellyfin music player for iOS, CarPlay, tvOS and macOS.
 - Commit format: `P<phase>.<task>: <message>`.
 
 ## Project generation
-The Xcode project is generated from `project.yml`. After changing it (or adding/removing files), run `xcodegen generate`. Do not hand-edit `Biolume.xcodeproj`.
+The Xcode project is generated from `project.yml`. After changing it (or adding/removing files), run `xcodegen generate`. Do not hand-edit `JellyBeat.xcodeproj`.
 
 ## Verify before marking a task done
 ```bash
 swift test --package-path Packages/JellyCore
-xcodebuild -scheme Biolume-iOS -destination 'platform=iOS Simulator,name=iPhone 17' build test
-xcodebuild -scheme Biolume-tvOS -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation)' build
-xcodebuild -scheme Biolume-macOS -destination 'platform=macOS' build   # once the macOS target exists (P1.1)
+xcodebuild -scheme JellyBeat-iOS -destination 'platform=iOS Simulator,name=iPhone 17' build test
+xcodebuild -scheme JellyBeat-tvOS -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation)' build
+xcodebuild -scheme JellyBeat-macOS -destination 'platform=macOS' build   # once the macOS target exists (P1.1)
 ```

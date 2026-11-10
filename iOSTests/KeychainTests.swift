@@ -5,7 +5,7 @@ import JellyCore
 /// Hosted test: runs inside the app, so the Keychain is available. Covers the iOS-specific attributes
 /// (`AfterFirstUnlockThisDeviceOnly`) that the macOS package test does not exercise.
 @Test func keychainRoundTripOnIOS() throws {
-    let store = KeychainSecretStore(service: "com.gigliodev.biolume.tests.\(UUID().uuidString)")
+    let store = KeychainSecretStore(service: "com.gigliodev.jellybeat.tests.\(UUID().uuidString)")
     defer { try? store.remove("k") }
 
     #expect(try store.data(for: "k") == nil)

@@ -22,12 +22,12 @@ private let client = ClientInfo(deviceName: "iPhone17,1", deviceId: "device-1", 
 @Suite struct ClientInfoTests {
     @Test func headerWithoutToken() {
         #expect(client.authorizationHeader() ==
-            #"MediaBrowser Client="Biolume", Device="iPhone17,1", DeviceId="device-1", Version="1.0""#)
+            #"MediaBrowser Client="JellyBeat", Device="iPhone17,1", DeviceId="device-1", Version="1.0""#)
     }
 
     @Test func headerWithToken() {
         #expect(client.authorizationHeader(token: "t0k") ==
-            #"MediaBrowser Client="Biolume", Device="iPhone17,1", DeviceId="device-1", Version="1.0", Token="t0k""#)
+            #"MediaBrowser Client="JellyBeat", Device="iPhone17,1", DeviceId="device-1", Version="1.0", Token="t0k""#)
     }
 
     @Test func headerStripsQuotesAndControlCharacters() {
@@ -207,7 +207,7 @@ private let client = ClientInfo(deviceName: "iPhone17,1", deviceId: "device-1", 
 #if os(macOS)
 @Suite struct KeychainSecretStoreTests {
     @Test func roundTripOverwriteAndRemove() throws {
-        let store = KeychainSecretStore(service: "com.gigliodev.biolume.tests.\(UUID().uuidString)")
+        let store = KeychainSecretStore(service: "com.gigliodev.jellybeat.tests.\(UUID().uuidString)")
         defer { try? store.remove("k") }
 
         #expect(try store.data(for: "k") == nil)

@@ -1,6 +1,6 @@
 # Implementation plan: Jellyfin music player for iOS, CarPlay, tvOS and macOS
 
-> App name: **Biolume** (decided 2026-11-10, see ADR-002 in `docs/DECISIONS.md`). Logo files: `docs/design/logo/`.
+> App name: **JellyBeat** (decided 2026-11-10, see ADR-002 in `docs/DECISIONS.md`). Logo files: `docs/design/logo/`.
 > This file is the project's source of truth. Every agent **must** read this whole file before starting and update the [Progress](#progress) section before stopping.
 
 ---
@@ -11,9 +11,9 @@
 2. Go to [Progress](#progress). Take the **first `[ ]` task** with no open dependency. Mark it `[~] (in progress – <date>)`.
 3. Implement **only that task**. Small commits, with the message format `P<phase>.<task>: <description>`, for example `P2.3: playback queue with shuffle`.
 4. Before marking it `[x]`, meet the task's **acceptance criteria (AC)** and run:
-   - `xcodebuild -scheme Biolume-iOS -destination 'platform=iOS Simulator,name=iPhone 17' build test`
-   - `xcodebuild -scheme Biolume-tvOS -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation)' build`
-   - `xcodebuild -scheme Biolume-macOS -destination 'platform=macOS' build` (once the macOS target exists, P1.1)
+   - `xcodebuild -scheme JellyBeat-iOS -destination 'platform=iOS Simulator,name=iPhone 17' build test`
+   - `xcodebuild -scheme JellyBeat-tvOS -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation)' build`
+   - `xcodebuild -scheme JellyBeat-macOS -destination 'platform=macOS' build` (once the macOS target exists, P1.1)
    - `swift test --package-path Packages/JellyCore`
 5. Update [Progress](#progress): `[x]`, date and a one-line note. If you made an architecture decision, record it in `docs/DECISIONS.md` as a short ADR (context, decision, consequence).
 6. If blocked, mark `[!] BLOCKED: <reason>` and move on to the next independent task.
@@ -57,7 +57,7 @@ jellyfin-music-app/
 ├── CLAUDE.md                   ← rules for agents
 ├── docs/DECISIONS.md           ← ADRs
 ├── docs/design/                ← HTML design mockups (iOS, CarPlay, tvOS, macOS)
-├── project.yml                 ← XcodeGen spec (ADR-003); Biolume.xcodeproj is generated and git-ignored
+├── project.yml                 ← XcodeGen spec (ADR-003); JellyBeat.xcodeproj is generated and git-ignored
 ├── Packages/
 │   └── JellyCore/              ← Swift Package, 100% shared and UI-free
 │       ├── Sources/JellyCore/
@@ -71,14 +71,14 @@ jellyfin-music-app/
 │       └── Tests/JellyCoreTests/
 ├── Shared/                     ← SwiftUI shared by iOS, tvOS and macOS (visual components)
 ├── iOS/                        ← iOS app + CarPlay
-│   ├── App/                    ← BiolumeApp, AppDelegate, SceneDelegates
+│   ├── App/                    ← JellyBeatApp, AppDelegate, SceneDelegates
 │   ├── Features/               ← Home, Library, Search, NowPlaying, Settings, Downloads
 │   └── CarPlay/                ← CarPlaySceneDelegate, templates
 ├── tvOS/
 │   ├── App/
 │   └── Features/
 └── macOS/
-    ├── App/                    ← BiolumeApp (WindowGroup, Settings scene, commands)
+    ├── App/                    ← JellyBeatApp (WindowGroup, Settings scene, commands)
     └── Features/
 ```
 
@@ -105,7 +105,7 @@ jellyfin-music-app/
 | Playback reporting | `POST /Sessions/Playing`, `/Sessions/Playing/Progress`, `/Sessions/Playing/Stopped` |
 | Playlists | `POST /Playlists`, `POST/DELETE /Playlists/{id}/Items` |
 
-Authentication via the header `Authorization: MediaBrowser Client="Biolume", Device="<model>", DeviceId="<persisted uuid>", Version="<version>", Token="<token>"`.
+Authentication via the header `Authorization: MediaBrowser Client="JellyBeat", Device="<model>", DeviceId="<persisted uuid>", Version="<version>", Token="<token>"`.
 
 ---
 
@@ -116,11 +116,11 @@ Each task has an **ID**, **dependencies** and **acceptance criteria (AC)**.
 ### Phase 0: Preparation (requires the human)
 - **P0.1** Active paid Apple Developer account. *AC:* Team ID recorded in `docs/DECISIONS.md`.
 - **P0.2** Request the **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) at developer.apple.com/contact/carplay. *AC:* request submitted. Approval can take days or weeks, so continue with the other phases using the CarPlay simulator.
-- **P0.3** Define the app name, bundle ID (e.g. `com.<yours>.biolume`) and a provisional icon. *Done:* name Biolume, provisional icon in `docs/design/logo/`, bundle ID `com.gigliodev.biolume`.
+- **P0.3** Define the app name, bundle ID (e.g. `com.<yours>.jellybeat`) and a provisional icon. *Done:* name JellyBeat, provisional icon in `docs/design/logo/`, bundle ID `com.gigliodev.jellybeat`.
 - **P0.4** A reachable test Jellyfin server (URL, test user). Credentials **must not** go in the repo. Use `.env.local` or the simulator's Keychain.
 
 ### Phase 1: Foundation
-- **P1.1** Create the Xcode project with targets `Biolume-iOS`, `Biolume-tvOS` and `Biolume-macOS`, plus the local package `Packages/JellyCore`. Swift 6, strict concurrency. *AC:* the three targets compile and show "Hello". (macOS needs App Sandbox with `com.apple.security.network.client`.)
+- **P1.1** Create the Xcode project with targets `JellyBeat-iOS`, `JellyBeat-tvOS` and `JellyBeat-macOS`, plus the local package `Packages/JellyCore`. Swift 6, strict concurrency. *AC:* the three targets compile and show "Hello". (macOS needs App Sandbox with `com.apple.security.network.client`.)
 - **P1.2** Add `jellyfin-sdk-swift` to JellyCore. *AC:* `swift build` passes.
 - **P1.3** `ServerDiscovery`: validate the URL, normalize http/https and call `/System/Info/Public`. *AC:* unit test with a mock `URLProtocol`.
 - **P1.4** `AuthService`: username/password login, token persistence in the Keychain, stable `DeviceId`, logout. *AC:* unit tests; the token survives a relaunch.
@@ -147,7 +147,7 @@ Each task has an **ID**, **dependencies** and **acceptance criteria (AC)**.
 - **P3.7** Full-screen **Now Playing**: large artwork, scrubber, controls, shuffle/repeat, favorite, AirPlay (`AVRoutePickerView`) and an editable queue with drag-to-reorder. *AC:* all actions are reflected in the `PlayerEngine`.
 - **P3.8** Context menus (long press): play next, add to queue, go to album/artist, add to playlist, favorite and download.
 - **P3.9** Settings: server, account, quality (Wi-Fi/cellular), clear cache, logout.
-- **P3.10** Launch animation shared by iOS, tvOS and macOS (`Shared/`): the Biolume jellyfish drifts in, the bell pulses and the tentacles glow, then it hands off to the app. The system launch screen is static, so it shows the first animation frame (graphite background + jellyfish) and the SwiftUI animation continues seamlessly. Plain SwiftUI, no third-party animation library. Respect Reduce Motion (static logo, short fade). Max ~1.5 s, skippable, and not shown again when the app returns from background. Not applicable to CarPlay (system templates). *AC:* plays on a cold start on all three platforms; no visible jump between launch screen and animation; Reduce Motion honored.
+- **P3.10** Launch animation shared by iOS, tvOS and macOS (`Shared/`): the JellyBeat jellyfish drifts in, the bell pulses and the tentacles glow, then it hands off to the app. The system launch screen is static, so it shows the first animation frame (graphite background + jellyfish) and the SwiftUI animation continues seamlessly. Plain SwiftUI, no third-party animation library. Respect Reduce Motion (static logo, short fade). Max ~1.5 s, skippable, and not shown again when the app returns from background. Not applicable to CarPlay (system templates). *AC:* plays on a cold start on all three platforms; no visible jump between launch screen and animation; Reduce Motion honored.
 
 ### Phase 4: CarPlay (depends on P2.5; the simulator works before the entitlement is approved)
 - **P4.1** Add the entitlement and the `UIApplicationSceneManifest` with `CPTemplateApplicationSceneSessionRoleApplication` → `CarPlaySceneDelegate`. *AC:* the app shows up in the CarPlay Simulator (I/O → External Displays → CarPlay).
@@ -174,7 +174,7 @@ Each task has an **ID**, **dependencies** and **acceptance criteria (AC)**.
 - **P6.5** Accessibility: Dynamic Type, VoiceOver labels and contrast.
 
 ### Phase 7: Backlog
-Lyrics (`/Audio/{id}/Lyrics`), crossfade, equalizer, iOS widgets, Live Activity, Siri/App Intents ("play <artist> on Biolume"), multi-server, TestFlight distribution, Mac App Store distribution.
+Lyrics (`/Audio/{id}/Lyrics`), crossfade, equalizer, iOS widgets, Live Activity, Siri/App Intents ("play <artist> on JellyBeat"), multi-server, TestFlight distribution, Mac App Store distribution.
 
 ### Phase 8: macOS (depends on P2.2, P2.5 and P3.2; P8.5 also depends on P1.4)
 - **P8.1** Shell: `NavigationSplitView` with a sidebar (Home, Search, Library: Albums/Artists/Tracks/Genres/Favorites, Playlists) and a persistent **bottom player bar** (artwork, title, transport, scrubber, volume, queue toggle). *AC:* navigation works; the window resizes down to a minimum size without layout breakage.
@@ -208,9 +208,9 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked
 |---|---|---|---|
 | P0.1 | [x] | 2026-11-10 | Team ID `Q2U989KS97` recorded in ADR-005 and `project.yml`. |
 | P0.2 | [x] | 2026-11-10 | CarPlay Audio entitlement requested; awaiting Apple approval (ADR-005). P4.7 stays blocked until approved. |
-| P0.3 | [x] | 2026-11-10 | Name = Biolume (ADR-002), provisional logo in docs/design/logo, bundle ID `com.gigliodev.biolume`. |
+| P0.3 | [x] | 2026-11-10 | Name = JellyBeat (ADR-002), provisional logo in docs/design/logo, bundle ID `com.gigliodev.jellybeat`. |
 | P0.4 | [ ] | | |
-| P1.1 | [x] | 2026-11-10 | XcodeGen project (ADR-003) with Biolume-iOS/tvOS/macOS + local JellyCore package, Swift 6 strict concurrency, bundle `com.gigliodev.biolume`. swift test, iOS build+test, tvOS build and macOS build pass. "Hello" confirmed on the iOS simulator; tvOS/macOS verified by build only. App icons added for iOS and macOS (tvOS layered icon still pending); no theme yet (P3.2). |
+| P1.1 | [x] | 2026-11-10 | XcodeGen project (ADR-003) with JellyBeat-iOS/tvOS/macOS + local JellyCore package, Swift 6 strict concurrency, bundle `com.gigliodev.jellybeat`. swift test, iOS build+test, tvOS build and macOS build pass. "Hello" confirmed on the iOS simulator; tvOS/macOS verified by build only. App icons added for iOS and macOS (tvOS layered icon still pending); no theme yet (P3.2). |
 | P1.2 | [x] | 2026-11-10 | `jellyfin-sdk-swift` 3.4.0 (product `JellyfinAPI`) added to JellyCore; re-exported only through `JellyCore/API/JellyfinSDK.swift`. Brings transitive deps `Get` and `swift-nio-transport-services` (+ swift-nio). `swift build/test`, iOS build+test, tvOS and macOS builds pass. Gotcha: do not add `package: JellyCore` to the test target in `project.yml`; with two dependents Xcode builds the SDK dynamically and the link fails on NIO symbols. |
 | P1.3 | [x] | 2026-11-10 | `JellyCore/API/ServerDiscovery.swift`: `candidateURLs(for:)` (trim, https before http when no scheme, lowercase host, strip credentials/query/fragment/trailing slashes, keep sub-path) and `discover(_:)` (GET `/System/Info/Public`, https→http fallback, errors `invalidURL`/`unreachable`/`httpStatus`/`notJellyfin`; an answered error beats unreachable). 12 tests with a host-keyed `MockURLProtocol`. All verification commands pass. |
 | P1.4 | [x] | 2026-11-10 | `JellyCore/Auth`: `SecretStore` (`KeychainSecretStore`, AfterFirstUnlockThisDeviceOnly on iOS/tvOS so a CarPlay cold start works while locked), `ClientInfo` (MediaBrowser header, quotes/control chars stripped) + `DeviceIdentity` (stable uuid in the Keychain, survives sign-out), `@MainActor @Observable AuthService` (`signIn(to:username:password:)` via `POST /Users/AuthenticateByName`, `signOut()` best-effort `POST /Sessions/Logout`, restores the session on init, corrupt stored session = signed out). Only the token session is stored, never the password. Token-survives-relaunch is proven by a second `AuthService` over the same store plus real Keychain round trips (macOS in the package, iOS in the hosted test); not by killing a real process. Implemented with plain URLSession (like P1.3) rather than the SDK, to keep it testable with `URLProtocol`. 29 package tests (28 on iOS sim; the Keychain one is macOS-only because unhosted iOS bundles get -34018), 2 hosted iOS tests; tvOS/macOS builds pass. Expired-token handling (401 on later calls) is P4.6. |
