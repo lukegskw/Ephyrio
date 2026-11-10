@@ -1,0 +1,260 @@
+# Implementation plan: Jellyfin music player for iOS, CarPlay, tvOS and macOS
+
+> App name: **Biolume** (decided 2026-11-10, see ADR-002 in `docs/DECISIONS.md`). Logo files: `docs/design/logo/`.
+> This file is the project's source of truth. Every agent **must** read this whole file before starting and update the [Progress](#progress) section before stopping.
+
+---
+
+## 0. Agent handoff protocol (read first)
+
+1. Read this file, `CLAUDE.md` and `docs/DECISIONS.md` (if it exists).
+2. Go to [Progress](#progress). Take the **first `[ ]` task** with no open dependency. Mark it `[~] (in progress – <date>)`.
+3. Implement **only that task**. Small commits, with the message format `P<phase>.<task>: <description>`, for example `P2.3: playback queue with shuffle`.
+4. Before marking it `[x]`, meet the task's **acceptance criteria (AC)** and run:
+   - `xcodebuild -scheme Biolume-iOS -destination 'platform=iOS Simulator,name=iPhone 17' build test`
+   - `xcodebuild -scheme Biolume-tvOS -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation)' build`
+   - `xcodebuild -scheme Biolume-macOS -destination 'platform=macOS' build` (once the macOS target exists, P1.1)
+   - `swift test --package-path Packages/JellyCore`
+5. Update [Progress](#progress): `[x]`, date and a one-line note. If you made an architecture decision, record it in `docs/DECISIONS.md` as a short ADR (context, decision, consequence).
+6. If blocked, mark `[!] BLOCKED: <reason>` and move on to the next independent task.
+7. Never change the architecture described in section 2 without recording an ADR.
+
+---
+
+## 1. Goal and scope
+
+A **native** music app for a self-hosted Jellyfin server, with the experience of the big streaming apps (home with recommendations, library, search, queue, mini-player and a "Now Playing" screen). It runs on:
+
+| Platform | Technology | Notes |
+|---|---|---|
+| iPhone/iPad | SwiftUI | Main app |
+| CarPlay | `CarPlay` framework (templates) | Scene inside the iOS app, no separate target |
+| Apple TV | SwiftUI for tvOS | Separate target, shared code |
+| Mac | SwiftUI for macOS (native, not Catalyst) | Separate target, shared code. Sidebar + track tables + bottom player bar |
+
+**Original design.** The app follows general streaming-app UX patterns but has its own visual identity. It does not copy Spotify's look, icons or branding. The chosen direction (all platforms) is the subtle green theme "Verdão" (graphite surfaces, green accent, gold for favorites), recorded in ADR-001 in `docs/DECISIONS.md`. Reference mockups: `docs/design/index-green.html` (open `ios-green.html`, `carplay-green.html`, `tvos-green.html`, `macos-green.html`). CarPlay chrome is system-controlled and is not themed.
+
+### Out of scope for the MVP
+Collaborative playlist editing, synced lyrics, Chromecast, watchOS. These go to the backlog (Phase 7). macOS is **in scope** (Phase 8).
+
+---
+
+## 2. Architecture
+
+### 2.1 Stack
+- **Swift 6** (strict concurrency), **SwiftUI**, `@Observable` (Observation).
+- Minimums: **iOS 18 / tvOS 18 / macOS 15**. `JellyCore` declares all three platforms in `Package.swift`.
+- **SDK:** [`jellyfin-sdk-swift`](https://github.com/jellyfin/jellyfin-sdk-swift) via SPM. It is generated from the server's OpenAPI spec. If an endpoint is missing, write a thin wrapper in `JellyCore/API`.
+- **Audio:** `AVQueuePlayer`, `AVAudioSession` (`.playback`), `MPNowPlayingInfoCenter`, `MPRemoteCommandCenter`.
+- **Persistence:** SwiftData for the library cache and downloads. Keychain for the token.
+- **Images:** `AsyncImage` with a custom cache (`URLCache` with a large disk allowance), or Nuke if recorded in an ADR.
+- **No dependencies** besides the Jellyfin SDK without an ADR.
+
+### 2.2 Repository structure
+```
+jellyfin-music-app/
+├── PLAN.md                     ← this file
+├── CLAUDE.md                   ← rules for agents
+├── docs/DECISIONS.md           ← ADRs
+├── docs/design/                ← HTML design mockups (iOS, CarPlay, tvOS, macOS)
+├── project.yml                 ← XcodeGen spec (ADR-003); Biolume.xcodeproj is generated and git-ignored
+├── Packages/
+│   └── JellyCore/              ← Swift Package, 100% shared and UI-free
+│       ├── Sources/JellyCore/
+│       │   ├── API/            ← JellyfinClient, endpoints, SDK → model mapping
+│       │   ├── Auth/           ← login, Quick Connect, Keychain, multi-server
+│       │   ├── Models/         ← Track, Album, Artist, Playlist, Genre (own structs)
+│       │   ├── Library/        ← LibraryRepository (SwiftData cache + network)
+│       │   ├── Playback/       ← PlayerEngine, Queue, NowPlaying, RemoteCommands, Reporting
+│       │   ├── Downloads/      ← DownloadManager (background URLSession)
+│       │   └── Util/
+│       └── Tests/JellyCoreTests/
+├── Shared/                     ← SwiftUI shared by iOS, tvOS and macOS (visual components)
+├── iOS/                        ← iOS app + CarPlay
+│   ├── App/                    ← BiolumeApp, AppDelegate, SceneDelegates
+│   ├── Features/               ← Home, Library, Search, NowPlaying, Settings, Downloads
+│   └── CarPlay/                ← CarPlaySceneDelegate, templates
+├── tvOS/
+│   ├── App/
+│   └── Features/
+└── macOS/
+    ├── App/                    ← BiolumeApp (WindowGroup, Settings scene, commands)
+    └── Features/
+```
+
+### 2.3 Layering rules
+- `JellyCore` **does not import** SwiftUI, UIKit, AppKit or CarPlay. It exposes `@Observable` types and `async` APIs.
+- The iOS UI, CarPlay, tvOS and macOS consume **the same** `PlayerEngine` and the same `LibraryRepository`.
+- Platform-specific code in `JellyCore` (e.g. `AVAudioSession`, which does not exist on macOS) must be wrapped in `#if os(iOS) || os(tvOS)`; the package must build for all three platforms.
+- `PlayerEngine` is a per-process singleton (`AppEnvironment.shared.player`), because CarPlay and the phone scene run in the same process and must share the same queue.
+
+### 2.4 Main Jellyfin endpoints
+| Use | Endpoint |
+|---|---|
+| Public server info | `GET /System/Info/Public` |
+| Login | `POST /Users/AuthenticateByName` |
+| Quick Connect (tvOS) | `POST /QuickConnect/Initiate`, `GET /QuickConnect/Connect`, `POST /Users/AuthenticateWithQuickConnect` |
+| Items (albums, artists, tracks, playlists) | `GET /Items?IncludeItemTypes=MusicAlbum|Audio|Playlist&Recursive=true&...` |
+| Artists | `GET /Artists/AlbumArtists` |
+| Recent | `GET /Items/Latest?IncludeItemTypes=Audio` |
+| Mix/radio | `GET /Items/{id}/InstantMix` |
+| Search | `GET /Items?searchTerm=...` (or `/Search/Hints`) |
+| Favorites | `POST/DELETE /UserFavoriteItems/{id}` |
+| Stream | `GET /Audio/{id}/universal?UserId=&DeviceId=&Container=mp3,aac,m4a,flac,alac,opus,webm&TranscodingContainer=ts&TranscodingProtocol=hls&AudioCodec=aac&MaxStreamingBitrate=&api_key=` |
+| Images | `GET /Items/{id}/Images/Primary?fillWidth=&quality=` |
+| Playback reporting | `POST /Sessions/Playing`, `/Sessions/Playing/Progress`, `/Sessions/Playing/Stopped` |
+| Playlists | `POST /Playlists`, `POST/DELETE /Playlists/{id}/Items` |
+
+Authentication via the header `Authorization: MediaBrowser Client="Biolume", Device="<model>", DeviceId="<persisted uuid>", Version="<version>", Token="<token>"`.
+
+---
+
+## 3. Phases and tasks
+
+Each task has an **ID**, **dependencies** and **acceptance criteria (AC)**.
+
+### Phase 0: Preparation (requires the human)
+- **P0.1** Active paid Apple Developer account. *AC:* Team ID recorded in `docs/DECISIONS.md`.
+- **P0.2** Request the **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) at developer.apple.com/contact/carplay. *AC:* request submitted. Approval can take days or weeks, so continue with the other phases using the CarPlay simulator.
+- **P0.3** Define the app name, bundle ID (e.g. `com.<yours>.biolume`) and a provisional icon. *Done:* name Biolume, provisional icon in `docs/design/logo/`, bundle ID `com.gigliodev.biolume`.
+- **P0.4** A reachable test Jellyfin server (URL, test user). Credentials **must not** go in the repo. Use `.env.local` or the simulator's Keychain.
+
+### Phase 1: Foundation
+- **P1.1** Create the Xcode project with targets `Biolume-iOS`, `Biolume-tvOS` and `Biolume-macOS`, plus the local package `Packages/JellyCore`. Swift 6, strict concurrency. *AC:* the three targets compile and show "Hello". (macOS needs App Sandbox with `com.apple.security.network.client`.)
+- **P1.2** Add `jellyfin-sdk-swift` to JellyCore. *AC:* `swift build` passes.
+- **P1.3** `ServerDiscovery`: validate the URL, normalize http/https and call `/System/Info/Public`. *AC:* unit test with a mock `URLProtocol`.
+- **P1.4** `AuthService`: username/password login, token persistence in the Keychain, stable `DeviceId`, logout. *AC:* unit tests; the token survives a relaunch.
+- **P1.5** Quick Connect. *AC:* flow tested against a real server (document in the notes).
+- **P1.6** Domain models (`Track`, `Album`, `Artist`, `Playlist`, `Genre`) and mappers from `BaseItemDto`. *AC:* tests with JSON fixtures in `Tests/Fixtures`.
+- **P1.7** iOS and tvOS onboarding screens: server → login (tvOS prioritizes Quick Connect). *AC:* working login on both simulators. (macOS onboarding is P8.5.)
+
+### Phase 2: Playback engine (core; depends on P1.4 and P1.6)
+- **P2.1** `StreamURLBuilder` (universal endpoint, configurable bitrate, Wi-Fi vs cellular). *AC:* URL tests.
+- **P2.2** `PlayerEngine` with `AVQueuePlayer`: play, pause, seek, next, previous, preloading the next track (best-effort gapless). `@Observable` state with `currentTrack`, `isPlaying`, `elapsed`, `duration` and `queue`. *AC:* plays a real track in the simulator.
+- **P2.3** `PlaybackQueue`: play from an index, play next, add to end, remove, reorder, shuffle (preserving the original order) and repeat off/all/one. *AC:* unit tests covering every operation.
+- **P2.4** `AVAudioSession` + Background Modes (audio). Handle interruptions (phone call) and route changes (headphones unplugged → pause). On macOS there is no `AVAudioSession`: handle default-output-device changes instead. *AC:* audio keeps playing with the screen locked (iOS) and with a closed window (macOS).
+- **P2.5** `NowPlayingService` (`MPNowPlayingInfoCenter` with artwork) + `RemoteCommandService` (play/pause/next/prev/seek/like). *AC:* lock screen and Control Center controls work; on macOS, keyboard media keys work.
+- **P2.6** `PlaybackReporter`: `/Sessions/Playing`, Progress every 10 s and on pause/seek, Stopped. *AC:* the track shows as "playing" in the Jellyfin dashboard and the play count increments.
+- **P2.7** Persist and restore the queue and position between launches. *AC:* killing and reopening the app restores the queue (paused).
+
+### Phase 3: iOS UI (depends on P2.2)
+- **P3.1** Shell: `TabView` with Home, Search, Library and Downloads, plus a persistent **mini-player** above the tab bar. *AC:* working navigation.
+- **P3.2** Shared components in `Shared/`: `ArtworkView` (with cache), `TrackRow`, `AlbumCard`, `ArtistCircle`, `SectionCarousel`, plus the theme tokens from ADR-001 (`Theme`/color assets). *AC:* SwiftUI previews for each one, using the ADR-001 tokens.
+- **P3.3** **Home**: carousels for recently played, recently added, favorites, mixes (InstantMix from frequent artists) and random albums. *AC:* loads in under 1 s with a warm cache.
+- **P3.4** **Library**: segments for Playlists, Artists, Albums, Tracks, Genres and Favorites. Infinite pagination, sorting and an A–Z index. *AC:* a library with more than 10k tracks scrolls without hitching.
+- **P3.5** Detail screens: Album (header with the cover's dominant color), Artist (top tracks, albums, "artist radio") and Playlist. *AC:* play, shuffle and add to queue work.
+- **P3.6** **Search**: 300 ms debounce, results grouped by type and recent searches. *AC:* working.
+- **P3.7** Full-screen **Now Playing**: large artwork, scrubber, controls, shuffle/repeat, favorite, AirPlay (`AVRoutePickerView`) and an editable queue with drag-to-reorder. *AC:* all actions are reflected in the `PlayerEngine`.
+- **P3.8** Context menus (long press): play next, add to queue, go to album/artist, add to playlist, favorite and download.
+- **P3.9** Settings: server, account, quality (Wi-Fi/cellular), clear cache, logout.
+- **P3.10** Launch animation shared by iOS, tvOS and macOS (`Shared/`): the Biolume jellyfish drifts in, the bell pulses and the tentacles glow, then it hands off to the app. The system launch screen is static, so it shows the first animation frame (graphite background + jellyfish) and the SwiftUI animation continues seamlessly. Plain SwiftUI, no third-party animation library. Respect Reduce Motion (static logo, short fade). Max ~1.5 s, skippable, and not shown again when the app returns from background. Not applicable to CarPlay (system templates). *AC:* plays on a cold start on all three platforms; no visible jump between launch screen and animation; Reduce Motion honored.
+
+### Phase 4: CarPlay (depends on P2.5; the simulator works before the entitlement is approved)
+- **P4.1** Add the entitlement and the `UIApplicationSceneManifest` with `CPTemplateApplicationSceneSessionRoleApplication` → `CarPlaySceneDelegate`. *AC:* the app shows up in the CarPlay Simulator (I/O → External Displays → CarPlay).
+- **P4.2** `CPTabBarTemplate` with the tabs Home, Library, Playlists and Search (or Downloads). Respect `CPTabBarTemplate.maximumTabCount`.
+- **P4.3** Home: `CPListTemplate` with sections (recent, mixes, favorites), using `CPListImageRowItem` for cover carousels.
+- **P4.4** Library: Artists → Albums → Tracks, with pagination respecting `CPListTemplate.maximumItemCount` and `maximumSectionCount`. Load artwork asynchronously and update the item.
+- **P4.5** `CPNowPlayingTemplate.shared` with custom buttons (shuffle, repeat, favorite) and "Up Next" bound to the queue. *AC:* opens automatically on play.
+- **P4.6** Resilience: network state changes, cold start straight from CarPlay (without the phone scene) and an expired token. *AC:* a cold start from CarPlay plays music without opening the iPhone.
+- **P4.7** Test in a real car or CarPlay head unit (requires the approved entitlement, P0.2).
+
+### Phase 5: tvOS (depends on P2.2 and P3.2)
+- **P5.1** Shell with a top `TabView`: Home, Library, Search, Now Playing, Settings.
+- **P5.2** Grids and carousels adapted to the **focus engine** (`.focusable`, `.buttonStyle(.card)`), with large artwork.
+- **P5.3** Full-screen Now Playing with a blurred cover background, Siri Remote controls (play/pause, swipe to seek) and the queue.
+- **P5.4** `MPNowPlayingInfoCenter` integration for the tvOS Control Center.
+- **P5.5** (Optional) Top Shelf extension with recent items.
+- **P5.6** Search with the tvOS keyboard and dictation.
+
+### Phase 6: Offline and robustness
+- **P6.1** `DownloadManager` with a background `URLSession`: download a track, album or playlist, with progress and cancellation. iOS only.
+- **P6.2** `PlayerEngine` prefers the local file when it exists. The Downloads tab and CarPlay use offline content when there is no network.
+- **P6.3** SwiftData library cache with incremental sync (`MinDateLastSaved`) to open instantly.
+- **P6.4** Standardized error handling (banner/toast) and retry with backoff.
+- **P6.5** Accessibility: Dynamic Type, VoiceOver labels and contrast.
+
+### Phase 7: Backlog
+Lyrics (`/Audio/{id}/Lyrics`), crossfade, equalizer, iOS widgets, Live Activity, Siri/App Intents ("play <artist> on Biolume"), multi-server, TestFlight distribution, Mac App Store distribution.
+
+### Phase 8: macOS (depends on P2.2, P2.5 and P3.2; P8.5 also depends on P1.4)
+- **P8.1** Shell: `NavigationSplitView` with a sidebar (Home, Search, Library: Albums/Artists/Tracks/Genres/Favorites, Playlists) and a persistent **bottom player bar** (artwork, title, transport, scrubber, volume, queue toggle). *AC:* navigation works; the window resizes down to a minimum size without layout breakage.
+- **P8.2** Home, Library and detail screens reusing `Shared/` components: album/artist grids and a sortable `Table` for tracks (Title, Artist, Album, Time, Favorite). *AC:* 10k+ tracks scroll smoothly; column sorting works.
+- **P8.3** Queue inspector (trailing sidebar, toggled from the player bar) with drag-to-reorder, plus an expanded Now Playing view. *AC:* all actions are reflected in the `PlayerEngine`.
+- **P8.4** Mac integration: keyboard shortcuts (Space = play/pause, ⌘→/⌘← = next/previous, ⌘F = search), `Commands` menu items, media keys and Control Center via `RemoteCommandService`/`NowPlayingService`, optional `MenuBarExtra` mini player. *AC:* media keys and menu commands work with the window in the background.
+- **P8.5** Onboarding and a `Settings` scene (server, account, quality, clear cache, logout), Keychain token. *AC:* login works; settings open with ⌘,.
+- **P8.6** Polish: context menus (right click), drag and drop of tracks into the queue/playlists, window state restoration, VoiceOver and keyboard navigation. *AC:* every action is reachable by keyboard.
+
+---
+
+## 4. Known risks
+
+| Risk | Mitigation |
+|---|---|
+| CarPlay entitlement is slow or denied | Develop in the CarPlay Simulator. For personal use, the entitlement must be in the device's provisioning profile. |
+| Formats (FLAC/Opus) not natively supported by AVPlayer in every context | Universal endpoint with fallback to HLS/AAC transcoding. |
+| True gapless playback with AVQueuePlayer is imperfect | MVP is best effort. AVAudioEngine goes to the backlog, with an ADR. |
+| Large libraries | Server-side pagination (`StartIndex`/`Limit`) + SwiftData cache. |
+| CarPlay template limits | Always query `maximumItemCount` and `maximumSectionCount` at runtime. |
+| Without a paid account, sideloaded apps expire in 7 days | Paid account (P0.1). |
+| `AVAudioSession` and other iOS-only APIs break the macOS build | Wrap in `#if os(iOS) || os(tvOS)`; build the package for macOS during verification. |
+
+---
+
+## Progress
+
+Legend: `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked
+
+| ID | Status | Date | Notes |
+|---|---|---|---|
+| P0.1 | [ ] | | |
+| P0.2 | [ ] | | |
+| P0.3 | [x] | 2026-11-10 | Name = Biolume (ADR-002), provisional logo in docs/design/logo, bundle ID `com.gigliodev.biolume`. |
+| P0.4 | [ ] | | |
+| P1.1 | [x] | 2026-11-10 | XcodeGen project (ADR-003) with Biolume-iOS/tvOS/macOS + local JellyCore package, Swift 6 strict concurrency, bundle `com.gigliodev.biolume`. swift test, iOS build+test, tvOS build and macOS build pass. "Hello" confirmed on the iOS simulator; tvOS/macOS verified by build only. App icons added for iOS and macOS (tvOS layered icon still pending); no theme yet (P3.2). |
+| P1.2 | [ ] | | |
+| P1.3 | [ ] | | |
+| P1.4 | [ ] | | |
+| P1.5 | [ ] | | |
+| P1.6 | [ ] | | |
+| P1.7 | [ ] | | |
+| P2.1 | [ ] | | |
+| P2.2 | [ ] | | |
+| P2.3 | [ ] | | |
+| P2.4 | [ ] | | |
+| P2.5 | [ ] | | |
+| P2.6 | [ ] | | |
+| P2.7 | [ ] | | |
+| P3.1 | [ ] | | |
+| P3.2 | [ ] | | |
+| P3.3 | [ ] | | |
+| P3.4 | [ ] | | |
+| P3.5 | [ ] | | |
+| P3.6 | [ ] | | |
+| P3.7 | [ ] | | |
+| P3.8 | [ ] | | |
+| P3.9 | [ ] | | |
+| P3.10 | [ ] | | |
+| P4.1 | [ ] | | |
+| P4.2 | [ ] | | |
+| P4.3 | [ ] | | |
+| P4.4 | [ ] | | |
+| P4.5 | [ ] | | |
+| P4.6 | [ ] | | |
+| P4.7 | [ ] | | |
+| P5.1 | [ ] | | |
+| P5.2 | [ ] | | |
+| P5.3 | [ ] | | |
+| P5.4 | [ ] | | |
+| P5.5 | [ ] | | |
+| P5.6 | [ ] | | |
+| P6.1 | [ ] | | |
+| P6.2 | [ ] | | |
+| P6.3 | [ ] | | |
+| P6.4 | [ ] | | |
+| P6.5 | [ ] | | |
+| P8.1 | [ ] | | |
+| P8.2 | [ ] | | |
+| P8.3 | [ ] | | |
+| P8.4 | [ ] | | |
+| P8.5 | [ ] | | |
+| P8.6 | [ ] | | |

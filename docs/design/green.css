@@ -1,0 +1,40 @@
+/* "Verdão" theme, subtle edition: neutral graphite surfaces with a faint green cast.
+   Green is an accent only (play, active state, progress). Gold for favorites.
+   Load AFTER style.css. Palette only; no club crest or other club marks. */
+:root {
+  --ink: #0d100e;       /* graphite, faint green cast */
+  --ink-2: #141815;
+  --ink-3: #1c211e;
+  --line: #28302b;
+  --text: #f3f5f3;
+  --muted: #8f9a93;
+  --lagoon: #2bb673;    /* accent: playback, active, progress */
+  --ember: #e9c46a;     /* gold: favorites, small highlights */
+  --brand: #006437;     /* brand green, only used as a faint tint */
+}
+body { background: #070908; }
+
+/* Artwork palette: mostly neutral, a single green, a touch of gold */
+.a1 { --g: linear-gradient(135deg,#2bb673,#0b4a2c); }
+.a2 { --g: linear-gradient(135deg,#e9c46a,#6b5420); }
+.a3 { --g: linear-gradient(135deg,#e8ece9,#8b9890); }
+.a4 { --g: linear-gradient(135deg,#3a4440,#111513); }
+.a5 { --g: linear-gradient(135deg,#9aa8a0,#2c3531); }
+.a6 { --g: linear-gradient(135deg,#c9d3cd,#4a5650); }
+
+.phone, .cp, .tv { border-color: #1d2420; }
+.chip.on, .btn { background: var(--lagoon); color: #04140b; }
+.btn.ghost { background: var(--ink-3); color: var(--text); }
+.hero { background: var(--ink-2); border: 1px solid var(--line); border-left: 3px solid var(--lagoon); }
+.hero small { color: var(--lagoon); }
+.mini { background: var(--ink-3); border: 1px solid var(--line); }
+.tabs { background: rgba(20,24,21,.96); }
+.np { background: linear-gradient(180deg, rgba(0,100,55,.35) 0%, var(--ink) 55%) !important; }
+.phone[style*="gradient"] { background: linear-gradient(180deg, rgba(0,100,55,.32), var(--ink) 42%) !important; }
+.ctrls .play { background: #fff; color: #0d100e; }
+.cp .npc .ctrls .play { background: var(--lagoon); color: #04140b; }
+.trk .t.on b { color: var(--lagoon); }
+.cp .rail { background: #090c0a; }
+.tv[style] { --g: linear-gradient(135deg,#2bb673,#0b4a2c) !important; }
+.tv .bgblur { filter: blur(80px) brightness(.38) saturate(.8); }
+.tv .focus .art { box-shadow: 0 16px 36px rgba(0,0,0,.6), 0 0 0 3px var(--lagoon); }
