@@ -57,3 +57,31 @@ final class RequestRecorder: @unchecked Sendable {
 func httpResponse(_ url: URL?, status: Int = 200) -> HTTPURLResponse {
     HTTPURLResponse(url: url ?? URL(string: "https://invalid.test")!, statusCode: status, httpVersion: nil, headerFields: nil)!
 }
+
+/// URLSession hands POST bodies to a URLProtocol as a stream; read it back for assertions.
+func bodyData(of request: URLRequest) -> Data {
+    if let body = request.httpBody { return body }
+    guard let stream = request.httpBodyStream else { return Data() }
+    stream.open(); defer { stream.close() }
+    var data = Data()
+    var buffer = [UInt8](repeating: 0, count: 1024)
+    while stream.hasBytesAvailable {
+        let count = stream.read(&buffer, maxLength: buffer.count)
+        if count <= 0 { break }
+        data.append(buffer, count: count)
+    }
+    return data
+}
+
+/// Records full requests (URL, method, headers, body) seen by a handler.
+final class FullRequestRecorder: @unchecked Sendable {
+    struct Entry: Sendable { let url: URL?; let method: String?; let headers: [String: String]; let body: Data }
+    private let lock = NSLock()
+    private var entries: [Entry] = []
+    func record(_ request: URLRequest) {
+        lock.lock(); defer { lock.unlock() }
+        entries.append(Entry(url: request.url, method: request.httpMethod,
+                             headers: request.allHTTPHeaderFields ?? [:], body: bodyData(of: request)))
+    }
+    var recorded: [Entry] { lock.lock(); defer { lock.unlock() }; return entries }
+}
