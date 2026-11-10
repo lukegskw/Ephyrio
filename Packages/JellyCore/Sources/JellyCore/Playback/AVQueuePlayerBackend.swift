@@ -20,15 +20,17 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     public init() {
         player.automaticallyWaitsToMinimizeStalling = true
 
-        observations.append(player.observe(\.currentItem) { [weak self] _, _ in
+        // AVFoundation calls these from whatever thread changed the property. Each closure is `@Sendable` so it is not
+        // bound to the main actor (the Swift 6 runtime would crash the app off the main thread) and only hops over.
+        observations.append(player.observe(\.currentItem) { @Sendable [weak self] _, _ in
             Task { @MainActor in self?.currentItemChanged() }
         })
-        observations.append(player.observe(\.timeControlStatus) { [weak self] _, _ in
+        observations.append(player.observe(\.timeControlStatus) { @Sendable [weak self] _, _ in
             Task { @MainActor in self?.timeControlChanged() }
         })
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main
-        ) { [weak self] time in
+        ) { @Sendable [weak self] time in
             MainActor.assumeIsolated { self?.tick(time) }
         }
     }
@@ -91,13 +93,19 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     private func makeItem(_ url: URL) -> AVPlayerItem {
         let item = AVPlayerItem(url: url)
-        itemObservations[ObjectIdentifier(item)] = item.observe(\.status) { [weak self, weak item] _, _ in
-            Task { @MainActor in
-                guard let self, let item, item === self.currentItem else { return }
-                self.reportFailureIfAny(item)
-            }
+        // The handler receives the observed item; only Sendable values (id, flag, message) cross to the main actor.
+        itemObservations[ObjectIdentifier(item)] = item.observe(\.status) { @Sendable [weak self] observed, _ in
+            let id = ObjectIdentifier(observed)
+            let failed = observed.status == .failed
+            let message = observed.error?.localizedDescription
+            Task { @MainActor in self?.itemStatusChanged(id, failed: failed, message: message) }
         }
         return item
+    }
+
+    private func itemStatusChanged(_ id: ObjectIdentifier, failed: Bool, message: String?) {
+        guard failed, let currentItem, ObjectIdentifier(currentItem) == id else { return }
+        onEvent?(.itemFailed(message ?? "unknown error"))
     }
 
     private func reportFailureIfAny(_ item: AVPlayerItem) {

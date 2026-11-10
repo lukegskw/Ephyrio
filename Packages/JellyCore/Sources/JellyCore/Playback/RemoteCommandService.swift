@@ -47,7 +47,9 @@ public final class RemoteCommandService {
         add(center.previousTrackCommand) { $0.engine.previous() }
 
         let seek = center.changePlaybackPositionCommand
-        let seekToken = seek.addTarget { [weak self] event in
+        // Every handler below is `@Sendable` on purpose: MediaPlayer may call them from any queue, and a closure formed
+        // in this `@MainActor` class would otherwise be bound to the main actor and crash the app off the main thread.
+        let seekToken = seek.addTarget { @Sendable [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             let position = event.positionTime
             Task { @MainActor in await self?.engine.seek(to: position) }
@@ -57,7 +59,7 @@ public final class RemoteCommandService {
 
         let like = center.likeCommand
         like.localizedTitle = "Favorite"
-        let likeToken = like.addTarget { [weak self] _ in
+        let likeToken = like.addTarget { @Sendable [weak self] _ in
             Task { @MainActor in
                 guard let self, let track = self.engine.currentTrack, let setFavorite = self.setFavorite else { return }
                 await setFavorite(track, !track.isFavorite)
@@ -72,8 +74,8 @@ public final class RemoteCommandService {
         }
     }
 
-    private func add(_ command: MPRemoteCommand, _ action: @escaping @MainActor (RemoteCommandService) -> Void) {
-        let token = command.addTarget { [weak self] _ in
+    private func add(_ command: MPRemoteCommand, _ action: @escaping @MainActor @Sendable (RemoteCommandService) -> Void) {
+        let token = command.addTarget { @Sendable [weak self] _ in
             Task { @MainActor in if let self { action(self) } }
             return .success
         }

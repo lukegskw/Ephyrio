@@ -15,13 +15,13 @@ public final class AVAudioSessionController: AudioSessionController {
         let session = AVAudioSession.sharedInstance()
         observers.append(notificationCenter.addObserver(
             forName: AVAudioSession.interruptionNotification, object: session, queue: .main
-        ) { [weak self] note in
+        ) { @Sendable [weak self] note in
             let event = Self.interruptionEvent(from: note.userInfo)
             MainActor.assumeIsolated { if let event { self?.onEvent?(event) } }
         })
         observers.append(notificationCenter.addObserver(
             forName: AVAudioSession.routeChangeNotification, object: session, queue: .main
-        ) { [weak self] note in
+        ) { @Sendable [weak self] note in
             let event = Self.routeChangeEvent(from: note.userInfo)
             MainActor.assumeIsolated { if let event { self?.onEvent?(event) } }
         })

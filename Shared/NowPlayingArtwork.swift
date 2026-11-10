@@ -16,8 +16,10 @@ enum NowPlayingArtwork {
         #elseif canImport(AppKit)
         guard let loaded = NSImage(data: data) else { return nil }
         #endif
-        // The system calls the handler from its own queues; the image is immutable once created.
+        // The system calls this handler from its own background queues. It MUST be `@Sendable`: a closure formed in
+        // this `@MainActor` function would otherwise be bound to the main actor, and the Swift 6 runtime kills the app
+        // (`_dispatch_assert_queue_fail`) the moment the lock screen asks for the image. The image is immutable.
         nonisolated(unsafe) let image = loaded
-        return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        return MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }
     }
 }

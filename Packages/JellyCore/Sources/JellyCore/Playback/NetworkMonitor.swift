@@ -11,7 +11,7 @@ public final class NetworkMonitor {
     @ObservationIgnored private let monitor = NWPathMonitor()
 
     public init() {
-        monitor.pathUpdateHandler = { [weak self] path in
+        monitor.pathUpdateHandler = { @Sendable [weak self] path in
             let newKind = Self.kind(isExpensive: path.isExpensive, usesCellular: path.usesInterfaceType(.cellular))
             Task { @MainActor in self?.kind = newKind }
         }

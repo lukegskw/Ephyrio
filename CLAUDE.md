@@ -10,6 +10,7 @@ Native Jellyfin music player for iOS, CarPlay, tvOS and macOS.
 ## Rules
 - Swift 6 strict concurrency, SwiftUI, `@Observable`. No Combine in new code.
 - `Packages/JellyCore` must not import SwiftUI, UIKit, AppKit or CarPlay, and must build for iOS, tvOS and macOS.
+- Closures given to Apple APIs that call back on their own queue (MediaPlayer remote commands and artwork, AVFoundation observers, NotificationCenter, NWPathMonitor) must be marked `@Sendable`. Formed inside `@MainActor` code they are bound to the main actor and the Swift 6 runtime crashes the app when the system calls them from another thread. `SendableClosureRuleTests` enforces it for the APIs it lists.
 - One shared `PlayerEngine` instance per process, used by the phone/TV/Mac UI, CarPlay and Remote Commands.
 - No new third-party dependencies without an ADR in `docs/DECISIONS.md`.
 - Never commit server URLs, usernames, passwords or tokens.
