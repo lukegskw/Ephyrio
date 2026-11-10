@@ -1,0 +1,323 @@
+import Foundation
+import Testing
+@testable import JellyCore
+
+/// Records what the engine asks of the audio layer, and lets a test play the part of the audio layer.
+@MainActor
+final class FakeBackend: PlaybackBackend {
+    struct Load: Equatable { let current: URL; let next: URL?; let autoplay: Bool }
+
+    var onEvent: (@MainActor (PlaybackEvent) -> Void)?
+    private(set) var loads: [Load] = []
+    private(set) var nextSets: [URL?] = []
+    private(set) var plays = 0
+    private(set) var pauses = 0
+    private(set) var stops = 0
+    private(set) var seeks: [TimeInterval] = []
+
+    func load(current: URL, next: URL?, autoplay: Bool) { loads.append(Load(current: current, next: next, autoplay: autoplay)) }
+    func setNext(_ url: URL?) { nextSets.append(url) }
+    func play() { plays += 1 }
+    func pause() { pauses += 1 }
+    func seek(to seconds: TimeInterval) async { seeks.append(seconds) }
+    func stop() { stops += 1 }
+
+    /// The audio layer says something happened.
+    func emit(_ event: PlaybackEvent) { onEvent?(event) }
+}
+
+private func track(_ id: String, duration: TimeInterval = 200) -> Track {
+    Track(id: id, title: "Song \(id)", artistName: "Artist", artists: [], albumArtistName: nil, album: nil,
+          trackNumber: nil, discNumber: nil, duration: duration, year: nil, genres: [], container: nil,
+          isFavorite: false, playCount: 0, image: nil)
+}
+
+private func url(_ id: String) -> URL { URL(string: "https://music.test/\(id)")! }
+
+@MainActor @Suite struct PlayerEngineTests {
+    private func makeEngine(missing: Set<String> = []) -> (PlayerEngine, FakeBackend) {
+        let backend = FakeBackend()
+        let engine = PlayerEngine(backend: backend) { track in missing.contains(track.id) ? nil : url(track.id) }
+        return (engine, backend)
+    }
+    private let abc = [track("a", duration: 100), track("b", duration: 200), track("c", duration: 300)]
+
+    // MARK: Starting
+
+    @Test func playLoadsTheFirstTrackAndPreloadsTheNext() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+
+        #expect(backend.loads == [.init(current: url("a"), next: url("b"), autoplay: true)])
+        #expect(engine.currentTrack?.id == "a")
+        #expect(engine.currentIndex == 0)
+        #expect(engine.queue.map(\.id) == ["a", "b", "c"])
+        #expect(engine.isPlaying)
+        #expect(engine.elapsed == 0)
+        #expect(engine.duration == 100, "starts from the tagged length")
+    }
+
+    @Test func playStartingAtAnIndexPreloadsTheFollowingTrack() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 1)
+        #expect(backend.loads.last == .init(current: url("b"), next: url("c"), autoplay: true))
+        #expect(engine.currentTrack?.id == "b")
+    }
+
+    @Test func theLastTrackHasNothingToPreload() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        #expect(backend.loads.last?.next == nil)
+    }
+
+    @Test(arguments: [-5, 99])
+    func outOfRangeStartIndexIsClamped(index: Int) {
+        let (engine, _) = makeEngine()
+        engine.play(abc, startingAt: index)
+        #expect(engine.currentIndex == (index < 0 ? 0 : 2))
+    }
+
+    @Test func playingNothingChangesNothing() {
+        let (engine, backend) = makeEngine()
+        engine.play([])
+        #expect(engine.currentTrack == nil)
+        #expect(backend.loads.isEmpty)
+        #expect(!engine.isPlaying)
+    }
+
+    // MARK: Pause, resume, seek
+
+    @Test func pauseAndPlayDriveTheBackend() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+
+        engine.pause()
+        #expect(!engine.isPlaying)
+        #expect(backend.pauses == 1)
+
+        engine.play()
+        #expect(engine.isPlaying)
+        #expect(backend.plays == 1)
+        #expect(backend.loads.count == 1, "resuming must not reload the track")
+    }
+
+    @Test func toggleSwitchesBetweenPlayAndPause() {
+        let (engine, _) = makeEngine()
+        engine.play(abc)
+        engine.togglePlayPause()
+        #expect(!engine.isPlaying)
+        engine.togglePlayPause()
+        #expect(engine.isPlaying)
+    }
+
+    @Test func playWithoutAQueueDoesNothing() {
+        let (engine, backend) = makeEngine()
+        engine.play()
+        #expect(!engine.isPlaying)
+        #expect(backend.plays == 0)
+    }
+
+    @Test func seekUpdatesElapsedAtOnceAndClampsToTheTrack() async {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)                       // duration 100
+
+        await engine.seek(to: 42)
+        #expect(engine.elapsed == 42)
+        await engine.seek(to: 500)
+        #expect(engine.elapsed == 100)
+        await engine.seek(to: -3)
+        #expect(engine.elapsed == 0)
+        #expect(backend.seeks == [42, 100, 0])
+    }
+
+    // MARK: Next and previous
+
+    @Test func nextLoadsTheFollowingTrackAndKeepsPlaying() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.next()
+        #expect(engine.currentTrack?.id == "b")
+        #expect(backend.loads.last == .init(current: url("b"), next: url("c"), autoplay: true))
+        #expect(engine.isPlaying)
+    }
+
+    @Test func nextOnTheLastTrackDoesNothing() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        engine.next()
+        #expect(engine.currentTrack?.id == "c")
+        #expect(backend.loads.count == 1)
+    }
+
+    @Test func previousEarlyInATrackGoesToThePreviousTrack() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 1)
+        backend.emit(.timeChanged(elapsed: 2, duration: nil))
+        engine.previous()
+        #expect(engine.currentTrack?.id == "a")
+        #expect(backend.loads.last?.current == url("a"))
+    }
+
+    @Test func previousLateInATrackRestartsIt() async {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 1)
+        backend.emit(.timeChanged(elapsed: 30, duration: nil))
+        engine.previous()
+        await Task.yield()
+        #expect(engine.currentTrack?.id == "b")
+        #expect(backend.seeks == [0])
+        #expect(backend.loads.count == 1)
+    }
+
+    @Test func previousOnTheFirstTrackRestartsIt() async {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        backend.emit(.timeChanged(elapsed: 1, duration: nil))
+        engine.previous()
+        await Task.yield()
+        #expect(engine.currentTrack?.id == "a")
+        #expect(backend.seeks == [0])
+    }
+
+    // MARK: Events from the audio layer
+
+    @Test func advancingToThePreloadedTrackUpdatesStateAndPreloadsTheOneAfter() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        backend.emit(.timeChanged(elapsed: 99, duration: 100))
+
+        backend.emit(.advancedToNext)
+
+        #expect(engine.currentTrack?.id == "b")
+        #expect(engine.elapsed == 0)
+        #expect(engine.duration == 200)
+        #expect(backend.nextSets == [url("c")])
+        #expect(backend.loads.count == 1, "no reload: the audio layer already moved on")
+    }
+
+    @Test func advancingOntoTheLastTrackPreloadsNothing() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 1)
+        backend.emit(.advancedToNext)
+        #expect(engine.currentTrack?.id == "c")
+        #expect(backend.nextSets == [nil])
+    }
+
+    @Test func timeUpdatesMoveElapsedAndReplaceTheTaggedDuration() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        backend.emit(.timeChanged(elapsed: 12.5, duration: 97.2))
+        #expect(engine.elapsed == 12.5)
+        #expect(engine.duration == 97.2)
+
+        backend.emit(.timeChanged(elapsed: 13, duration: nil))
+        #expect(engine.duration == 97.2, "an unknown duration keeps the last good value")
+        backend.emit(.timeChanged(elapsed: 14, duration: .infinity))
+        #expect(engine.duration == 97.2, "a live-stream style infinite duration is ignored")
+    }
+
+    @Test func bufferingIsReportedWithoutChangingTheUsersIntent() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        backend.emit(.activityChanged(.buffering))
+        #expect(engine.isBuffering)
+        #expect(engine.isPlaying)
+        backend.emit(.activityChanged(.playing))
+        #expect(!engine.isBuffering)
+    }
+
+    @Test func endOfTheQueueStopsAndPlayRestartsTheLastTrack() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        backend.emit(.finishedQueue)
+
+        #expect(!engine.isPlaying)
+        #expect(engine.currentTrack?.id == "c")
+        #expect(engine.elapsed == 0)
+
+        engine.play()
+        #expect(engine.isPlaying)
+        #expect(backend.loads.count == 2, "nothing is loaded in the audio layer any more, so it reloads")
+        #expect(backend.loads.last?.current == url("c"))
+    }
+
+    @Test func aQueueThatEndedEarlyBecauseOfAMissingPreloadCarriesOn() {
+        let (engine, backend) = makeEngine(missing: ["b"])
+        engine.play(abc)                                  // next "b" has no URL: nothing preloaded
+        #expect(backend.loads.last?.next == nil)
+
+        backend.emit(.finishedQueue)                      // audio layer ran out after "a"
+
+        #expect(engine.currentTrack?.id == "c", "skips the unplayable track and continues")
+        #expect(engine.isPlaying)
+    }
+
+    // MARK: Failures
+
+    @Test func tracksWithoutAURLAreSkippedWhenStarting() {
+        let (engine, backend) = makeEngine(missing: ["a"])
+        engine.play(abc)
+        #expect(engine.currentTrack?.id == "b")
+        #expect(backend.loads.last?.current == url("b"))
+        #expect(engine.isPlaying)
+    }
+
+    @Test func ifNothingHasAURLItReportsAndStaysSilent() {
+        let (engine, backend) = makeEngine(missing: ["a", "b", "c"])
+        engine.play(abc)
+        #expect(engine.error == .noStreamURL(trackID: "c"))
+        #expect(!engine.isPlaying)
+        #expect(backend.loads.isEmpty)
+    }
+
+    @Test func aFailingTrackReportsTheErrorAndMovesOn() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+
+        backend.emit(.itemFailed("404"))
+
+        #expect(engine.currentTrack?.id == "b")
+        #expect(engine.isPlaying)
+        // The new track clears the error; the failure was visible while it lasted.
+        #expect(backend.loads.last?.current == url("b"))
+    }
+
+    @Test func aFailureOnTheLastTrackStopsAndKeepsTheError() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+
+        backend.emit(.itemFailed("decode error"))
+
+        #expect(engine.error == .playbackFailed("decode error"))
+        #expect(!engine.isPlaying)
+        #expect(backend.stops == 1)
+        #expect(engine.currentTrack?.id == "c")
+    }
+
+    @Test func everyErrorHasAReadableMessage() {
+        #expect(!PlayerError.noStreamURL(trackID: "x").message.isEmpty)
+        #expect(PlayerError.playbackFailed("boom").message.contains("boom"))
+    }
+
+    // MARK: Stop
+
+    @Test func stopEmptiesEverything() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.stop()
+        #expect(engine.queue.isEmpty)
+        #expect(engine.currentTrack == nil)
+        #expect(!engine.isPlaying)
+        #expect(engine.elapsed == 0)
+        #expect(backend.stops == 1)
+    }
+}
+
+@Suite struct NetworkKindTests {
+    @Test(arguments: [
+        (false, false, NetworkKind.wifi), (true, false, .cellular), (false, true, .cellular), (true, true, .cellular),
+    ])
+    func expensiveOrCellularLinksAreCellular(expensive: Bool, cellular: Bool, expected: NetworkKind) {
+        #expect(NetworkMonitor.kind(isExpensive: expensive, usesCellular: cellular) == expected)
+    }
+}

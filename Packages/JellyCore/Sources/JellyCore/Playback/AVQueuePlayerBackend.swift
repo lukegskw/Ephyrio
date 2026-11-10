@@ -1,0 +1,146 @@
+import AVFoundation
+import Foundation
+
+/// `PlaybackBackend` on top of `AVQueuePlayer`. Keeps at most two items loaded, the current one and the
+/// preloaded next, which is what gives gapless-style transitions (best effort; see the risks table in PLAN.md).
+///
+/// No `AVAudioSession` setup here: category, interruptions and route changes belong to P2.4.
+@MainActor
+public final class AVQueuePlayerBackend: PlaybackBackend {
+    public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
+
+    private let player = AVQueuePlayer()
+    private var currentItem: AVPlayerItem?
+    private var nextItem: AVPlayerItem?
+    private var intendedPlaying = false
+    private var observations: [NSKeyValueObservation] = []
+    private var itemObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
+    private var timeObserver: Any?
+
+    public init() {
+        player.automaticallyWaitsToMinimizeStalling = true
+
+        observations.append(player.observe(\.currentItem) { [weak self] _, _ in
+            Task { @MainActor in self?.currentItemChanged() }
+        })
+        observations.append(player.observe(\.timeControlStatus) { [weak self] _, _ in
+            Task { @MainActor in self?.timeControlChanged() }
+        })
+        timeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main
+        ) { [weak self] time in
+            MainActor.assumeIsolated { self?.tick(time) }
+        }
+    }
+
+    // MARK: PlaybackBackend
+
+    public func load(current: URL, next: URL?, autoplay: Bool) {
+        player.removeAllItems()
+        itemObservations.removeAll()
+
+        let item = makeItem(current)
+        currentItem = item
+        player.insert(item, after: nil)
+        nextItem = nil
+        setNext(next)
+
+        intendedPlaying = autoplay
+        autoplay ? player.play() : player.pause()
+    }
+
+    public func setNext(_ url: URL?) {
+        if let nextItem {
+            player.remove(nextItem)
+            itemObservations[ObjectIdentifier(nextItem)] = nil
+            self.nextItem = nil
+        }
+        guard let url, let currentItem else { return }
+        let item = makeItem(url)
+        nextItem = item
+        player.insert(item, after: currentItem)
+    }
+
+    public func play() {
+        intendedPlaying = true
+        player.play()
+    }
+
+    public func pause() {
+        intendedPlaying = false
+        player.pause()
+    }
+
+    public func seek(to seconds: TimeInterval) async {
+        await player.seek(
+            to: CMTime(seconds: seconds, preferredTimescale: 600),
+            toleranceBefore: .zero,
+            toleranceAfter: .zero)
+    }
+
+    public func stop() {
+        intendedPlaying = false
+        player.pause()
+        player.removeAllItems()
+        itemObservations.removeAll()
+        currentItem = nil
+        nextItem = nil
+    }
+
+    // MARK: Observation
+
+    private func makeItem(_ url: URL) -> AVPlayerItem {
+        let item = AVPlayerItem(url: url)
+        itemObservations[ObjectIdentifier(item)] = item.observe(\.status) { [weak self, weak item] _, _ in
+            Task { @MainActor in
+                guard let self, let item, item === self.currentItem else { return }
+                self.reportFailureIfAny(item)
+            }
+        }
+        return item
+    }
+
+    private func reportFailureIfAny(_ item: AVPlayerItem) {
+        guard item.status == .failed else { return }
+        onEvent?(.itemFailed(item.error?.localizedDescription ?? "unknown error"))
+    }
+
+    /// `AVQueuePlayer` moves to the next item by itself when one ends. A settled `currentItem` that equals what we
+    /// loaded means nothing happened (the KVO fires during our own reloads too); anything else is an advance or the end.
+    private func currentItemChanged() {
+        let now = player.currentItem
+        guard now !== currentItem else { return }
+
+        if let now, now === nextItem {
+            currentItem = now
+            nextItem = nil
+            onEvent?(.advancedToNext)
+            reportFailureIfAny(now)   // it may have failed while it was only preloaded
+        } else if now == nil, currentItem != nil {
+            currentItem = nil
+            nextItem = nil
+            onEvent?(.finishedQueue)
+        }
+    }
+
+    private func timeControlChanged() {
+        switch player.timeControlStatus {
+        case .playing: onEvent?(.activityChanged(.playing))
+        case .waitingToPlayAtSpecifiedRate: onEvent?(.activityChanged(.buffering))
+        case .paused:
+            // Pauses we asked for are reflected by the engine already; a pause while we meant to play
+            // (system interruption) is handled in P2.4.
+            if !intendedPlaying { onEvent?(.activityChanged(.paused)) }
+        @unknown default: break
+        }
+    }
+
+    private func tick(_ time: CMTime) {
+        guard time.isNumeric else { return }
+        var duration: TimeInterval?
+        if let itemDuration = currentItem?.duration, itemDuration.isNumeric, itemDuration.seconds > 0 {
+            duration = itemDuration.seconds
+        }
+        onEvent?(.timeChanged(elapsed: max(time.seconds, 0), duration: duration))
+    }
+}

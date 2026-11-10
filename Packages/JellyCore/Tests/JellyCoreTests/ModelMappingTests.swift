@@ -3,28 +3,13 @@ import JellyfinAPI
 import Testing
 @testable import JellyCore
 
-/// Decodes fixtures the way the SDK client does. The SDK's own date strategy is internal, and Jellyfin sends
-/// 7 fractional digits, so fractions are dropped before parsing (precision is irrelevant to these tests).
-private func decoder() -> JSONDecoder {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .custom { decoder in
-        let raw = try decoder.singleValueContainer().decode(String.self)
-        let whole = raw.replacing(/\.\d+/, with: "")
-        guard let date = try? Date(whole, strategy: .iso8601) else {
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: raw))
-        }
-        return date
-    }
-    return decoder
-}
-
 private func fixture(_ name: String) throws -> Data {
     let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
     return try Data(contentsOf: url)
 }
 
 private func item(_ name: String) throws -> BaseItemDto {
-    try decoder().decode(BaseItemDto.self, from: fixture(name))
+    try jellyfinDecoder().decode(BaseItemDto.self, from: fixture(name))
 }
 
 @Suite struct TrackMappingTests {
@@ -84,7 +69,7 @@ private func item(_ name: String) throws -> BaseItemDto {
     }
 
     @Test func usesTheAlbumArtistWhenNoPerformerIsListed() throws {
-        let page = try decoder().decode(BaseItemDtoQueryResult.self, from: fixture("items-mixed"))
+        let page = try jellyfinDecoder().decode(BaseItemDtoQueryResult.self, from: fixture("items-mixed"))
         let afterglow = try #require(page.items?.tracks.first { $0.id == "trk-0005" })
         #expect(afterglow.artistName == "Nova Reyes")
     }
@@ -153,7 +138,7 @@ private func item(_ name: String) throws -> BaseItemDto {
 
 @Suite struct MixedResponseTests {
     @Test func listHelpersKeepOnlyValidItemsOfTheirKind() throws {
-        let page = try decoder().decode(BaseItemDtoQueryResult.self, from: fixture("items-mixed"))
+        let page = try jellyfinDecoder().decode(BaseItemDtoQueryResult.self, from: fixture("items-mixed"))
         let items = try #require(page.items)
         #expect(items.count == 6)
         #expect(items.tracks.map(\.id) == ["trk-0001", "trk-0005"], "movie, nameless and id-less items are skipped")

@@ -1,0 +1,36 @@
+import Foundation
+
+public enum PlaybackActivity: Sendable, Equatable {
+    case paused
+    case buffering
+    case playing
+}
+
+/// What an audio backend reports to the `PlayerEngine`.
+public enum PlaybackEvent: Sendable, Equatable {
+    /// The preloaded next item started on its own (the current one ended): gapless-style advance.
+    case advancedToNext
+    /// The last loaded item ended and nothing is left.
+    case finishedQueue
+    case activityChanged(PlaybackActivity)
+    case timeChanged(elapsed: TimeInterval, duration: TimeInterval?)
+    /// The current item cannot be played (bad URL, network, unsupported format).
+    case itemFailed(String)
+}
+
+/// The audio layer under `PlayerEngine`. The real one wraps `AVQueuePlayer`; tests use a fake.
+/// A backend only knows URLs: queue logic (indexes, shuffle, repeat) lives in the engine.
+@MainActor
+public protocol PlaybackBackend: AnyObject {
+    var onEvent: (@MainActor (PlaybackEvent) -> Void)? { get set }
+
+    /// Replaces everything with `current`, plus an optional preloaded `next`.
+    func load(current: URL, next: URL?, autoplay: Bool)
+    /// Replaces the preloaded item that follows the current one.
+    func setNext(_ url: URL?)
+    func play()
+    func pause()
+    func seek(to seconds: TimeInterval) async
+    /// Drops everything and goes silent.
+    func stop()
+}
