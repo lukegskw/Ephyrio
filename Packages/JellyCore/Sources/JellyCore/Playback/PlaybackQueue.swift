@@ -161,6 +161,17 @@ public struct PlaybackQueue: Codable, Equatable, Sendable {
         if let currentID { currentIndex = items.firstIndex { $0.id == currentID } }
     }
 
+    /// Updates the favorite flag of every entry holding this track (it may be queued more than once).
+    public mutating func setFavorite(_ value: Bool, forTrackID trackID: String) {
+        func update(_ list: inout [QueueItem]) {
+            for index in list.indices where list[index].track.id == trackID {
+                list[index] = QueueItem(track: list[index].track.settingFavorite(value), id: list[index].id)
+            }
+        }
+        update(&items)
+        update(&originalOrder)
+    }
+
     // MARK: Shuffle
 
     public mutating func setShuffled<G: RandomNumberGenerator>(_ on: Bool, using generator: inout G) {

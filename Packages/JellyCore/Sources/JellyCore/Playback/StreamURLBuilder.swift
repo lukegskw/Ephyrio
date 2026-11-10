@@ -35,7 +35,7 @@ public struct StreamURLBuilder: Sendable {
         var basePath = components.percentEncodedPath
         while basePath.hasSuffix("/") { basePath.removeLast() }
         // A "/" inside an id must not add path segments.
-        components.percentEncodedPath = "\(basePath)/Audio/\(Self.encode(trackID))/universal"
+        components.percentEncodedPath = "\(basePath)/Audio/\(URLEncoding.component(trackID))/universal"
 
         var query: [(String, String)] = [
             ("UserId", userID),
@@ -50,7 +50,7 @@ public struct StreamURLBuilder: Sendable {
 
         // Encoded by hand: URLQueryItem leaves "+" and "&" in values untouched, which would corrupt such a token.
         components.percentEncodedQuery = query
-            .map { "\($0.0)=\(Self.encode($0.1, keeping: $0.0 == "Container" ? "," : ""))" }
+            .map { "\($0.0)=\(URLEncoding.component($0.1, keeping: $0.0 == "Container" ? "," : ""))" }
             .joined(separator: "&")
         return components.url
     }
@@ -62,11 +62,5 @@ public struct StreamURLBuilder: Sendable {
             ["api_key", "apikey"].contains($0.name.lowercased()) ? URLQueryItem(name: $0.name, value: "REDACTED") : $0
         }
         return components.string ?? "<invalid url>"
-    }
-
-    private static func encode(_ value: String, keeping extra: String = "") -> String {
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-._~" + extra)
-        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
     }
 }

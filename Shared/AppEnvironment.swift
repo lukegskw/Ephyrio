@@ -10,6 +10,9 @@ final class AppEnvironment {
     let client: ClientInfo
     let network: NetworkMonitor
     let player: PlayerEngine
+    /// Keep these alive for the whole process: they publish "now playing" and answer the remote controls.
+    let nowPlaying: NowPlayingService
+    let remoteCommands: RemoteCommandService
 
     /// A library reader for the signed-in user, or nil when signed out.
     func libraryClient() -> LibraryClient? {
@@ -38,6 +41,24 @@ final class AppEnvironment {
             guard let session = auth.session else { return nil }
             return StreamURLBuilder(session: session, deviceID: deviceID)
                 .url(forTrack: track.id, quality: settings.quality(for: network.kind))
+        }
+
+        nowPlaying = NowPlayingService(
+            engine: player,
+            publisher: SystemNowPlayingPublisher(),
+            loadArtwork: { [auth, client] image in
+                guard let session = await auth.session else { return nil }
+                return await ArtworkLoader(session: session, client: client).data(for: image)
+            },
+            makeArtwork: NowPlayingArtwork.make
+        )
+        remoteCommands = RemoteCommandService(engine: player) { [auth, client, player] track, wanted in
+            guard let session = auth.session else { return }
+            // Only mirror the change locally once the server accepted it.
+            do {
+                try await LibraryClient(session: session, client: client).setFavorite(trackID: track.id, isFavorite: wanted)
+                player.setFavorite(wanted, forTrackID: track.id)
+            } catch {}
         }
     }
 }

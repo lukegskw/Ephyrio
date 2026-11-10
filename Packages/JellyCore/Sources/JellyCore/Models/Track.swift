@@ -21,4 +21,11 @@ public struct Track: Codable, Hashable, Sendable, Identifiable {
     public let playCount: Int
     /// The track's own artwork, or its album's when it has none.
     public let image: ImageRef?
+
+    /// The same track with a different favorite flag (models are immutable values).
+    func settingFavorite(_ value: Bool) -> Track {
+        Track(id: id, title: title, artistName: artistName, artists: artists, albumArtistName: albumArtistName,
+              album: album, trackNumber: trackNumber, discNumber: discNumber, duration: duration, year: year,
+              genres: genres, container: container, isFavorite: value, playCount: playCount, image: image)
+    }
 }

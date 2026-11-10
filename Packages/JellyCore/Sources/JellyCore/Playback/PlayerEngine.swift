@@ -46,6 +46,9 @@ public final class PlayerEngine {
     /// Seconds. Starts as the track's tagged length and is replaced by the real one once the audio reports it.
     public private(set) var duration: TimeInterval = 0
     public private(set) var error: PlayerError?
+    /// Changes whenever the playback position jumps instead of flowing (new track, seek, restart, replay). The lock
+    /// screen watches it to resync its own clock; ordinary ticks of `elapsed` do not change it.
+    public private(set) var positionEpoch = 0
 
     @ObservationIgnored private let backend: PlaybackBackend
     @ObservationIgnored private let session: AudioSessionController?
@@ -108,6 +111,7 @@ public final class PlayerEngine {
         guard currentTrack != nil else { return }
         let target = min(max(seconds, 0), duration > 0 ? duration : seconds)
         elapsed = target
+        positionEpoch += 1
         await backend.seek(to: target)
     }
 
@@ -193,6 +197,11 @@ public final class PlayerEngine {
         load(from: index, autoplay: true)
     }
 
+    /// Marks a track (wherever it is queued) as favorite or not, after the server accepted the change.
+    public func setFavorite(_ value: Bool, forTrackID trackID: String) {
+        queueState.setFavorite(value, forTrackID: trackID)
+    }
+
     /// Turning it on keeps the current track playing and shuffles the rest; turning it off restores the original order.
     public func setShuffle(_ on: Bool) {
         queueState.setShuffled(on)
@@ -213,6 +222,7 @@ public final class PlayerEngine {
             let track = queueState.items[candidate].track
             if let url = streamURL(track) {
                 queueState.jump(to: candidate)
+                positionEpoch += 1
                 elapsed = 0
                 duration = track.duration
                 error = nil
@@ -258,6 +268,7 @@ public final class PlayerEngine {
         case .advancedToNext:
             guard let next = queueState.indexAfterCurrent(automatic: true) else { return }
             queueState.jump(to: next)
+            positionEpoch += 1
             elapsed = 0
             duration = currentTrack?.duration ?? 0
             error = nil
@@ -271,6 +282,7 @@ public final class PlayerEngine {
                 isPlaying = false
                 isBuffering = false
                 elapsed = 0
+                positionEpoch += 1
                 needsReload = true
                 session?.deactivate()   // the music ended: let other apps have the audio back
             }

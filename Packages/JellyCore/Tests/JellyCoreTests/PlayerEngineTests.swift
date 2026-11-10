@@ -760,3 +760,75 @@ final class FakeSession: AudioSessionController {
         #expect(NetworkMonitor.kind(isExpensive: expensive, usesCellular: cellular) == expected)
     }
 }
+
+@MainActor @Suite struct PlayerEngineFavoriteAndEpochTests {
+    private func makeEngine() -> (PlayerEngine, FakeBackend) {
+        let backend = FakeBackend()
+        return (PlayerEngine(backend: backend) { url($0.id) }, backend)
+    }
+    private let abc = [track("a"), track("b"), track("c")]
+
+    @Test func settingFavoriteUpdatesEveryQueuedCopyOfTheTrack() {
+        let (engine, _) = makeEngine()
+        engine.play(abc + [track("a")])
+        #expect(engine.queue.map(\.isFavorite) == [false, false, false, false])
+
+        engine.setFavorite(true, forTrackID: "a")
+
+        #expect(engine.queue.map(\.isFavorite) == [true, false, false, true])
+        #expect(engine.currentTrack?.isFavorite == true)
+        engine.setFavorite(false, forTrackID: "a")
+        #expect(engine.currentTrack?.isFavorite == false)
+    }
+
+    @Test func theFavoriteFlagSurvivesUnshuffling() {
+        let (engine, _) = makeEngine()
+        engine.play(abc)
+        engine.setShuffle(true)
+        engine.setFavorite(true, forTrackID: "c")
+        engine.setShuffle(false)
+        #expect(engine.queue.first { $0.id == "c" }?.isFavorite == true)
+    }
+
+    @Test func unknownTracksAreIgnored() {
+        let (engine, _) = makeEngine()
+        engine.play(abc)
+        engine.setFavorite(true, forTrackID: "zzz")
+        #expect(engine.queue.allSatisfy { !$0.isFavorite })
+    }
+
+    @Test func theEpochChangesOnJumpsButNotOnPlainProgress() async {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        let afterPlay = engine.positionEpoch
+        #expect(afterPlay > 0)
+
+        backend.emit(.timeChanged(elapsed: 5, duration: 200))
+        backend.emit(.timeChanged(elapsed: 5.5, duration: 200))
+        #expect(engine.positionEpoch == afterPlay, "ordinary ticks must not look like jumps")
+
+        await engine.seek(to: 60)
+        #expect(engine.positionEpoch == afterPlay + 1)
+
+        backend.emit(.advancedToNext)
+        #expect(engine.positionEpoch == afterPlay + 2)
+    }
+
+    @Test func repeatOneRestartCountsAsAJump() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.setRepeat(.one)
+        let before = engine.positionEpoch
+        backend.emit(.advancedToNext)                       // same track again
+        #expect(engine.positionEpoch == before + 1)
+        #expect(engine.currentTrack?.id == "a")
+    }
+
+    @Test func theEndOfTheQueueCountsAsAJump() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        let before = engine.positionEpoch
+        backend.emit(.finishedQueue)
+        #expect(engine.positionEpoch == before + 1)
+    }
+}
