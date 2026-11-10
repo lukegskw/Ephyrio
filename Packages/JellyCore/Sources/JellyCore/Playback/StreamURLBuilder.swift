@@ -3,7 +3,9 @@ import Foundation
 /// Builds the audio stream URL for a track using Jellyfin's *universal* endpoint, which direct-plays what the
 /// player supports and otherwise transcodes (HLS/AAC) at the requested bitrate.
 ///
-/// The access token travels in the URL (`api_key`) because `AVPlayer` cannot easily send headers.
+/// The access token travels in the URL because `AVPlayer` cannot easily send headers. The parameter is named
+/// `ApiKey`, not `api_key`: a real Jellyfin 12.4.0 server answers 401 to `api_key` on `/Audio/{id}/universal`
+/// (while `ApiKey` and the `Authorization` header work), found by the live diagnostic in P2.2.
 /// **Never log or display these URLs**; use `redacted(_:)` when a URL must appear in a log.
 public struct StreamURLBuilder: Sendable {
     /// Containers `AVPlayer` plays directly. Opus and WebM are deliberately absent: `AVPlayer` support is not
@@ -44,7 +46,7 @@ public struct StreamURLBuilder: Sendable {
             ("AudioCodec", "aac"),
         ]
         if let bitrate = quality.maxBitrate { query.append(("MaxStreamingBitrate", String(bitrate))) }
-        query.append(("api_key", accessToken))
+        query.append(("ApiKey", accessToken))
 
         // Encoded by hand: URLQueryItem leaves "+" and "&" in values untouched, which would corrupt such a token.
         components.percentEncodedQuery = query
@@ -57,7 +59,7 @@ public struct StreamURLBuilder: Sendable {
     public static func redacted(_ url: URL) -> String {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "<invalid url>" }
         components.queryItems = components.queryItems?.map {
-            $0.name.lowercased() == "api_key" ? URLQueryItem(name: $0.name, value: "REDACTED") : $0
+            ["api_key", "apikey"].contains($0.name.lowercased()) ? URLQueryItem(name: $0.name, value: "REDACTED") : $0
         }
         return components.string ?? "<invalid url>"
     }

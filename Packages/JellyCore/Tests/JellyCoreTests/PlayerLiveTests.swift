@@ -4,8 +4,8 @@ import Testing
 @testable import JellyCore
 
 /// Plays real tracks from your server through the real engine. Opt-in: runs only when `JELLYBEAT_LIVE_URL` is set.
-/// It signs in with Quick Connect (approve the printed code in Jellyfin), fetches 3 random tracks, plays them and
-/// then signs out. Nothing is stored in the repo; the URL comes from your shell.
+/// It signs in with Quick Connect (approve the printed code in Jellyfin), fetches 3 random tracks, plays them (direct play,
+/// then a forced 128 kbps transcode) and then signs out. Nothing is stored in the repo; the URL comes from your shell.
 @MainActor @Suite struct PlayerLiveTests {
     @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"),
           .timeLimit(.minutes(5)))
@@ -71,6 +71,22 @@ import Testing
         #expect(engine.error == nil)
 
         engine.stop()
+
+        // Forced transcode (what a cellular connection would use): the server must answer with an HLS/AAC stream.
+        let transcoding = PlayerEngine(backend: AVQueuePlayerBackend()) { track in
+            builder.url(forTrack: track.id, quality: .kbps128)
+        }
+        transcoding.play([tracks[0]])
+        var transcodedHeard = false
+        for _ in 0..<600 where !transcodedHeard {   // transcoding can take a while to start: up to ~30 s
+            transcodedHeard = transcoding.elapsed > 2
+            if transcoding.error != nil { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        print("[live] transcoded at 128 kbps: \(transcoding.currentTrack?.title ?? "-") at \(String(format: "%.1f", transcoding.elapsed)) s")
+        #expect(transcoding.error == nil, "transcoded playback error: \(transcoding.error?.message ?? "")")
+        #expect(transcodedHeard, "the transcoded stream never got past 2 seconds")
+        transcoding.stop()
         print("[live] done; signing out.")
     }
 }

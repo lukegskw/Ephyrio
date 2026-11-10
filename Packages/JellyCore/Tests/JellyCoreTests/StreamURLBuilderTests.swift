@@ -17,7 +17,7 @@ private func queryItems(_ url: URL) -> [String: String] {
         #expect(url.absoluteString ==
             "https://music.test/Audio/abc123/universal?UserId=user-1&DeviceId=dev-1"
             + "&Container=mp3,aac,m4a,m4b,flac,alac,wav&TranscodingContainer=ts&TranscodingProtocol=hls"
-            + "&AudioCodec=aac&api_key=tok123")
+            + "&AudioCodec=aac&ApiKey=tok123")
     }
 
     @Test func originalQualityHasNoBitrateLimit() throws {
@@ -71,8 +71,8 @@ private func queryItems(_ url: URL) -> [String: String] {
     @Test func tokenWithSpecialCharactersIsFullyEncoded() throws {
         let token = "a+b/c=d&e f"
         let url = try #require(builder(token: token).url(forTrack: "abc"))
-        #expect(url.absoluteString.hasSuffix("&api_key=a%2Bb%2Fc%3Dd%26e%20f"))
-        #expect(queryItems(url)["api_key"] == token, "decodes back to the original token")
+        #expect(url.absoluteString.hasSuffix("&ApiKey=a%2Bb%2Fc%3Dd%26e%20f"))
+        #expect(queryItems(url)["ApiKey"] == token, "decodes back to the original token")
         #expect(queryItems(url).count == 7, "an '&' in the token must not create extra parameters")
     }
 
@@ -83,14 +83,27 @@ private func queryItems(_ url: URL) -> [String: String] {
         let items = queryItems(url)
         #expect(items["UserId"] == "user-9")
         #expect(items["DeviceId"] == "dev-9")
-        #expect(items["api_key"] == "t9")
+        #expect(items["ApiKey"] == "t9")
+    }
+
+    @Test func sendsTheTokenAsApiKeyBecauseApi_keyIsRejectedByTheUniversalEndpoint() throws {
+        // Regression: a real Jellyfin 12.4.0 server answers 401 to `api_key` on /Audio/{id}/universal.
+        let items = queryItems(try #require(builder(token: "t").url(forTrack: "abc")))
+        #expect(items["ApiKey"] == "t")
+        #expect(items["api_key"] == nil)
+    }
+
+    @Test func redactedAlsoHidesTheLegacyApiKeySpelling() throws {
+        let legacy = try #require(URL(string: "https://music.test/Audio/a/universal?x=1&api_key=secret&y=2"))
+        #expect(!StreamURLBuilder.redacted(legacy).contains("secret"))
+        #expect(StreamURLBuilder.redacted(legacy).contains("x=1"))
     }
 
     @Test func redactedHidesTheTokenAndKeepsEverythingElse() throws {
         let url = try #require(builder(token: "super-secret").url(forTrack: "abc", quality: .kbps128))
         let text = StreamURLBuilder.redacted(url)
         #expect(!text.contains("super-secret"))
-        #expect(text.contains("api_key=REDACTED"))
+        #expect(text.contains("ApiKey=REDACTED"))
         #expect(text.contains("MaxStreamingBitrate=128000"))
         #expect(text.contains("/Audio/abc/universal"))
     }
