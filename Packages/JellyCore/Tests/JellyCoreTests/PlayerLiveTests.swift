@@ -147,3 +147,85 @@ import Testing
         print("[live] done; signing out.")
     }
 }
+
+/// Opt-in and **it changes your data**: it picks one track you have never played, reports a full listen, checks that the
+/// server's play count went up, and then marks the track as unplayed again so it is left as it was (count back to 0).
+/// Because of that it needs a second switch on top of `JELLYBEAT_LIVE_URL`:
+/// `JELLYBEAT_LIVE_URL=http://your-server:8096 JELLYBEAT_LIVE_COUNT_PLAYS=1 swift test --package-path Packages/JellyCore
+/// --filter serverCountsACompletedPlay`.
+private let liveCountsPlays = liveServerAddress != nil && ProcessInfo.processInfo.environment["JELLYBEAT_LIVE_COUNT_PLAYS"] == "1"
+
+@MainActor @Suite struct PlayCountLiveTests {
+    @Test(.enabled(if: liveCountsPlays, "set JELLYBEAT_LIVE_URL and JELLYBEAT_LIVE_COUNT_PLAYS=1 (this test changes play counts)"),
+          .timeLimit(.minutes(5)))
+    func serverCountsACompletedPlay() async throws {
+        let address = try #require(liveServerAddress)
+        let discovered = try await ServerDiscovery().discover(address)
+        print("\n[live] Server: \(discovered.info.serverName) \(discovered.info.version)")
+
+        let store = InMemorySecretStore()
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat play-count test")
+        let auth = AuthService(store: store, client: client)
+        let challenge = try await auth.startQuickConnect(on: discovered.url)
+        print("[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")
+        let session = try await auth.completeQuickConnect(challenge, pollInterval: .seconds(2), timeout: .seconds(120))
+        defer { Task { await auth.signOut() } }
+
+        let requester = AuthenticatedRequester(session: session, client: client, urlSession: .shared)
+
+        // One track that has never been played, so restoring it is exact (count 0, not played).
+        let listURL = try #require(requester.url(path: "/Items", query: [
+            ("IncludeItemTypes", "Audio"), ("Recursive", "true"), ("Filters", "IsUnplayed"),
+            ("SortBy", "Random"), ("Limit", "1"), ("UserId", session.userID),
+        ]))
+        let listData = try await requester.send(requester.request(url: listURL, method: "GET"))
+        let page = try JellyfinJSON.decoder().decode(BaseItemDtoQueryResult.self, from: listData)
+        guard let track = (page.items ?? []).tracks.first else {
+            Issue.record("Every track in this library has been played already, so there is nothing this test can restore exactly. Nothing was changed.")
+            return
+        }
+        print("[live] using a never-played track: \(track.artistName) - \(track.title) (\(Int(track.duration)) s)")
+
+        let userDataURL = try #require(requester.url(path: "/UserItems/\(URLEncoding.component(track.id))/UserData", query: [("userId", session.userID)]))
+        func userData() async throws -> UserItemDataDto {
+            try JellyfinJSON.decoder().decode(UserItemDataDto.self, from: try await requester.send(requester.request(url: userDataURL, method: "GET")))
+        }
+
+        let before = try await userData()
+        print("[live] before: play count = \(before.playCount ?? 0), played = \(before.isPlayed ?? false)")
+
+        let reporter = PlaybackReportClient(session: session, client: client)
+        let playSession = UUID().uuidString
+        func info(_ seconds: Double) -> PlaybackReportInfo {
+            PlaybackReportInfo(itemID: track.id, playSessionID: playSession, positionTicks: PlaybackReportInfo.ticks(fromSeconds: seconds),
+                               isPaused: false, playMethod: .directPlay, repeatMode: .off, isShuffled: false)
+        }
+
+        var failure: Error?
+        do {
+            try await reporter.send(.started(info(0)))
+            try await reporter.send(.stopped(info(track.duration)))        // listened to the very end
+
+            var after = before
+            for _ in 0..<50 where (after.playCount ?? 0) <= (before.playCount ?? 0) {   // give the server up to ~5 s
+                try await Task.sleep(for: .milliseconds(100))
+                after = try await userData()
+            }
+            print("[live] after a full listen: play count = \(after.playCount ?? 0), played = \(after.isPlayed ?? false)")
+            #expect((after.playCount ?? 0) == (before.playCount ?? 0) + 1, "the play count should have gone up by one")
+            #expect(after.isPlayed == true)
+        } catch {
+            failure = error
+        }
+
+        // Put the track back the way it was (it had never been played).
+        let resetURL = try #require(requester.url(path: "/UserPlayedItems/\(URLEncoding.component(track.id))", query: [("userId", session.userID)]))
+        _ = try? await requester.send(requester.request(url: resetURL, method: "DELETE"))
+        let restored = try? await userData()
+        print("[live] restored: play count = \(restored?.playCount ?? -1), played = \(restored?.isPlayed ?? false)")
+        #expect((restored?.playCount ?? 0) == 0, "the track should be back to never played")
+
+        if let failure { throw failure }
+        print("[live] done; signing out.")
+    }
+}
