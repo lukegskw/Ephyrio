@@ -102,6 +102,53 @@ private func waitUntil(_ timeout: Double = 10, _ condition: @MainActor () -> Boo
         #expect(engine.currentTrack == nil)
     }
 
+    /// The risky part of restoring: `AVPlayer` must honor a position requested before the item is ready, and its early
+    /// clock (0) must not wipe it. Two real engines stand in for "before" and "after" the app was killed.
+    /// The tones last 8 s: a restore within 3 s of the end deliberately starts the track over, so 2 s must be safe.
+    @Test(.timeLimit(.minutes(1)))
+    func aRestoredTrackResumesFromTheSavedPositionWithRealAudio() async throws {
+        let files = [
+            "t1": try writeTone(named: "r1", seconds: 8, frequency: 440),
+            "t2": try writeTone(named: "r2", seconds: 8, frequency: 660),
+        ]
+        defer { files.values.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+        // Before the app is "killed": play, move to 2 s, pause, and capture what would be saved.
+        let before = PlayerEngine(backend: AVQueuePlayerBackend()) { files[$0.id] }
+        before.play([track("t1", duration: 8), track("t2", duration: 8)])
+        #expect(await waitUntil(45) { before.elapsed > 0.4 }, "the first run never started")
+        await before.seek(to: 2.0)
+        before.pause()
+        let saved = SavedPlayback(userID: "u", queue: before.queueState, position: before.elapsed)
+        before.stop()
+        #expect(saved.position == 2.0, "the position that would be saved is \(saved.position)")
+
+        // After "relaunch": a brand-new engine and audio backend restore it.
+        let after = PlayerEngine(backend: AVQueuePlayerBackend()) { files[$0.id] }
+        await after.restore(saved)
+        #expect(!after.isPlaying, "restoring must stay silent")
+        #expect(after.currentTrack?.id == "t1")
+        #expect(after.elapsed == 2.0)
+
+        // Give AVPlayer time to load and report its early clock: the restored position must hold while paused.
+        try await Task.sleep(for: .milliseconds(1_500))
+        #expect(after.elapsed == 2.0, "the audio layer's early clock wiped the restored position: \(after.elapsed)")
+        #expect(!after.isPlaying)
+
+        // Pressing play must continue from 2 s. Reaching 2.3 s then takes a fraction of a second; restarting from 0
+        // would need more than 2.3 s, so the stopwatch tells the two apart.
+        let resumed = ContinuousClock.now
+        after.play()
+        #expect(await waitUntil(15) { after.elapsed > 2.3 }, "playback did not continue (elapsed \(after.elapsed))")
+        let took = ContinuousClock.now - resumed
+        #expect(took < .seconds(2), "it took \(took) to pass 2.3 s: it restarted from 0 instead of resuming at 2 s")
+        #expect(after.elapsed < 4, "it is far beyond the saved position: \(after.elapsed)")
+
+        // The audio really started at 2 s: only about 6 s remain, then the second track follows.
+        #expect(await waitUntil(12) { after.currentTrack?.id == "t2" }, "the track did not end about 6 s after resuming")
+        after.stop()
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func anUnreachableURLReportsAFailureInsteadOfHanging() async {
         let bad = URL(fileURLWithPath: "/nonexistent/jellybeat-\(UUID().uuidString).wav")

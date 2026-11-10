@@ -1,0 +1,32 @@
+# JellyBeat
+
+A native music player for a self-hosted [Jellyfin](https://jellyfin.org) server, for iPhone, CarPlay, Apple TV and Mac.
+Swift 6, SwiftUI, one shared Swift package (`Packages/JellyCore`).
+
+**Status:** early development. Sign-in, streaming, the playback engine, lock-screen controls and server reporting work;
+the library screens, CarPlay, the tvOS and Mac interfaces do not exist yet. See `PLAN.md` ("0.1 Current state") for exactly
+where things stand and what to do next.
+
+## Start
+
+```bash
+brew install xcodegen          # the Xcode project is generated, not committed
+xcodegen generate
+open JellyBeat.xcodeproj       # schemes: JellyBeat-iOS, JellyBeat-tvOS, JellyBeat-macOS
+swift test --package-path Packages/JellyCore
+```
+
+You need Xcode (developed with 27.2) and a Jellyfin server. Sign in with a password or Quick Connect (Jellyfin: user menu,
+Quick Connect). Both `http://` and `https://` servers work.
+
+## Where to read
+
+| File | What it is |
+|---|---|
+| `PLAN.md` | Source of truth: scope, architecture, tasks, progress, current state and traps |
+| `CLAUDE.md` | Rules and the verification commands for agents |
+| `docs/DECISIONS.md` | Architecture decision records (ADR-001 to ADR-008) |
+| `docs/design/` | HTML mockups for every platform and the logo (open `index-green.html`) |
+
+Tests against a real server are opt-in and need you to approve a Quick Connect code; see `PLAN.md` ("Live tests").
+No server address, username, password or token is ever stored in the repository.

@@ -15,11 +15,14 @@ final class AppEnvironment {
     let remoteCommands: RemoteCommandService
     /// Tells the server what is playing (dashboard session, play counts).
     let reporter: PlaybackReporter
+    /// Remembers the queue and position between launches; `RootView` flushes it when the app leaves the foreground.
+    let persister: PlaybackStatePersister
 
     /// Signs out cleanly: playback stops and the server is told, and only then does the session (token) go away.
     func signOut() async {
         player.stop()
         await reporter.flush()
+        persister.flushNow()          // the queue is empty now, so this deletes the saved playback state
         await auth.signOut()
     }
 
@@ -70,6 +73,8 @@ final class AppEnvironment {
                 auth.session.map { PlaybackReportClient(session: $0, client: client) }
             }
         )
+        let playbackStore = FilePlaybackStateStore.standard()
+        persister = PlaybackStatePersister(engine: player, store: playbackStore, userID: { [auth] in auth.session?.userID })
         remoteCommands = RemoteCommandService(engine: player) { [auth, client, player] track, wanted in
             guard let session = auth.session else { return }
             // Only mirror the change locally once the server accepted it.
@@ -77,6 +82,20 @@ final class AppEnvironment {
                 try await LibraryClient(session: session, client: client).setFavorite(trackID: track.id, isFavorite: wanted)
                 player.setFavorite(wanted, forTrackID: track.id)
             } catch {}
+        }
+
+        // Bring back the last queue (paused) BEFORE the persister starts: it would otherwise see the empty queue and
+        // delete the very state we are about to restore. A saved state of another user (or with nobody signed in)
+        // is dropped, never restored.
+        Task { @MainActor [auth, player, persister, playbackStore] in
+            if let saved = playbackStore.load() {
+                if let userID = auth.session?.userID, saved.userID == userID {
+                    await player.restore(saved)
+                } else {
+                    playbackStore.clear()
+                }
+            }
+            persister.start()
         }
     }
 }

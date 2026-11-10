@@ -307,6 +307,21 @@ private final class Rig {
         #expect(await rig.sender.count == 0, "a session that started anonymously stays unreported")
     }
 
+    @Test func aRestoredTrackIsNotReportedUntilTheUserPlaysIt() async {
+        let rig = Rig()
+        await rig.engine.restore(savedState(ids: ["a", "b", "c"], current: 0, position: 42))
+        await quiet()
+        #expect(await rig.sender.count == 0, "restoring the queue at launch must not tell the server something is playing")
+
+        rig.engine.play()
+
+        let reports = await waitForReports(rig.sender, count: 1)
+        guard case .started(let started) = reports.first else { Issue.record("expected a start; got \(reports)"); return }
+        #expect(started.itemID == "a")
+        #expect(started.positionTicks == ticks(42), "the listening session starts where the user resumes")
+        #expect(!started.isPaused)
+    }
+
     @Test func flushWaitsUntilEveryReportReachedTheServer() async {
         let rig = Rig(serverDelay: .milliseconds(80))               // each report takes 80 ms to be accepted
         rig.engine.play(rig.tracks)

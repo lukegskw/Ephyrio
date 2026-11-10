@@ -60,6 +60,9 @@ public final class PlayerEngine {
     @ObservationIgnored private var needsReload = false
     /// True while paused by an interruption (call, Siri...) that was cut in while playing.
     @ObservationIgnored private var resumeAfterInterruption = false
+    /// Set by `restore`: until the user plays or seeks, the audio layer's clock is not trusted, because `AVPlayer` may
+    /// report 0 for a moment before it has applied the restored position, which would wipe it.
+    @ObservationIgnored private var keepsRestoredPosition = false
 
     /// - Parameters:
     ///   - session: the platform audio session; nil where there is none (macOS) or in tests that do not need it.
@@ -85,11 +88,16 @@ public final class PlayerEngine {
     public func play() {
         guard currentTrack != nil else { return }
         resumeAfterInterruption = false
+        keepsRestoredPosition = false
         error = nil
         if needsReload, let currentIndex {
             load(from: currentIndex, autoplay: true)
         } else {
             session?.activate()
+            if playSessionID == nil {            // first play after a restore: a new listening session starts here
+                playSessionID = UUID().uuidString
+                positionEpoch += 1
+            }
             isPlaying = true
             backend.play()
         }
@@ -112,6 +120,7 @@ public final class PlayerEngine {
 
     public func seek(to seconds: TimeInterval) async {
         guard currentTrack != nil else { return }
+        keepsRestoredPosition = false
         let target = min(max(seconds, 0), duration > 0 ? duration : seconds)
         elapsed = target
         positionEpoch += 1
@@ -147,6 +156,26 @@ public final class PlayerEngine {
         elapsed = 0
         duration = 0
         needsReload = false
+    }
+
+    /// Brings back what `PlaybackStatePersister` saved: the queue, shuffle and repeat, and the current track *paused* at
+    /// its saved position. Nothing plays until the user presses play. Ignored if something is already queued (the user
+    /// was faster than the restore) or the saved queue has no current track.
+    public func restore(_ saved: SavedPlayback) async {
+        guard queueState.isEmpty, saved.queue.currentTrack != nil, let index = saved.queue.currentIndex else { return }
+        queueState = saved.queue
+        load(from: index, autoplay: false)
+        guard let track = currentTrack else { return }
+
+        // Too close to the end to be worth resuming there: start the track over.
+        var position = max(saved.position, 0)
+        if track.duration > 0, position >= track.duration - 3 { position = 0 }
+        guard position > 0 else { return }
+
+        keepsRestoredPosition = true
+        elapsed = position
+        positionEpoch += 1
+        await backend.seek(to: position)
     }
 
     // MARK: Queue
@@ -228,7 +257,9 @@ public final class PlayerEngine {
             if let url = streamURL(track) {
                 queueState.jump(to: candidate)
                 positionEpoch += 1
-                playSessionID = UUID().uuidString
+                // A track that is only being made ready (paused) has not started a listening session yet.
+                playSessionID = autoplay ? UUID().uuidString : nil
+                keepsRestoredPosition = false
                 elapsed = 0
                 duration = track.duration
                 error = nil
@@ -304,11 +335,18 @@ public final class PlayerEngine {
             }
 
         case .timeChanged(let seconds, let reportedDuration):
-            elapsed = seconds
+            if !keepsRestoredPosition { elapsed = seconds }
             if let reportedDuration, reportedDuration.isFinite, reportedDuration > 0 { duration = reportedDuration }
 
         case .itemFailed(let reason):
             error = .playbackFailed(reason)
+            guard isPlaying else {
+                // Nothing was playing (a restored or paused track): never start something by itself. Keep the queue;
+                // the next play() reloads the track.
+                needsReload = true
+                playSessionID = nil
+                return
+            }
             if let next = nextIndexAfterFailure {
                 load(from: next, autoplay: true)
             } else {

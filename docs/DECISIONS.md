@@ -134,3 +134,24 @@ Jellyfin servers are self-hosted: many are plain `http://` on the LAN (IP or loc
 ### Consequences
 - App Store review: `NSAllowsArbitraryLoads` needs a written justification (user-configured self-hosted servers). Prepare it before the first TestFlight/App Store submission. If Apple pushes back, fall back to `NSAllowsLocalNetworking` plus requiring https for non-local hosts.
 - Users who connect over http on an untrusted network expose their password and token. The in-app notice is the mitigation; do not log URLs with credentials or tokens.
+
+## ADR-008: How the playback state is saved and restored
+
+**Date:** 2026-11-10
+**Status:** Accepted
+
+### Context
+The app must come back where the user left it after being killed (P2.7): the queue, shuffle and repeat, the current track and the position. Constraints: the queue can hold hundreds of tracks; CarPlay may cold-start the app with the phone locked; a different user may sign in next; and starting music nobody asked for at launch would be a bug.
+
+### Decision
+- **Storage:** one atomic JSON file, `Application Support/JellyBeat/playback-state.json` (`FilePlaybackStateStore`), not `UserDefaults` (too large) and not the Keychain (not a secret). On iOS and tvOS it is written with `completeFileProtectionUntilFirstUserAuthentication`, so it is readable while locked after the first unlock. A damaged file or one from another `SavedPlayback.currentVersion` is ignored and deleted.
+- **Content:** `SavedPlayback` = version, user id, the whole `PlaybackQueue` (including the original order while shuffled, so un-shuffling still works), position, date. No token, no URL: stream URLs are rebuilt from the signed-in session.
+- **Who it belongs to:** the user id is saved and compared at restore. A state of another user, or found while nobody is signed in, is deleted, never restored. Signing out empties the queue, which deletes the file.
+- **When it is saved:** `PlaybackStatePersister` saves shortly after the queue, play state or a position jump changes (bursts merged), every 10 s while playing, and immediately when the scene leaves the foreground. An empty queue deletes the file.
+- **Restore semantics:** `PlayerEngine.restore` loads the current track **paused** at the saved position; it never plays by itself, never claims the audio session, and does not open a listening session on the server until the user presses play (`playSessionID` is created at the first play). A position within 3 s of the end starts the track over. A load failure while paused or restored never skips to another track.
+- **Order at launch:** restore first, start the persister afterwards. Started earlier, the persister sees the engine's empty queue and deletes the state about to be restored.
+
+### Consequences
+- Up to about 10 s of position can be lost on a crash or a kill without a background transition.
+- The state grows with the queue; encoding on the main actor is a few milliseconds for hundreds of tracks. Revisit if queues reach thousands (move the write off the main actor).
+- Any new place that clears or replaces the queue must keep this order and this per-user rule. Tests: `PlaybackRestoreTests`, `RealPlaybackTests.aRestoredTrackResumesFromTheSavedPositionWithRealAudio`, `iOSTests/PlaybackStateFileTests`.

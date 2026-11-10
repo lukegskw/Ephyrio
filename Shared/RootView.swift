@@ -4,6 +4,7 @@ import JellyCore
 /// Decides between onboarding and the app. The signed-in side is a placeholder until the tab shell (P3.1).
 struct RootView: View {
     let auth: AuthService
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -14,6 +15,10 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)   // ADR-001: the dark appearance is the designed one
+        .onChange(of: scenePhase) { _, phase in
+            // Leaving the foreground may be the last chance to save the position before the system ends the app.
+            if phase != .active { AppEnvironment.shared.persister.flushNow() }
+        }
     }
 }
 
