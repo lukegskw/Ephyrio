@@ -82,3 +82,19 @@ Verification destinations: `platform=iOS Simulator,name=iPhone 17` and `platform
 
 ### Consequences
 Another machine may have different simulator names; adjust the commands in `CLAUDE.md` and `PLAN.md` together if so.
+
+## ADR-005: Apple Developer account and CarPlay entitlement
+
+**Date:** 2026-11-10
+**Status:** Accepted
+
+### Context
+Running on a device, using CarPlay and distributing the app need a paid Apple Developer account and, for CarPlay, an approved entitlement.
+
+### Decision
+- Apple Developer **Team ID: `Q2U989KS97`** (not a secret). Set as `DEVELOPMENT_TEAM` in `project.yml`.
+- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10 for bundle ID `com.gigliodev.biolume`. Status: pending Apple approval.
+
+### Consequences
+- Until approval, CarPlay is developed and tested only in the CarPlay Simulator (P4.1-P4.6). Do not add the entitlement to a build that is signed for a real device before approval: signing fails without it in the provisioning profile.
+- When approved: enable the CarPlay Audio capability for the App ID, regenerate the provisioning profile, add the entitlement to the iOS target in `project.yml` and unblock P4.7.

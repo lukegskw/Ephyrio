@@ -206,8 +206,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked
 
 | ID | Status | Date | Notes |
 |---|---|---|---|
-| P0.1 | [ ] | | |
-| P0.2 | [ ] | | |
+| P0.1 | [x] | 2026-11-10 | Team ID `Q2U989KS97` recorded in ADR-005 and `project.yml`. |
+| P0.2 | [x] | 2026-11-10 | CarPlay Audio entitlement requested; awaiting Apple approval (ADR-005). P4.7 stays blocked until approved. |
 | P0.3 | [x] | 2026-11-10 | Name = Biolume (ADR-002), provisional logo in docs/design/logo, bundle ID `com.gigliodev.biolume`. |
 | P0.4 | [ ] | | |
 | P1.1 | [x] | 2026-11-10 | XcodeGen project (ADR-003) with Biolume-iOS/tvOS/macOS + local JellyCore package, Swift 6 strict concurrency, bundle `com.gigliodev.biolume`. swift test, iOS build+test, tvOS build and macOS build pass. "Hello" confirmed on the iOS simulator; tvOS/macOS verified by build only. App icons added for iOS and macOS (tvOS layered icon still pending); no theme yet (P3.2). |

@@ -17,6 +17,7 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_CFBundleDisplayName: Biolume
     CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: Q2U989KS97
 packages:
   JellyCore:
     path: Packages/JellyCore
