@@ -313,6 +313,267 @@ private func url(_ id: String) -> URL { URL(string: "https://music.test/\(id)")!
     }
 }
 
+@MainActor @Suite struct PlayerEngineQueueTests {
+    private func makeEngine() -> (PlayerEngine, FakeBackend) {
+        let backend = FakeBackend()
+        return (PlayerEngine(backend: backend) { url($0.id) }, backend)
+    }
+    private let abc = [track("a"), track("b"), track("c")]
+
+    // MARK: Play next / add
+
+    @Test func playNextInsertsAfterTheCurrentTrackAndPreloadsIt() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.playNext([track("x")])
+        #expect(engine.queue.map(\.id) == ["a", "x", "b", "c"])
+        #expect(engine.currentTrack?.id == "a")
+        #expect(backend.nextSets.last == url("x"))
+        #expect(backend.loads.count == 1, "the playing track is not reloaded")
+    }
+
+    @Test func playNextWithNothingPlayingStartsThoseTracks() {
+        let (engine, backend) = makeEngine()
+        engine.playNext([track("x"), track("y")])
+        #expect(engine.currentTrack?.id == "x")
+        #expect(engine.isPlaying)
+        #expect(backend.loads.last == .init(current: url("x"), next: url("y"), autoplay: true))
+    }
+
+    @Test func addingToTheEndOfTheLastTrackCreatesAPreload() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        #expect(backend.loads.last?.next == nil)
+        engine.addToQueue([track("x")])
+        #expect(engine.queue.map(\.id) == ["a", "b", "c", "x"])
+        #expect(backend.nextSets.last == url("x"))
+    }
+
+    @Test func addingToAnEmptyQueueStartsPlaying() {
+        let (engine, _) = makeEngine()
+        engine.addToQueue(abc)
+        #expect(engine.currentTrack?.id == "a")
+        #expect(engine.isPlaying)
+    }
+
+    @Test func emptyAdditionsDoNothing() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.playNext([])
+        engine.addToQueue([])
+        #expect(backend.nextSets.isEmpty)
+        #expect(engine.queue.count == 3)
+    }
+
+    @Test func existingEntriesKeepTheirIdsWhenTheQueueIsEdited() {
+        let (engine, _) = makeEngine()
+        engine.play(abc)
+        let before = engine.queueItems.map(\.id)
+        engine.playNext([track("x")])
+        let after = engine.queueItems.map(\.id)
+        #expect(Set(before).isSubset(of: Set(after)))
+        #expect(after.count == 4)
+    }
+
+    // MARK: Remove
+
+    @Test func removingTheNextTrackUpdatesThePreload() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.removeFromQueue(at: 1)
+        #expect(engine.queue.map(\.id) == ["a", "c"])
+        #expect(backend.nextSets.last == url("c"))
+        #expect(backend.loads.count == 1)
+    }
+
+    @Test func removingATrackBeforeTheCurrentOneKeepsPlayingWithoutReloading() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 1)
+        engine.removeFromQueue(at: 0)
+        #expect(engine.currentTrack?.id == "b")
+        #expect(engine.currentIndex == 0)
+        #expect(backend.loads.count == 1)
+        #expect(engine.isPlaying)
+    }
+
+    @Test func removingThePlayingTrackMovesOnToTheNextOne() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.removeFromQueue(at: 0)
+        #expect(engine.currentTrack?.id == "b")
+        #expect(backend.loads.last == .init(current: url("b"), next: url("c"), autoplay: true))
+        #expect(engine.isPlaying)
+    }
+
+    @Test func removingThePlayingTrackWhilePausedLoadsTheNextOneStillPaused() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.pause()
+        engine.removeFromQueue(at: 0)
+        #expect(engine.currentTrack?.id == "b")
+        #expect(backend.loads.last?.autoplay == false)
+        #expect(!engine.isPlaying)
+    }
+
+    @Test func removingThePlayingLastTrackGoesSilentButKeepsTheRest() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        engine.removeFromQueue(at: 2)
+        #expect(engine.currentTrack == nil)
+        #expect(!engine.isPlaying)
+        #expect(backend.stops == 1)
+        #expect(engine.queue.map(\.id) == ["a", "b"])
+    }
+
+    @Test func removingAnInvalidIndexChangesNothing() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.removeFromQueue(at: 9)
+        #expect(engine.queue.count == 3)
+        #expect(backend.nextSets.isEmpty)
+    }
+
+    // MARK: Move and jump
+
+    @Test func movingTracksKeepsPlayingAndRefreshesThePreload() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.moveInQueue(from: 2, to: 1)
+        #expect(engine.queue.map(\.id) == ["a", "c", "b"])
+        #expect(engine.currentTrack?.id == "a")
+        #expect(backend.nextSets.last == url("c"))
+        #expect(backend.loads.count == 1)
+    }
+
+    @Test func jumpStartsTheChosenEntry() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.jump(to: 2)
+        #expect(engine.currentTrack?.id == "c")
+        #expect(backend.loads.last == .init(current: url("c"), next: nil, autoplay: true))
+        engine.jump(to: 9)
+        #expect(engine.currentTrack?.id == "c", "an invalid jump is ignored")
+    }
+
+    // MARK: Shuffle
+
+    @Test func shuffleKeepsTheCurrentTrackPlayingAndRestoresTheOrderWhenTurnedOff() {
+        let (engine, backend) = makeEngine()
+        let many = ["a", "b", "c", "d", "e", "f"].map { track($0) }
+        engine.play(many, startingAt: 2)                       // "c"
+
+        engine.setShuffle(true)
+        #expect(engine.isShuffled)
+        #expect(engine.currentTrack?.id == "c")
+        #expect(engine.currentIndex == 0)
+        #expect(Set(engine.queue.map(\.id)) == ["a", "b", "c", "d", "e", "f"])
+        #expect(backend.loads.count == 1, "turning shuffle on must not interrupt the music")
+        #expect(backend.nextSets.last == engine.queue.dropFirst().first.flatMap { url($0.id) })
+
+        engine.setShuffle(false)
+        #expect(!engine.isShuffled)
+        #expect(engine.queue.map(\.id) == ["a", "b", "c", "d", "e", "f"])
+        #expect(engine.currentTrack?.id == "c")
+        #expect(backend.nextSets.last == url("d"), "the preload follows the restored order")
+    }
+
+    @Test func playingShuffledStartsAtTheFirstEntryOfTheShuffledQueue() {
+        let (engine, backend) = makeEngine()
+        let many = ["a", "b", "c", "d", "e", "f"].map { track($0) }
+        engine.play(many, shuffled: true)
+        #expect(engine.isShuffled)
+        #expect(engine.currentIndex == 0)
+        #expect(Set(engine.queue.map(\.id)) == Set(many.map(\.id)))
+        #expect(backend.loads.count == 1)
+        #expect(backend.loads.last?.current == engine.currentTrack.flatMap { url($0.id) })
+    }
+
+    // MARK: Repeat
+
+    @Test func repeatOnePreloadsTheSameTrackAndAdvancingStaysOnIt() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 1)
+        engine.setRepeat(.one)
+        #expect(engine.repeatMode == .one)
+        #expect(backend.nextSets.last == url("b"))
+
+        backend.emit(.timeChanged(elapsed: 150, duration: 200))
+        backend.emit(.advancedToNext)
+
+        #expect(engine.currentTrack?.id == "b")
+        #expect(engine.currentIndex == 1)
+        #expect(engine.elapsed == 0)
+        #expect(backend.nextSets.last == url("b"), "keeps preloading itself")
+    }
+
+    @Test func repeatOneStillLetsTheUserSkipForward() {
+        let (engine, _) = makeEngine()
+        engine.play(abc)
+        engine.setRepeat(.one)
+        engine.next()
+        #expect(engine.currentTrack?.id == "b")
+    }
+
+    @Test func repeatAllPreloadsTheFirstTrackAfterTheLastOne() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        engine.setRepeat(.all)
+        #expect(backend.nextSets.last == url("a"))
+
+        backend.emit(.advancedToNext)
+
+        #expect(engine.currentTrack?.id == "a")
+        #expect(engine.currentIndex == 0)
+    }
+
+    @Test func repeatAllMakesNextAndPreviousWrapAround() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        engine.setRepeat(.all)
+
+        engine.next()
+        #expect(engine.currentTrack?.id == "a")
+        #expect(backend.loads.last?.current == url("a"))
+
+        engine.previous()                                   // early in "a": wraps back to the last track
+        #expect(engine.currentTrack?.id == "c")
+    }
+
+    @Test func withoutRepeatTheQueueEndsAtTheLastTrack() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        engine.next()
+        #expect(engine.currentTrack?.id == "c")
+        backend.emit(.finishedQueue)
+        #expect(!engine.isPlaying)
+    }
+
+    @Test func aQueueOfBrokenTracksDoesNotLoopForeverEvenWithRepeatAll() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        engine.setRepeat(.all)
+
+        backend.emit(.itemFailed("x"))
+        backend.emit(.itemFailed("x"))
+        backend.emit(.itemFailed("x"))
+
+        #expect(backend.loads.count == 3, "a, b, c are each tried once")
+        #expect(!engine.isPlaying)
+        #expect(backend.stops == 1)
+    }
+
+    @Test func stopKeepsTheRepeatPreference() {
+        let (engine, _) = makeEngine()
+        engine.play(abc)
+        engine.setRepeat(.all)
+        engine.setShuffle(true)
+        engine.stop()
+        #expect(engine.repeatMode == .all)
+        #expect(!engine.isShuffled)
+        #expect(engine.queue.isEmpty)
+    }
+}
+
 @Suite struct NetworkKindTests {
     @Test(arguments: [
         (false, false, NetworkKind.wifi), (true, false, .cellular), (false, true, .cellular), (true, true, .cellular),

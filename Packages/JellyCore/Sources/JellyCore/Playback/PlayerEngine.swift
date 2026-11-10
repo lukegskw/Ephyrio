@@ -18,20 +18,25 @@ public enum PlayerError: Error, Equatable, Sendable {
 /// The single audio player of the app (one instance per process, shared by the phone/TV/Mac UI, CarPlay and
 /// remote commands). Holds the queue and the observable playback state, and drives a `PlaybackBackend`.
 ///
-/// P2.2 scope: play, pause, seek, next, previous and preloading the next track. Shuffle, repeat and queue
-/// editing arrive with `PlaybackQueue` (P2.3); audio session and interruptions with P2.4.
+/// The order, shuffle and repeat rules live in `PlaybackQueue`; this class turns them into audio. Audio session and
+/// interruptions arrive with P2.4.
 @MainActor @Observable
 public final class PlayerEngine {
     /// A restart threshold like most players: "previous" within the first seconds goes to the previous track,
     /// later it restarts the current one.
     static let restartThreshold: TimeInterval = 3
 
-    public private(set) var queue: [Track] = []
-    public private(set) var currentIndex: Int?
-    public var currentTrack: Track? {
-        guard let currentIndex, queue.indices.contains(currentIndex) else { return nil }
-        return queue[currentIndex]
-    }
+    /// The full queue state (order, current entry, shuffle, repeat). Read-only: change it through the engine.
+    public private(set) var queueState = PlaybackQueue()
+
+    public var queue: [Track] { queueState.tracks }
+    /// The queue entries with stable ids, for lists with drag-to-reorder.
+    public var queueItems: [QueueItem] { queueState.items }
+    public var currentIndex: Int? { queueState.currentIndex }
+    public var currentTrack: Track? { queueState.currentTrack }
+    public var repeatMode: RepeatMode { queueState.repeatMode }
+    public var isShuffled: Bool { queueState.isShuffled }
+
     /// What the user asked for: true from "play" until "pause", even while buffering.
     public private(set) var isPlaying = false
     public private(set) var isBuffering = false
@@ -55,11 +60,12 @@ public final class PlayerEngine {
 
     // MARK: Transport
 
-    /// Replaces the queue and starts at `index` (clamped). Does nothing for an empty list.
-    public func play(_ tracks: [Track], startingAt index: Int = 0) {
+    /// Replaces the queue and starts. `startingAt` is clamped; with `shuffled` and no index, a random track starts.
+    /// Does nothing for an empty list. Repeat mode is kept.
+    public func play(_ tracks: [Track], startingAt index: Int? = nil, shuffled: Bool = false) {
         guard !tracks.isEmpty else { return }
-        queue = tracks
-        load(from: min(max(index, 0), tracks.count - 1), autoplay: true)
+        queueState.replace(with: tracks, startAt: index, shuffled: shuffled)
+        load(from: queueState.currentIndex ?? 0, autoplay: true)
     }
 
     public func play() {
@@ -90,25 +96,27 @@ public final class PlayerEngine {
         await backend.seek(to: target)
     }
 
+    /// Skips forward. At the end of the queue it wraps with repeat all and otherwise does nothing.
     public func next() {
-        guard let currentIndex, currentIndex + 1 < queue.count else { return }
-        load(from: currentIndex + 1, autoplay: true)
+        guard let next = queueState.indexAfterCurrent(automatic: false) else { return }
+        load(from: next, autoplay: true)
     }
 
     public func previous() {
-        guard let currentIndex else { return }
-        if elapsed > Self.restartThreshold || currentIndex == 0 {
+        guard currentIndex != nil else { return }
+        if elapsed > Self.restartThreshold {
             Task { await seek(to: 0) }
+        } else if let previous = queueState.indexBeforeCurrent {
+            load(from: previous, autoplay: true)
         } else {
-            load(from: currentIndex - 1, autoplay: true)
+            Task { await seek(to: 0) }
         }
     }
 
-    /// Empties the queue and goes silent.
+    /// Empties the queue and goes silent. Repeat mode is kept.
     public func stop() {
         backend.stop()
-        queue = []
-        currentIndex = nil
+        queueState.clear()
         isPlaying = false
         isBuffering = false
         elapsed = 0
@@ -116,24 +124,87 @@ public final class PlayerEngine {
         needsReload = false
     }
 
+    // MARK: Queue
+
+    /// Plays right after the current track. With nothing playing, starts them instead.
+    public func playNext(_ tracks: [Track]) {
+        guard !tracks.isEmpty else { return }
+        guard currentTrack != nil else { play(tracks); return }
+        queueState.playNext(tracks)
+        refreshPreload()
+    }
+
+    /// Adds to the end of the queue. With nothing playing, starts them instead.
+    public func addToQueue(_ tracks: [Track]) {
+        guard !tracks.isEmpty else { return }
+        guard currentTrack != nil else { play(tracks); return }
+        queueState.addToEnd(tracks)
+        refreshPreload()
+    }
+
+    /// Removes the entry at `index`. Removing the playing one moves on to the next (or goes silent at the end).
+    public func removeFromQueue(at index: Int) {
+        switch queueState.remove(at: index) {
+        case .notFound:
+            break
+        case .removed:
+            refreshPreload()
+        case .removedCurrent:
+            if let replacement = queueState.currentIndex {
+                load(from: replacement, autoplay: isPlaying)
+            } else {
+                backend.stop()
+                isPlaying = false
+                isBuffering = false
+                elapsed = 0
+                duration = 0
+                needsReload = false
+            }
+        }
+    }
+
+    /// Moves an entry so it ends up at `to`. The playing track keeps playing.
+    public func moveInQueue(from: Int, to: Int) {
+        queueState.move(from: from, to: to)
+        refreshPreload()
+    }
+
+    /// Starts the entry at `index` (tapping a row in the queue).
+    public func jump(to index: Int) {
+        guard queueState.items.indices.contains(index) else { return }
+        load(from: index, autoplay: true)
+    }
+
+    /// Turning it on keeps the current track playing and shuffles the rest; turning it off restores the original order.
+    public func setShuffle(_ on: Bool) {
+        queueState.setShuffled(on)
+        refreshPreload()
+    }
+
+    public func setRepeat(_ mode: RepeatMode) {
+        queueState.repeatMode = mode
+        refreshPreload()
+    }
+
     // MARK: Loading
 
     /// Starts the first playable track at or after `index`, skipping tracks without a stream URL.
     private func load(from index: Int, autoplay: Bool) {
         var candidate = index
-        while queue.indices.contains(candidate) {
-            if let url = streamURL(queue[candidate]) {
-                currentIndex = candidate
+        while queueState.items.indices.contains(candidate) {
+            let track = queueState.items[candidate].track
+            if let url = streamURL(track) {
+                queueState.jump(to: candidate)
                 elapsed = 0
-                duration = queue[candidate].duration
+                duration = track.duration
                 error = nil
                 needsReload = false
                 isPlaying = autoplay
                 isBuffering = false
-                backend.load(current: url, next: preloadURL(after: candidate), autoplay: autoplay)
+                backend.load(current: url, next: preloadURL(), autoplay: autoplay)
                 return
             }
-            error = .noStreamURL(trackID: queue[candidate].id)
+            error = .noStreamURL(trackID: track.id)
             candidate += 1
         }
         // Nothing playable from here on.
@@ -142,8 +213,22 @@ public final class PlayerEngine {
         backend.stop()
     }
 
-    private func preloadURL(after index: Int) -> URL? {
-        queue.indices.contains(index + 1) ? streamURL(queue[index + 1]) : nil
+    /// The URL of whatever plays after the current track ends on its own (honors shuffle order and repeat).
+    private func preloadURL() -> URL? {
+        guard let index = queueState.indexAfterCurrent(automatic: true) else { return nil }
+        return streamURL(queueState.items[index].track)
+    }
+
+    /// Queue edits can change what follows the current track: tell the audio layer.
+    private func refreshPreload() {
+        guard currentTrack != nil, !needsReload else { return }
+        backend.setNext(preloadURL())
+    }
+
+    /// Index to try after a failure: strictly forward and never wrapping, so a queue of broken tracks cannot loop.
+    private var nextIndexAfterFailure: Int? {
+        guard let currentIndex, currentIndex + 1 < queueState.items.count else { return nil }
+        return currentIndex + 1
     }
 
     // MARK: Backend events
@@ -151,17 +236,17 @@ public final class PlayerEngine {
     private func handle(_ event: PlaybackEvent) {
         switch event {
         case .advancedToNext:
-            guard let currentIndex, currentIndex + 1 < queue.count else { return }
-            self.currentIndex = currentIndex + 1
+            guard let next = queueState.indexAfterCurrent(automatic: true) else { return }
+            queueState.jump(to: next)
             elapsed = 0
-            duration = queue[currentIndex + 1].duration
+            duration = currentTrack?.duration ?? 0
             error = nil
-            backend.setNext(preloadURL(after: currentIndex + 1))
+            backend.setNext(preloadURL())
 
         case .finishedQueue:
             // A track whose URL could not be preloaded ends the backend queue early: carry on if tracks remain.
-            if let currentIndex, currentIndex + 1 < queue.count {
-                load(from: currentIndex + 1, autoplay: true)
+            if let next = queueState.indexAfterCurrent(automatic: true) {
+                load(from: next, autoplay: true)
             } else {
                 isPlaying = false
                 isBuffering = false
@@ -182,8 +267,8 @@ public final class PlayerEngine {
 
         case .itemFailed(let reason):
             error = .playbackFailed(reason)
-            if let currentIndex, currentIndex + 1 < queue.count {
-                load(from: currentIndex + 1, autoplay: true)
+            if let next = nextIndexAfterFailure {
+                load(from: next, autoplay: true)
             } else {
                 isPlaying = false
                 isBuffering = false
