@@ -126,7 +126,7 @@ Each task has an **ID**, **dependencies** and **acceptance criteria (AC)**.
 - **P1.4** `AuthService`: username/password login, token persistence in the Keychain, stable `DeviceId`, logout. *AC:* unit tests; the token survives a relaunch.
 - **P1.5** Quick Connect. *AC:* flow tested against a real server (document in the notes).
 - **P1.6** Domain models (`Track`, `Album`, `Artist`, `Playlist`, `Genre`) and mappers from `BaseItemDto`. *AC:* tests with JSON fixtures in `Tests/Fixtures`.
-- **P1.7** iOS and tvOS onboarding screens: server → login (tvOS prioritizes Quick Connect). *AC:* working login on both simulators. (macOS onboarding is P8.5.)
+- **P1.7** iOS and tvOS onboarding screens: server → login (tvOS prioritizes Quick Connect). *AC:* working login on both simulators. (macOS onboarding is P8.5.) *Before this task:* real Jellyfin servers are often plain `http://` on the LAN, which iOS/tvOS App Transport Security blocks by default, and iOS needs `NSLocalNetworkUsageDescription` for LAN access. Decide the ATS exception (for example `NSAllowsArbitraryLoads` vs `NSAllowsLocalNetworking`) in an ADR and add the Info.plist keys in `project.yml`.
 
 ### Phase 2: Playback engine (core; depends on P1.4 and P1.6)
 - **P2.1** `StreamURLBuilder` (universal endpoint, configurable bitrate, Wi-Fi vs cellular). *AC:* URL tests.
@@ -212,7 +212,7 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked
 | P0.4 | [ ] | | |
 | P1.1 | [x] | 2026-11-10 | XcodeGen project (ADR-003) with Biolume-iOS/tvOS/macOS + local JellyCore package, Swift 6 strict concurrency, bundle `com.gigliodev.biolume`. swift test, iOS build+test, tvOS build and macOS build pass. "Hello" confirmed on the iOS simulator; tvOS/macOS verified by build only. App icons added for iOS and macOS (tvOS layered icon still pending); no theme yet (P3.2). |
 | P1.2 | [x] | 2026-11-10 | `jellyfin-sdk-swift` 3.4.0 (product `JellyfinAPI`) added to JellyCore; re-exported only through `JellyCore/API/JellyfinSDK.swift`. Brings transitive deps `Get` and `swift-nio-transport-services` (+ swift-nio). `swift build/test`, iOS build+test, tvOS and macOS builds pass. Gotcha: do not add `package: JellyCore` to the test target in `project.yml`; with two dependents Xcode builds the SDK dynamically and the link fails on NIO symbols. |
-| P1.3 | [ ] | | |
+| P1.3 | [x] | 2026-11-10 | `JellyCore/API/ServerDiscovery.swift`: `candidateURLs(for:)` (trim, https before http when no scheme, lowercase host, strip credentials/query/fragment/trailing slashes, keep sub-path) and `discover(_:)` (GET `/System/Info/Public`, https→http fallback, errors `invalidURL`/`unreachable`/`httpStatus`/`notJellyfin`; an answered error beats unreachable). 12 tests with a host-keyed `MockURLProtocol`. All verification commands pass. |
 | P1.4 | [ ] | | |
 | P1.5 | [ ] | | |
 | P1.6 | [ ] | | |
