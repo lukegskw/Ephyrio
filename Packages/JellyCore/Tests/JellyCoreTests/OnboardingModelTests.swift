@@ -37,6 +37,14 @@ private func registerServer(
     }
 }
 
+final class InMemoryServerAddressStore: ServerAddressStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: String?
+    init(_ value: String? = nil) { self.value = value }
+    func lastServerAddress() -> String? { lock.lock(); defer { lock.unlock() }; return value }
+    func saveLastServerAddress(_ address: String) { lock.lock(); defer { lock.unlock() }; value = address }
+}
+
 @MainActor @Suite struct OnboardingModelTests {
     private func makeModel() -> (OnboardingModel, AuthService) {
         let session = MockURLProtocol.makeSession()
@@ -46,6 +54,7 @@ private func registerServer(
             urlSession: session)
         let model = OnboardingModel(
             auth: auth,
+            addressStore: InMemoryServerAddressStore(),
             discovery: ServerDiscovery(session: session, timeout: 5),
             quickConnectPollInterval: .milliseconds(5))
         return (model, auth)
@@ -242,6 +251,75 @@ private func registerServer(
         #expect(model.quickConnect == .idle)
         #expect(model.password.isEmpty)
         #expect(model.error == nil)
+    }
+
+    // MARK: Remembering the server
+
+    private func makeModel(store: ServerAddressStore) -> OnboardingModel {
+        let session = MockURLProtocol.makeSession()
+        let auth = AuthService(
+            store: InMemorySecretStore(),
+            client: ClientInfo(deviceName: "Test", deviceId: "d", version: "1"),
+            urlSession: session)
+        return OnboardingModel(auth: auth, addressStore: store,
+                               discovery: ServerDiscovery(session: session, timeout: 5),
+                               quickConnectPollInterval: .milliseconds(5))
+    }
+
+    @Test func theAddressFieldStartsWithTheLastServerThatWorked() {
+        #expect(makeModel(store: InMemoryServerAddressStore("http://last.test:8096")).serverAddress == "http://last.test:8096")
+        #expect(makeModel(store: InMemoryServerAddressStore()).serverAddress.isEmpty)
+    }
+
+    @Test func aServerThatAnswersIsRememberedInItsNormalizedForm() async {
+        registerServer(host: "ob-remember.test")
+        let store = InMemoryServerAddressStore()
+        let model = makeModel(store: store)
+        model.serverAddress = "  HTTPS://OB-Remember.test/  "
+
+        await model.connect()
+
+        #expect(store.lastServerAddress() == "https://ob-remember.test")
+        #expect(makeModel(store: store).serverAddress == "https://ob-remember.test", "the next launch is prefilled")
+    }
+
+    @Test func aFailedConnectionDoesNotOverwriteTheRememberedServer() async {
+        MockURLProtocol.register(host: "ob-gone.test") { _ in throw URLError(.cannotConnectToHost) }
+        let store = InMemoryServerAddressStore("https://good.test")
+        let model = makeModel(store: store)
+        model.serverAddress = "https://ob-gone.test"
+
+        await model.connect()
+
+        #expect(model.error == .serverUnreachable)
+        #expect(store.lastServerAddress() == "https://good.test")
+    }
+
+    @Test func signingOutKeepsTheRememberedServer() async {
+        registerServer(host: "ob-keep.test")
+        let store = InMemoryServerAddressStore()
+        let model = makeModel(store: store)
+        model.serverAddress = "https://ob-keep.test"
+        await model.connect()
+        model.username = "lucas"
+        await model.signInWithPassword()
+        model.changeServer()
+
+        #expect(store.lastServerAddress() == "https://ob-keep.test")
+        #expect(model.serverAddress == "https://ob-keep.test", "the field keeps what was typed so a typo is easy to fix")
+    }
+
+    @Test func userDefaultsStoreRoundTripsAndIgnoresEmptyValues() throws {
+        let name = "jellybeat.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = UserDefaultsServerAddressStore(defaults: defaults)
+
+        #expect(store.lastServerAddress() == nil)
+        store.saveLastServerAddress("http://nas.local:8096")
+        #expect(store.lastServerAddress() == "http://nas.local:8096")
+        store.saveLastServerAddress("")
+        #expect(store.lastServerAddress() == nil)
     }
 
     // MARK: Error messages

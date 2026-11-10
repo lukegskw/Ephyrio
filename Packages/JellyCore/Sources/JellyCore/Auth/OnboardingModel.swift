@@ -56,14 +56,24 @@ public final class OnboardingModel {
     public private(set) var error: OnboardingError?
 
     @ObservationIgnored private let auth: AuthService
+    @ObservationIgnored private let addressStore: ServerAddressStore
     @ObservationIgnored private let discovery: ServerDiscovery
     @ObservationIgnored private let pollInterval: Duration
     @ObservationIgnored private var quickConnectTask: Task<Void, Never>?
 
-    public init(auth: AuthService, discovery: ServerDiscovery = ServerDiscovery(), quickConnectPollInterval: Duration = .seconds(3)) {
+    /// `addressStore` has no default on purpose: tests must pass an in-memory one so they never touch real defaults.
+    /// The address field starts with the last server that worked, if any.
+    public init(
+        auth: AuthService,
+        addressStore: ServerAddressStore,
+        discovery: ServerDiscovery = ServerDiscovery(),
+        quickConnectPollInterval: Duration = .seconds(3)
+    ) {
         self.auth = auth
+        self.addressStore = addressStore
         self.discovery = discovery
         self.pollInterval = quickConnectPollInterval
+        self.serverAddress = addressStore.lastServerAddress() ?? ""
     }
 
     // MARK: Server step
@@ -79,6 +89,7 @@ public final class OnboardingModel {
         do {
             let found = try await discovery.discover(address)
             quickConnectAvailable = (try? await auth.isQuickConnectEnabled(on: found.url)) ?? false
+            addressStore.saveLastServerAddress(found.url.absoluteString)   // the normalized address that worked
             server = found
         } catch is CancellationError {
             return

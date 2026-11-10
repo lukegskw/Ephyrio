@@ -21,7 +21,7 @@ struct OnboardingView: View {
     @State private var model: OnboardingModel
 
     init(auth: AuthService) {
-        _model = State(initialValue: OnboardingModel(auth: auth))
+        _model = State(initialValue: OnboardingModel(auth: auth, addressStore: UserDefaultsServerAddressStore()))
     }
 
     var body: some View {
