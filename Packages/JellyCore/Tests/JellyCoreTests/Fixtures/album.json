@@ -1,0 +1,17 @@
+{
+  "Name": "Glass Tides",
+  "ServerId": "srv1",
+  "Id": "alb-0001",
+  "PremiereDate": "2024-03-01T00:00:00.0000000Z",
+  "RunTimeTicks": 25800000000,
+  "ProductionYear": 2024,
+  "IsFolder": true,
+  "Type": "MusicAlbum",
+  "ChildCount": 11,
+  "Genres": ["Electronic"],
+  "AlbumArtist": "Nova Reyes",
+  "AlbumArtists": [{"Name": "Nova Reyes", "Id": "art-0001"}],
+  "UserData": {"PlaybackPositionTicks": 0, "PlayCount": 0, "IsFavorite": false, "Played": false, "Key": "k2", "ItemId": "alb-0001"},
+  "ImageTags": {"Primary": "tag-album"},
+  "ImageBlurHashes": {"Primary": {"tag-album": "LKO2?U%2Tw=w]~RBVZRi};RPxuwH"}}
+}

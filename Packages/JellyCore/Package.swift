@@ -17,6 +17,10 @@ let package = Package(
                 .product(name: "JellyfinAPI", package: "jellyfin-sdk-swift"),
             ]
         ),
-        .testTarget(name: "JellyCoreTests", dependencies: ["JellyCore"]),
+        .testTarget(
+            name: "JellyCoreTests",
+            dependencies: ["JellyCore"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )

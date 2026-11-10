@@ -1,0 +1,12 @@
+{
+  "Items": [
+    {"Name": "Low Tide", "Id": "trk-0001", "Type": "Audio", "RunTimeTicks": 2220000000, "Artists": ["Nova Reyes"], "AlbumId": "alb-0001", "Album": "Glass Tides"},
+    {"Name": "Some Film", "Id": "mov-0001", "Type": "Movie", "RunTimeTicks": 54000000000},
+    {"Id": "trk-0777", "Type": "Audio"},
+    {"Name": "Ghost", "Type": "Audio"},
+    {"Name": "Glass Tides", "Id": "alb-0001", "Type": "MusicAlbum", "ChildCount": 11, "AlbumArtist": "Nova Reyes"},
+    {"Name": "Afterglow", "Id": "trk-0005", "Type": "Audio", "RunTimeTicks": 2360000000, "Artists": [], "AlbumArtist": "Nova Reyes"}
+  ],
+  "TotalRecordCount": 6,
+  "StartIndex": 0
+}

@@ -1,0 +1,12 @@
+{
+  "Name": "Nova Reyes",
+  "ServerId": "srv1",
+  "Id": "art-0001",
+  "IsFolder": true,
+  "Type": "MusicArtist",
+  "Genres": ["Electronic", "Ambient"],
+  "UserData": {"PlaybackPositionTicks": 0, "PlayCount": 0, "IsFavorite": true, "Played": false, "Key": "k3", "ItemId": "art-0001"},
+  "AlbumCount": 3,
+  "SongCount": 31,
+  "ImageTags": {"Primary": "tag-artist"}
+}
