@@ -1,0 +1,82 @@
+name: Biolume
+options:
+  bundleIdPrefix: com.gigliodev
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "18.0"
+    tvOS: "18.0"
+    macOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.biolume
+    PRODUCT_NAME: Biolume
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Biolume
+    CODE_SIGN_STYLE: Automatic
+packages:
+  JellyCore:
+    path: Packages/JellyCore
+targets:
+  Biolume-iOS:
+    type: application
+    platform: iOS
+    sources: [Shared, iOS]
+    dependencies:
+      - package: JellyCore
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+  Biolume-tvOS:
+    type: application
+    platform: tvOS
+    sources: [Shared, tvOS]
+    dependencies:
+      - package: JellyCore
+    settings:
+      base:
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  Biolume-macOS:
+    type: application
+    platform: macOS
+    sources: [Shared, macOS]
+    dependencies:
+      - package: JellyCore
+    entitlements:
+      path: macOS/App/Biolume.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+  BiolumeTests-iOS:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [iOSTests]
+    dependencies:
+      - target: Biolume-iOS
+      - package: JellyCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.biolume.tests
+        PRODUCT_NAME: BiolumeTests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Biolume.app/Biolume"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  Biolume-iOS:
+    build:
+      targets:
+        Biolume-iOS: all
+    test:
+      targets:
+        - BiolumeTests-iOS
