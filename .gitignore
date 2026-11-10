@@ -7,3 +7,4 @@ xcuserdata/
 .swiftpm/
 .env.local
 .claude/settings.local.json
+Packages/JellyCore/Package.resolved

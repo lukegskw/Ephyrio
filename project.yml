@@ -65,8 +65,9 @@ targets:
     platform: iOS
     sources: [iOSTests]
     dependencies:
+      # Do not add `package: JellyCore` here: the host app already contains it, and a second
+      # dependency makes Xcode build the SDK as a dynamic product that fails to link NIO.
       - target: Biolume-iOS
-      - package: JellyCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.biolume.tests

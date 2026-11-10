@@ -7,8 +7,16 @@ let package = Package(
     products: [
         .library(name: "JellyCore", targets: ["JellyCore"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/jellyfin/jellyfin-sdk-swift", from: "3.4.0"),
+    ],
     targets: [
-        .target(name: "JellyCore"),
+        .target(
+            name: "JellyCore",
+            dependencies: [
+                .product(name: "JellyfinAPI", package: "jellyfin-sdk-swift"),
+            ]
+        ),
         .testTarget(name: "JellyCoreTests", dependencies: ["JellyCore"]),
     ]
 )
