@@ -1,0 +1,70 @@
+import Foundation
+
+/// Builds the audio stream URL for a track using Jellyfin's *universal* endpoint, which direct-plays what the
+/// player supports and otherwise transcodes (HLS/AAC) at the requested bitrate.
+///
+/// The access token travels in the URL (`api_key`) because `AVPlayer` cannot easily send headers.
+/// **Never log or display these URLs**; use `redacted(_:)` when a URL must appear in a log.
+public struct StreamURLBuilder: Sendable {
+    /// Containers `AVPlayer` plays directly. Opus and WebM are deliberately absent: `AVPlayer` support is not
+    /// reliable, so the server transcodes those files to AAC. Revisit with a real-device test (P2.2).
+    static let directPlayContainers = ["mp3", "aac", "m4a", "m4b", "flac", "alac", "wav"]
+
+    public let serverURL: URL
+    public let userID: String
+    public let deviceID: String
+    private let accessToken: String
+
+    public init(serverURL: URL, userID: String, deviceID: String, accessToken: String) {
+        self.serverURL = serverURL
+        self.userID = userID
+        self.deviceID = deviceID
+        self.accessToken = accessToken
+    }
+
+    public init(session: UserSession, deviceID: String) {
+        self.init(serverURL: session.serverURL, userID: session.userID, deviceID: deviceID, accessToken: session.accessToken)
+    }
+
+    /// `nil` only if `trackID` is empty or the server URL cannot be turned into a request URL.
+    public func url(forTrack trackID: String, quality: StreamQuality = .original) -> URL? {
+        guard !trackID.isEmpty, var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false) else { return nil }
+
+        var basePath = components.percentEncodedPath
+        while basePath.hasSuffix("/") { basePath.removeLast() }
+        // A "/" inside an id must not add path segments.
+        components.percentEncodedPath = "\(basePath)/Audio/\(Self.encode(trackID))/universal"
+
+        var query: [(String, String)] = [
+            ("UserId", userID),
+            ("DeviceId", deviceID),
+            ("Container", Self.directPlayContainers.joined(separator: ",")),
+            ("TranscodingContainer", "ts"),
+            ("TranscodingProtocol", "hls"),
+            ("AudioCodec", "aac"),
+        ]
+        if let bitrate = quality.maxBitrate { query.append(("MaxStreamingBitrate", String(bitrate))) }
+        query.append(("api_key", accessToken))
+
+        // Encoded by hand: URLQueryItem leaves "+" and "&" in values untouched, which would corrupt such a token.
+        components.percentEncodedQuery = query
+            .map { "\($0.0)=\(Self.encode($0.1, keeping: $0.0 == "Container" ? "," : ""))" }
+            .joined(separator: "&")
+        return components.url
+    }
+
+    /// The URL as text with the access token hidden, safe for logs.
+    public static func redacted(_ url: URL) -> String {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "<invalid url>" }
+        components.queryItems = components.queryItems?.map {
+            $0.name.lowercased() == "api_key" ? URLQueryItem(name: $0.name, value: "REDACTED") : $0
+        }
+        return components.string ?? "<invalid url>"
+    }
+
+    private static func encode(_ value: String, keeping extra: String = "") -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~" + extra)
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    }
+}

@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+@testable import JellyCore
+
+private func builder(server: String = "https://music.test", token: String = "tok123") -> StreamURLBuilder {
+    StreamURLBuilder(serverURL: URL(string: server)!, userID: "user-1", deviceID: "dev-1", accessToken: token)
+}
+
+private func queryItems(_ url: URL) -> [String: String] {
+    let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    return Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
+}
+
+@Suite struct StreamURLBuilderTests {
+    @Test func buildsTheUniversalURLForOriginalQuality() throws {
+        let url = try #require(builder().url(forTrack: "abc123"))
+        #expect(url.absoluteString ==
+            "https://music.test/Audio/abc123/universal?UserId=user-1&DeviceId=dev-1"
+            + "&Container=mp3,aac,m4a,m4b,flac,alac,wav&TranscodingContainer=ts&TranscodingProtocol=hls"
+            + "&AudioCodec=aac&api_key=tok123")
+    }
+
+    @Test func originalQualityHasNoBitrateLimit() throws {
+        let url = try #require(builder().url(forTrack: "abc", quality: .original))
+        #expect(queryItems(url)["MaxStreamingBitrate"] == nil)
+    }
+
+    @Test(arguments: [
+        (StreamQuality.kbps320, "320000"), (.kbps256, "256000"), (.kbps192, "192000"),
+        (.kbps128, "128000"), (.kbps96, "96000"),
+    ])
+    func limitedQualityAddsMaxStreamingBitrateInBitsPerSecond(quality: StreamQuality, expected: String) throws {
+        let url = try #require(builder().url(forTrack: "abc", quality: quality))
+        #expect(queryItems(url)["MaxStreamingBitrate"] == expected)
+    }
+
+    @Test func requestsHLSAACTranscodeAsTheFallback() throws {
+        let items = queryItems(try #require(builder().url(forTrack: "abc")))
+        #expect(items["TranscodingContainer"] == "ts")
+        #expect(items["TranscodingProtocol"] == "hls")
+        #expect(items["AudioCodec"] == "aac")
+        #expect(items["UserId"] == "user-1")
+        #expect(items["DeviceId"] == "dev-1")
+    }
+
+    @Test func doesNotClaimDirectPlayForOpusOrWebM() throws {
+        let url = try #require(builder().url(forTrack: "abc"))
+        let containers = try #require(queryItems(url)["Container"]).split(separator: ",")
+        #expect(!containers.contains("opus"))
+        #expect(!containers.contains("webm"))
+        #expect(containers.contains("flac"))
+        #expect(containers.contains("mp3"))
+    }
+
+    @Test func keepsASubPathPortAndHTTP() throws {
+        let url = try #require(builder(server: "http://192.168.1.10:8096/jellyfin/").url(forTrack: "abc"))
+        #expect(url.scheme == "http")
+        #expect(url.port == 8096)
+        #expect(url.absoluteString.hasPrefix("http://192.168.1.10:8096/jellyfin/Audio/abc/universal?"))
+    }
+
+    @Test func aSlashInATrackIdCannotAddPathSegments() throws {
+        let url = try #require(builder().url(forTrack: "a/../b"))
+        #expect(url.absoluteString.contains("/Audio/a%2F..%2Fb/universal?"))
+    }
+
+    @Test func emptyTrackIdGivesNoURL() {
+        #expect(builder().url(forTrack: "") == nil)
+    }
+
+    @Test func tokenWithSpecialCharactersIsFullyEncoded() throws {
+        let token = "a+b/c=d&e f"
+        let url = try #require(builder(token: token).url(forTrack: "abc"))
+        #expect(url.absoluteString.hasSuffix("&api_key=a%2Bb%2Fc%3Dd%26e%20f"))
+        #expect(queryItems(url)["api_key"] == token, "decodes back to the original token")
+        #expect(queryItems(url).count == 7, "an '&' in the token must not create extra parameters")
+    }
+
+    @Test func buildsFromASession() throws {
+        let session = UserSession(
+            serverURL: URL(string: "https://music.test")!, serverID: "s", userID: "user-9", userName: "lucas", accessToken: "t9")
+        let url = try #require(StreamURLBuilder(session: session, deviceID: "dev-9").url(forTrack: "abc"))
+        let items = queryItems(url)
+        #expect(items["UserId"] == "user-9")
+        #expect(items["DeviceId"] == "dev-9")
+        #expect(items["api_key"] == "t9")
+    }
+
+    @Test func redactedHidesTheTokenAndKeepsEverythingElse() throws {
+        let url = try #require(builder(token: "super-secret").url(forTrack: "abc", quality: .kbps128))
+        let text = StreamURLBuilder.redacted(url)
+        #expect(!text.contains("super-secret"))
+        #expect(text.contains("api_key=REDACTED"))
+        #expect(text.contains("MaxStreamingBitrate=128000"))
+        #expect(text.contains("/Audio/abc/universal"))
+    }
+}
+
+@Suite struct StreamingSettingsTests {
+    @Test func defaultsAreFullQualityOnWiFiAndDataFriendlyOnCellular() {
+        let settings = StreamingSettings()
+        #expect(settings.quality(for: .wifi) == .original)
+        #expect(settings.quality(for: .cellular) == .kbps192)
+    }
+
+    @Test func picksTheQualityForEachNetwork() {
+        let settings = StreamingSettings(wifi: .kbps320, cellular: .kbps96)
+        #expect(settings.quality(for: .wifi).maxBitrate == 320_000)
+        #expect(settings.quality(for: .cellular).maxBitrate == 96_000)
+    }
+
+    @Test func roundTripsThroughCodableForPersistence() throws {
+        let settings = StreamingSettings(wifi: .kbps256, cellular: .kbps128)
+        let data = try JSONEncoder().encode(settings)
+        #expect(try JSONDecoder().decode(StreamingSettings.self, from: data) == settings)
+    }
+
+    @Test func originalHasNoBitrateAndTheRestAreOrderedByKbps() {
+        #expect(StreamQuality.original.maxBitrate == nil)
+        let limited = StreamQuality.allCases.compactMap(\.maxBitrate)
+        #expect(limited == limited.sorted(by: >), "allCases lists qualities from best to worst")
+        #expect(limited.count == StreamQuality.allCases.count - 1)
+    }
+}
