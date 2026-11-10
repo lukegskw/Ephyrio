@@ -155,3 +155,40 @@ The app must come back where the user left it after being killed (P2.7): the que
 - Up to about 10 s of position can be lost on a crash or a kill without a background transition.
 - The state grows with the queue; encoding on the main actor is a few milliseconds for hundreds of tracks. Revisit if queues reach thousands (move the write off the main actor).
 - Any new place that clears or replaces the queue must keep this order and this per-user rule. Tests: `PlaybackRestoreTests`, `RealPlaybackTests.aRestoredTrackResumesFromTheSavedPositionWithRealAudio`, `iOSTests/PlaybackStateFileTests`.
+
+## ADR-009: A small Home snapshot before the full library cache
+
+**Date:** 2026-11-10
+**Status:** Accepted
+
+### Context
+P3.3 requires Home to load in under a second with a warm cache. The complete SwiftData library cache and incremental
+sync are P6.3; waiting for five server requests before showing Home would not meet P3.3.
+
+### Decision
+- `HomeModel` in JellyCore reads one versioned `HomeSnapshot` synchronously from `Caches/JellyBeat/Home/<hash>.json`.
+  The hash identifies the server/account pair; neither its address nor the access token is stored in the snapshot.
+  This is a disposable, bounded feed of item/image references, not an offline music library or an alternative to SwiftData.
+- Cache freshness is five minutes. Stale content is visible immediately while refreshing, and pull-to-refresh/retry bypasses
+  freshness. The five independent shelves are requested concurrently. Failed shelves keep their last value; successful
+  empty shelves clear theirs. A partial response does not reset the freshness date of the failed old data.
+- `AppEnvironment` owns one Home model for the session. Sign-out clears its file and memory and cancels pending refreshes;
+  generation/cancellation guards reject late completions. The old model is permanently invalidated so a disappearing view
+  cannot begin another refresh during logout. Tab changes share any refresh already in flight.
+- Recently played uses listened-to Audio sorted by DatePlayed. Latest albums use the array-shaped `/Items/Latest` response.
+  Favorites include Audio/MusicAlbum/MusicArtist. Mix seeds sum play counts from up to 200 most-played songs, skipping artists
+  without ids; they are recommendations, not an exact all-time artist ranking. InstantMix is requested only on a tap.
+- Cards start a song, the complete album (paged in disc/track order), or an artist InstantMix in the existing PlayerEngine.
+  Album/artist detail navigation remains P3.5. No playback starts merely from loading Home or refreshing its cache.
+
+API contracts were checked against the pinned Swift SDK 3.4.0 and the official server
+[Items controller](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/ItemsController.cs),
+[Library controller](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/LibraryController.cs), and
+[InstantMix controller](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/InstantMixController.cs).
+
+### Consequences
+- The system can purge the snapshot. A missing/corrupt/other-version file falls back to a normal server load.
+- Artwork continues to use the P3.2 image cache. The Home snapshot contains no image bytes and no credentials.
+- P6.3 may replace this storage behind `HomeSnapshotStore`; P3.9's clear-cache action can use `HomeModel.clear()`.
+- First-frame/cache timing can be measured without network latency. Real-server endpoint behavior still needs a live check;
+  a local cache/render benchmark is not a claim about the speed of the owner's server or a physical iPhone.

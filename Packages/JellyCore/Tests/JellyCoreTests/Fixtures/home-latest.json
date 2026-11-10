@@ -1,0 +1,7 @@
+[
+  {"Id":"glass","Name":"Glass Tides","Type":"MusicAlbum","AlbumArtist":"Nova Reyes","ProductionYear":2024,"ImageTags":{"Primary":"glass-cover"}},
+  {"Id":"ember","Name":"Ember Hours","Type":"MusicAlbum","AlbumArtist":"The Parallels","ProductionYear":2022},
+  {"Id":"glass","Name":"Duplicate","Type":"MusicAlbum"},
+  {"Id":"film","Name":"Not Music","Type":"Movie"},
+  {"Id":"bad","Type":"MusicAlbum"}
+]

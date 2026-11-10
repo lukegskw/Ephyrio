@@ -1,0 +1,166 @@
+import SwiftUI
+import JellyCore
+
+enum HomePlaybackRequest {
+    case shuffle
+    case track(Track)
+    case album(Album)
+    case artistMix(Artist)
+}
+
+struct HomeView: View {
+    let model: HomeModel
+    let player: PlayerEngine
+    let isStartingPlayback: Bool
+    let playbackError: String?
+    let play: (HomePlaybackRequest) -> Void
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 28) {
+                hero.padding(.horizontal, 20)
+                if let playbackError {
+                    Text(playbackError).font(.callout).foregroundStyle(Theme.muted)
+                        .padding(.horizontal, 20).accessibilityIdentifier("home.loadError")
+                }
+                if !model.failedSections.isEmpty {
+                    HStack(alignment: .top) {
+                        Text(model.snapshot?.isEmpty == false
+                             ? "Some music couldn't refresh. Your saved selections are still here."
+                             : "Couldn't load your music. Check your connection and try again.")
+                            .font(.callout).foregroundStyle(Theme.muted)
+                        Spacer(minLength: 8)
+                        Button("Retry") { Task { await model.refresh() } }
+                            .disabled(model.isRefreshing)
+                            .accessibilityIdentifier("home.retry")
+                    }
+                    .padding(.horizontal, 20)
+                }
+                if let snapshot = model.snapshot, !snapshot.isEmpty {
+                    shelves(snapshot)
+                } else if model.isRefreshing || (model.snapshot == nil && model.failedSections.isEmpty) {
+                    ProgressView("Loading your music…")
+                        .frame(maxWidth: .infinity).padding(.vertical, 40)
+                } else if model.failedSections.isEmpty {
+                    ContentUnavailableView("Make yourself at home", systemImage: "music.note.house",
+                                           description: Text("Add music to your Jellyfin library to find it here."))
+                        .accessibilityIdentifier("home.empty")
+                }
+            }
+            .padding(.vertical, 20)
+        }
+        .accessibilityIdentifier("home.scroll")
+        .task { await model.loadIfNeeded() }
+        .refreshable { await model.refresh() }
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("A fresh mix, just for you.")
+                .font(.title2.bold()).foregroundStyle(Theme.text)
+            Text("Rediscover your favorites and take a different turn.")
+                .font(.subheadline).foregroundStyle(Theme.muted)
+            Button { play(.shuffle) } label: {
+                HStack(spacing: 10) {
+                    if isStartingPlayback { ProgressView().tint(Theme.ink) }
+                    else { Image(systemName: "shuffle") }
+                    Text(isStartingPlayback ? "Loading your music…" : "Shuffle your music").fontWeight(.semibold)
+                }
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                .foregroundStyle(Theme.ink).background(Theme.accent, in: Capsule())
+            }
+            .buttonStyle(.plain).disabled(isStartingPlayback)
+            .accessibilityIdentifier("home.playMix")
+        }
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.ink2, in: RoundedRectangle(cornerRadius: 20))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.line, lineWidth: 1) }
+    }
+
+    @ViewBuilder
+    private func shelves(_ snapshot: HomeSnapshot) -> some View {
+        if !snapshot.recentlyPlayed.isEmpty {
+            SectionCarousel("Recently played") {
+                ForEach(snapshot.recentlyPlayed) { track in
+                    Button { play(.track(track)) } label: { trackCard(track) }
+                        .accessibilityLabel("Play \(track.title) by \(track.artistName)")
+                        .accessibilityIdentifier("home.recent.\(track.id)")
+                }
+            }
+            .buttonStyle(.plain).disabled(isStartingPlayback)
+        }
+        if !snapshot.recentlyAdded.isEmpty {
+            SectionCarousel("Recently added") {
+                ForEach(snapshot.recentlyAdded) { album in
+                    Button { play(.album(album)) } label: { AlbumCard(album: album) }
+                        .accessibilityLabel("Play album \(album.title) by \(album.artistName)")
+                        .accessibilityIdentifier("home.new.\(album.id)")
+                }
+            }
+            .buttonStyle(.plain).disabled(isStartingPlayback)
+        }
+        if !snapshot.favorites.isEmpty {
+            SectionCarousel("Your favorites") {
+                ForEach(snapshot.favorites) { favorite in
+                    favoriteCard(favorite).accessibilityIdentifier("home.favorite.\(favorite.id)")
+                }
+            }
+            .buttonStyle(.plain).disabled(isStartingPlayback)
+        }
+        if !snapshot.mixes.isEmpty {
+            SectionCarousel("Made for you", itemWidth: 132) {
+                ForEach(snapshot.mixes) { artist in
+                    Button { play(.artistMix(artist)) } label: {
+                        VStack(spacing: 6) {
+                            ArtistCircle(artist: artist)
+                            Text("Artist mix").font(.caption).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .accessibilityLabel("Play a mix inspired by \(artist.name)")
+                    .accessibilityIdentifier("home.mix.\(artist.id)")
+                }
+            }
+            .buttonStyle(.plain).disabled(isStartingPlayback)
+        }
+        if !snapshot.randomAlbums.isEmpty {
+            SectionCarousel("Explore your albums") {
+                ForEach(snapshot.randomAlbums) { album in
+                    Button { play(.album(album)) } label: { AlbumCard(album: album) }
+                        .accessibilityLabel("Play album \(album.title) by \(album.artistName)")
+                        .accessibilityIdentifier("home.random.\(album.id)")
+                }
+            }
+            .buttonStyle(.plain).disabled(isStartingPlayback)
+        }
+    }
+
+    private func trackCard(_ track: Track) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ArtworkView(image: track.image)
+                .overlay(alignment: .bottomTrailing) {
+                    if track.isFavorite {
+                        Image(systemName: "heart.fill").font(.caption).foregroundStyle(Theme.gold)
+                            .padding(8).background(Theme.ink2, in: Circle()).padding(8)
+                    }
+                }
+            Text(track.title).font(.subheadline.weight(.semibold))
+                .foregroundStyle(player.currentTrack?.id == track.id ? Theme.accent : Theme.text)
+            Text(track.artistName).font(.caption).foregroundStyle(Theme.muted)
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func favoriteCard(_ favorite: HomeFavorite) -> some View {
+        switch favorite {
+        case .track(let track): Button { play(.track(track)) } label: { trackCard(track) }
+        case .album(let album): Button { play(.album(album)) } label: { AlbumCard(album: album) }
+        case .artist(let artist): Button { play(.artistMix(artist)) } label: { ArtistCircle(artist: artist) }
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Home · carousels") { ShellPreview(queued: true) }
+#endif

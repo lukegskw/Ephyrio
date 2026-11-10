@@ -5,19 +5,29 @@ import JellyCore
 /// Local, silent fixtures for previews and opt-in UI tests. Never signs in or creates AppEnvironment.
 struct ShellPreview: View {
     @State private var player: PlayerEngine
+    @State private var home: HomeModel
     @State private var signedOut = false
 
-    init(queued: Bool) { _player = State(initialValue: Self.player(queued: queued)) }
+    init(queued: Bool) {
+        _player = State(initialValue: Self.player(queued: queued))
+        _home = State(initialValue: HomePreviewData.model())
+    }
 
     var body: some View {
         if signedOut {
             Text("Signed out").jellyBeatTheme()
         } else {
-            AppShell(player: player, playMix: {
-                player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
+            AppShell(player: player, home: home, play: { request in
+                switch request {
+                case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
+                case .track(let track): player.play([track])
+                case .album: player.play(ComponentPreviewData.tracks)
+                case .artistMix: player.play([ComponentPreviewData.tracks[1], ComponentPreviewData.tracks[0]])
+                }
                 return true
             }, signOut: {
                 player.stop()
+                home.clear()
                 signedOut = true
             })
             .environment(\.artworkStore, ComponentPreviewData.artwork)

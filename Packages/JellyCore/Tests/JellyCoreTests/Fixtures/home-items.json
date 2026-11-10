@@ -1,0 +1,14 @@
+{
+  "Items": [
+    {"Id":"low","Name":"Low Tide","Type":"Audio","Artists":["Nova Reyes","The Parallels"],"ArtistItems":[{"Id":"nova","Name":"Nova Reyes"},{"Id":"parallels","Name":"The Parallels"}],"AlbumId":"glass","Album":"Glass Tides","IndexNumber":1,"ParentIndexNumber":1,"RunTimeTicks":2220000000,"UserData":{"Key":"fixture","PlayCount":5,"IsFavorite":true,"Played":true}},
+    {"Id":"glass-song","Name":"Glass Tides","Type":"Audio","Artists":["Nova Reyes"],"ArtistItems":[{"Id":"nova","Name":"Nova Reyes"}],"IndexNumber":2,"ParentIndexNumber":1,"RunTimeTicks":2480000000,"UserData":{"Key":"fixture","PlayCount":8,"IsFavorite":true,"Played":true}},
+    {"Id":"field","Name":"Fieldnotes","Type":"Audio","Artists":["Mira Vale"],"ArtistItems":[{"Id":"mira","Name":"Mira Vale"}],"UserData":{"Key":"fixture","PlayCount":10,"IsFavorite":true,"Played":true}},
+    {"Id":"no-artist-id","Name":"Names Only","Type":"Audio","Artists":["Unidentified Artist"],"UserData":{"Key":"fixture","PlayCount":100,"IsFavorite":true,"Played":true}},
+    {"Id":"low","Name":"Low Tide duplicate","Type":"Audio","ArtistItems":[{"Id":"nova","Name":"Nova Reyes"}],"UserData":{"Key":"fixture","PlayCount":1000,"IsFavorite":true,"Played":true}},
+    {"Id":"glass","Name":"Glass Tides","Type":"MusicAlbum","AlbumArtist":"Nova Reyes","AlbumArtists":[{"Id":"nova","Name":"Nova Reyes"}],"ImageTags":{"Primary":"glass-cover"},"UserData":{"Key":"fixture","IsFavorite":true}},
+    {"Id":"nova","Name":"Nova Reyes","Type":"MusicArtist","ImageTags":{"Primary":"nova-photo"},"UserData":{"Key":"fixture","IsFavorite":true}},
+    {"Id":"film","Name":"Not Music","Type":"Movie"},
+    {"Id":"bad","Type":"Audio"}
+  ],
+  "TotalRecordCount":9,"StartIndex":0
+}

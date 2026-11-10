@@ -1,0 +1,53 @@
+import Foundation
+
+public enum HomeSection: String, Codable, Hashable, CaseIterable, Sendable {
+    case recentlyPlayed, recentlyAdded, favorites, mixes, randomAlbums
+}
+
+public enum HomeFavorite: Codable, Hashable, Sendable, Identifiable {
+    case track(Track)
+    case album(Album)
+    case artist(Artist)
+
+    public var id: String {
+        switch self {
+        case .track(let track): "track-\(track.id)"
+        case .album(let album): "album-\(album.id)"
+        case .artist(let artist): "artist-\(artist.id)"
+        }
+    }
+}
+
+/// A small Home feed, not a complete library cache. Item/image references carry no server URL or token.
+public struct HomeSnapshot: Codable, Hashable, Sendable {
+    public var recentlyPlayed: [Track]
+    public var recentlyAdded: [Album]
+    public var favorites: [HomeFavorite]
+    public var mixes: [Artist]
+    public var randomAlbums: [Album]
+    public var fetchedAt: Date
+
+    public init(recentlyPlayed: [Track] = [], recentlyAdded: [Album] = [], favorites: [HomeFavorite] = [],
+                mixes: [Artist] = [], randomAlbums: [Album] = [], fetchedAt: Date = Date()) {
+        self.recentlyPlayed = recentlyPlayed
+        self.recentlyAdded = recentlyAdded
+        self.favorites = favorites
+        self.mixes = mixes
+        self.randomAlbums = randomAlbums
+        self.fetchedAt = fetchedAt
+    }
+
+    public var isEmpty: Bool {
+        recentlyPlayed.isEmpty && recentlyAdded.isEmpty && favorites.isEmpty && mixes.isEmpty && randomAlbums.isEmpty
+    }
+}
+
+public struct HomeLoadResult: Sendable {
+    public let snapshot: HomeSnapshot
+    public let failedSections: Set<HomeSection>
+
+    public init(snapshot: HomeSnapshot, failedSections: Set<HomeSection> = []) {
+        self.snapshot = snapshot
+        self.failedSections = failedSections
+    }
+}

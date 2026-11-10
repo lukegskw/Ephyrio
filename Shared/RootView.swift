@@ -10,14 +10,23 @@ struct RootView: View {
         Group {
             if let session = auth.session {
                 #if os(iOS)
-                AppShell(player: AppEnvironment.shared.player, playMix: {
+                AppShell(player: AppEnvironment.shared.player, home: AppEnvironment.shared.homeModel(for: session), play: { request in
                     let environment = AppEnvironment.shared
-                    let tracks = try await LibraryClient(session: session, client: environment.client).randomTracks(limit: 20)
+                    guard !environment.isSigningOut else { throw CancellationError() }
+                    let library = LibraryClient(session: session, client: environment.client)
+                    let tracks: [Track]
+                    switch request {
+                    case .shuffle: tracks = try await library.randomTracks(limit: 20)
+                    case .track(let track): tracks = [track]
+                    case .album(let album): tracks = try await library.albumTracks(albumID: album.id)
+                    case .artistMix(let artist): tracks = try await library.instantMix(itemID: artist.id)
+                    }
                     try Task.checkCancellation()
                     // A request started before logout must never start music for a signed-out or different account.
-                    guard auth.session == session else { throw CancellationError() }
+                    guard auth.session == session, !environment.isSigningOut else { throw CancellationError() }
                     guard !tracks.isEmpty else { return false }
-                    environment.player.play(tracks, shuffled: true)
+                    if case .shuffle = request { environment.player.play(tracks, shuffled: true) }
+                    else { environment.player.play(tracks) }
                     return true
                 }, signOut: { await AppEnvironment.shared.signOut() })
                     .environment(\.artworkStore, AppEnvironment.shared.artworkStore(for: session))

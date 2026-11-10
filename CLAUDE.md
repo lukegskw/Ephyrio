@@ -4,7 +4,7 @@ Native Jellyfin music player for iOS, CarPlay, tvOS and macOS.
 
 ## Before doing anything
 1. Read `PLAN.md` fully, especially section 0 (handoff protocol), **0.1 Current state** (what exists, what to do next, live tests, traps) and the **Progress** table.
-2. Read `docs/DECISIONS.md` (ADR-001 to ADR-008).
+2. Read `docs/DECISIONS.md` (ADR-001 to ADR-009).
 3. Work on exactly one task at a time, and update the Progress table before you stop.
 4. Tasks whose acceptance criteria need a real device or the owner's server stay `[~]` ("waiting for the owner") until the owner reports the result. Never mark them `[x]` on tests alone.
 

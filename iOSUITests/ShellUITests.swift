@@ -58,12 +58,86 @@ final class ShellUITests: XCTestCase {
         XCTAssertFalse(app.buttons["miniPlayer.playPause"].exists)
     }
 
-    private func launchShell(empty: Bool = false) -> XCUIApplication {
+    func testHomeCardsStartSongsAlbumsAndArtistMixes() {
+        let app = launchShell(empty: true)
+        let title = app.staticTexts["miniPlayer.title"]
+        tapHomeCard("home.recent.low-tide", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        XCTAssertEqual(title.label, "Low Tide")
+        XCTAssertFalse(app.buttons["miniPlayer.next"].isEnabled, "a single song is queued on a song card")
+
+        tapHomeCard("home.new.glass-tides", in: app)
+        XCTAssertEqual(title.label, "Low Tide")
+        XCTAssertTrue(app.buttons["miniPlayer.next"].isEnabled, "an album queues all its songs")
+        app.buttons["miniPlayer.next"].tap()
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Glass Tides", timeout: 3))
+
+        tapHomeCard("home.favorite.track-glass-tides", in: app)
+        XCTAssertEqual(title.label, "Glass Tides")
+        XCTAssertFalse(app.buttons["miniPlayer.next"].isEnabled)
+
+        tapHomeCard("home.mix.nova", in: app)
+        XCTAssertEqual(title.label, "Glass Tides")
+        XCTAssertTrue(app.buttons["miniPlayer.next"].isEnabled)
+        capture(app, name: "Home artist mixes")
+        tapHomeCard("home.random.fieldnotes", in: app)
+        XCTAssertEqual(title.label, "Low Tide")
+        capture(app, name: "Home album discovery")
+    }
+
+    func testHomeFailureCanBeRetriedAndAnEmptyLibraryIsDifferent() {
+        let app = launchShell(extra: ["--home-failure"])
+        let retry = app.buttons["home.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.otherElements["home.empty"].exists, "a network failure is not an empty library")
+        retry.tap()
+        XCTAssertTrue(app.buttons["home.recent.low-tide"].waitForExistence(timeout: 3))
+        XCTAssertFalse(retry.exists)
+        capture(app, name: "Home carousels after retry")
+        app.terminate()
+
+        let empty = launchShell(extra: ["--home-empty"])
+        XCTAssertTrue(empty.staticTexts["Make yourself at home"].waitForExistence(timeout: 3))
+        XCTAssertFalse(empty.buttons["home.retry"].exists)
+    }
+
+    func testCachedHomeStaysUsableWhenRefreshFails() {
+        let app = launchShell(empty: true, extra: ["--home-stale"])
+        XCTAssertTrue(app.buttons["home.retry"].waitForExistence(timeout: 5))
+        tapHomeCard("home.recent.low-tide", in: app)
+        XCTAssertTrue(app.staticTexts["miniPlayer.title"].wait(for: \.label, toEqual: "Low Tide", timeout: 3))
+    }
+
+    private func launchShell(empty: Bool = false, extra: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-shell"] + (empty ? ["--empty-queue"] : [])
+        app.launchArguments = ["--ui-testing-shell"] + (empty ? ["--empty-queue"] : []) + extra
         app.launch()
         return app
+    }
+
+    private func tapHomeCard(_ identifier: String, in app: XCUIApplication) {
+        let card = app.buttons[identifier]
+        var visible = false
+        for _ in 0..<8 {
+            let top = app.navigationBars.firstMatch.frame.maxY + 4
+            let mini = app.otherElements["miniPlayer"]
+            let bottom = mini.exists ? mini.frame.minY : app.frame.maxY - 100
+            // XCUI reports a partly clipped card as hittable, but taps its center behind the mini-player.
+            if card.exists && card.isHittable && card.frame.minY >= top && card.frame.maxY <= bottom {
+                visible = true
+                break
+            }
+            let center = (top + bottom) / 2
+            let distance = card.exists ? min(max(card.frame.midY - center, -250), 250) : 250
+            let start = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: app.frame.midX, dy: center))
+            start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(visible, "Home card \(identifier) must be fully visible above the mini-player")
+        XCTAssertTrue(card.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        card.tap()
     }
 
     private func selectTab(_ title: String, in app: XCUIApplication) {

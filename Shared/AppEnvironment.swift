@@ -20,6 +20,19 @@ final class AppEnvironment {
 
     private var artworkSession: UserSession?
     private var artwork: ArtworkImageStore?
+    private var homeSession: UserSession?
+    private var home: HomeModel?
+    private(set) var isSigningOut = false
+
+    func homeModel(for session: UserSession) -> HomeModel {
+        if homeSession == session, let home { return home }
+        home?.invalidate()
+        let library = LibraryClient(session: session, client: client)
+        let model = HomeModel(store: FileHomeSnapshotStore.standard(session: session)) { try await library.home() }
+        home = model
+        homeSession = session
+        return model
+    }
 
     /// Shared by every library component, scoped to the current server and account.
     func artworkStore(for session: UserSession) -> ArtworkImageStore {
@@ -33,6 +46,11 @@ final class AppEnvironment {
 
     /// Signs out cleanly: playback stops and the server is told, and only then does the session (token) go away.
     func signOut() async {
+        guard !isSigningOut else { return }
+        isSigningOut = true
+        defer { isSigningOut = false }
+        let endingSession = homeSession
+        home?.invalidate()
         player.stop()
         await reporter.flush()
         persister.flushNow()          // the queue is empty now, so this deletes the saved playback state
@@ -40,6 +58,10 @@ final class AppEnvironment {
         artwork = nil
         artworkSession = nil
         await auth.signOut()
+        if homeSession == endingSession {
+            home = nil
+            homeSession = nil
+        }
     }
 
     /// A library reader for the signed-in user, or nil when signed out.
