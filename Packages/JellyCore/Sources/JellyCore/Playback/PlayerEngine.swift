@@ -18,8 +18,9 @@ public enum PlayerError: Error, Equatable, Sendable {
 /// The single audio player of the app (one instance per process, shared by the phone/TV/Mac UI, CarPlay and
 /// remote commands). Holds the queue and the observable playback state, and drives a `PlaybackBackend`.
 ///
-/// The order, shuffle and repeat rules live in `PlaybackQueue`; this class turns them into audio. Audio session and
-/// interruptions arrive with P2.4.
+/// The order, shuffle and repeat rules live in `PlaybackQueue`; this class turns them into audio. The system audio
+/// session (iOS/tvOS) is behind `AudioSessionController`: the engine claims it when playing, releases it when playback
+/// ends, pauses on interruptions (and resumes if the system says so) and when the output device goes away.
 @MainActor @Observable
 public final class PlayerEngine {
     /// A restart threshold like most players: "previous" within the first seconds goes to the previous track,
@@ -47,15 +48,22 @@ public final class PlayerEngine {
     public private(set) var error: PlayerError?
 
     @ObservationIgnored private let backend: PlaybackBackend
+    @ObservationIgnored private let session: AudioSessionController?
     @ObservationIgnored private let streamURL: @MainActor (Track) -> URL?
     /// True once the queue ran out: `play()` then restarts the current track instead of resuming.
     @ObservationIgnored private var needsReload = false
+    /// True while paused by an interruption (call, Siri...) that was cut in while playing.
+    @ObservationIgnored private var resumeAfterInterruption = false
 
-    /// - Parameter streamURL: how to reach a track's audio right now (signed-in server, quality for the network).
-    public init(backend: PlaybackBackend, streamURL: @escaping @MainActor (Track) -> URL?) {
+    /// - Parameters:
+    ///   - session: the platform audio session; nil where there is none (macOS) or in tests that do not need it.
+    ///   - streamURL: how to reach a track's audio right now (signed-in server, quality for the network).
+    public init(backend: PlaybackBackend, session: AudioSessionController? = nil, streamURL: @escaping @MainActor (Track) -> URL?) {
         self.backend = backend
+        self.session = session
         self.streamURL = streamURL
         backend.onEvent = { [weak self] event in self?.handle(event) }
+        session?.onEvent = { [weak self] event in self?.handleSession(event) }
     }
 
     // MARK: Transport
@@ -70,16 +78,23 @@ public final class PlayerEngine {
 
     public func play() {
         guard currentTrack != nil else { return }
+        resumeAfterInterruption = false
         error = nil
         if needsReload, let currentIndex {
             load(from: currentIndex, autoplay: true)
         } else {
+            session?.activate()
             isPlaying = true
             backend.play()
         }
     }
 
     public func pause() {
+        resumeAfterInterruption = false   // a deliberate pause wins over any automatic resume
+        pauseNow()
+    }
+
+    private func pauseNow() {
         isPlaying = false
         isBuffering = false
         backend.pause()
@@ -116,6 +131,8 @@ public final class PlayerEngine {
     /// Empties the queue and goes silent. Repeat mode is kept.
     public func stop() {
         backend.stop()
+        session?.deactivate()
+        resumeAfterInterruption = false
         queueState.clear()
         isPlaying = false
         isBuffering = false
@@ -154,6 +171,7 @@ public final class PlayerEngine {
                 load(from: replacement, autoplay: isPlaying)
             } else {
                 backend.stop()
+                session?.deactivate()
                 isPlaying = false
                 isBuffering = false
                 elapsed = 0
@@ -201,6 +219,7 @@ public final class PlayerEngine {
                 needsReload = false
                 isPlaying = autoplay
                 isBuffering = false
+                if autoplay { session?.activate() }
                 backend.load(current: url, next: preloadURL(), autoplay: autoplay)
                 return
             }
@@ -211,6 +230,7 @@ public final class PlayerEngine {
         isPlaying = false
         isBuffering = false
         backend.stop()
+        session?.deactivate()
     }
 
     /// The URL of whatever plays after the current track ends on its own (honors shuffle order and repeat).
@@ -252,6 +272,7 @@ public final class PlayerEngine {
                 isBuffering = false
                 elapsed = 0
                 needsReload = true
+                session?.deactivate()   // the music ended: let other apps have the audio back
             }
 
         case .activityChanged(let activity):
@@ -274,7 +295,28 @@ public final class PlayerEngine {
                 isBuffering = false
                 needsReload = true
                 backend.stop()
+                session?.deactivate()
             }
+        }
+    }
+
+    // MARK: Audio session events
+
+    private func handleSession(_ event: AudioSessionEvent) {
+        switch event {
+        case .interruptionBegan:
+            guard isPlaying else { return }
+            resumeAfterInterruption = true
+            pauseNow()
+
+        case .interruptionEnded(let shouldResume):
+            let resume = resumeAfterInterruption && shouldResume
+            resumeAfterInterruption = false
+            if resume { play() }
+
+        case .outputDeviceLost:
+            resumeAfterInterruption = false
+            if isPlaying { pauseNow() }
         }
     }
 }

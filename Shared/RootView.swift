@@ -31,6 +31,9 @@ private struct SignedInPlaceholder: View {
                 .foregroundStyle(.secondary)
             Button("Sign out") { Task { await auth.signOut() } }
                 .buttonStyle(.bordered)
+            #if DEBUG
+            DebugPlayerPanel()
+            #endif
         }
         .padding()
     }

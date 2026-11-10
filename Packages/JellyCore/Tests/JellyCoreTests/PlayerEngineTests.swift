@@ -574,6 +574,184 @@ private func url(_ id: String) -> URL { URL(string: "https://music.test/\(id)")!
     }
 }
 
+/// Plays the part of the system audio session.
+@MainActor
+final class FakeSession: AudioSessionController {
+    var onEvent: (@MainActor (AudioSessionEvent) -> Void)?
+    private(set) var activations = 0
+    private(set) var deactivations = 0
+    func activate() { activations += 1 }
+    func deactivate() { deactivations += 1 }
+    func emit(_ event: AudioSessionEvent) { onEvent?(event) }
+}
+
+@MainActor @Suite struct PlayerEngineAudioSessionTests {
+    private func makeEngine() -> (PlayerEngine, FakeBackend, FakeSession) {
+        let backend = FakeBackend()
+        let session = FakeSession()
+        return (PlayerEngine(backend: backend, session: session) { url($0.id) }, backend, session)
+    }
+    private let abc = [track("a"), track("b"), track("c")]
+
+    // MARK: Claiming and releasing the session
+
+    @Test func startingPlaybackClaimsTheSession() {
+        let (engine, _, session) = makeEngine()
+        engine.play(abc)
+        #expect(session.activations == 1)
+    }
+
+    @Test func resumingAfterAPauseClaimsItAgain() {
+        let (engine, _, session) = makeEngine()
+        engine.play(abc)
+        engine.pause()
+        #expect(session.deactivations == 0, "a pause keeps the session so lock-screen controls keep working")
+        engine.play()
+        #expect(session.activations == 2)
+    }
+
+    @Test func aPausedLoadDoesNotClaimTheSession() {
+        let (engine, _, session) = makeEngine()
+        engine.play(abc)
+        engine.pause()
+        engine.removeFromQueue(at: 0)            // loads the next track, still paused
+        #expect(session.activations == 1)
+    }
+
+    @Test func stoppingReleasesTheSession() {
+        let (engine, _, session) = makeEngine()
+        engine.play(abc)
+        engine.stop()
+        #expect(session.deactivations == 1)
+    }
+
+    @Test func theQueueEndingReleasesTheSession() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        backend.emit(.finishedQueue)
+        #expect(session.deactivations == 1)
+    }
+
+    @Test func aFatalFailureReleasesTheSession() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        backend.emit(.itemFailed("boom"))
+        #expect(session.deactivations == 1)
+    }
+
+    @Test func removingTheLastPlayingTrackReleasesTheSession() {
+        let (engine, _, session) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        engine.removeFromQueue(at: 2)
+        #expect(session.deactivations == 1)
+    }
+
+    @Test func playingAfterTheQueueEndedClaimsTheSessionAgain() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc, startingAt: 2)
+        backend.emit(.finishedQueue)
+        engine.play()
+        #expect(session.activations == 2)
+        #expect(engine.isPlaying)
+    }
+
+    // MARK: Interruptions
+
+    @Test func anInterruptionPausesAndTheSystemsGoAheadResumes() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc)
+
+        session.emit(.interruptionBegan)
+        #expect(!engine.isPlaying)
+        #expect(backend.pauses == 1)
+
+        session.emit(.interruptionEnded(shouldResume: true))
+        #expect(engine.isPlaying)
+        #expect(backend.plays == 1)
+        #expect(session.activations == 2, "resuming reclaims the session")
+        #expect(backend.loads.count == 1, "it resumes the same track, no reload")
+    }
+
+    @Test func withoutTheSystemsGoAheadItStaysPaused() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc)
+        session.emit(.interruptionBegan)
+        session.emit(.interruptionEnded(shouldResume: false))
+        #expect(!engine.isPlaying)
+        #expect(backend.plays == 0)
+    }
+
+    @Test func anInterruptionWhilePausedNeverStartsPlayback() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc)
+        engine.pause()
+        session.emit(.interruptionBegan)
+        session.emit(.interruptionEnded(shouldResume: true))
+        #expect(!engine.isPlaying)
+        #expect(backend.plays == 0)
+    }
+
+    @Test func aDeliberatePauseDuringAnInterruptionCancelsTheAutomaticResume() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc)
+        session.emit(.interruptionBegan)
+        engine.pause()                                       // the user pressed pause on the lock screen
+        session.emit(.interruptionEnded(shouldResume: true))
+        #expect(!engine.isPlaying)
+        #expect(backend.plays == 0)
+    }
+
+    @Test func playingByHandDuringAnInterruptionIsNotStartedTwice() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc)
+        session.emit(.interruptionBegan)
+        engine.play()
+        session.emit(.interruptionEnded(shouldResume: true))
+        #expect(engine.isPlaying)
+        #expect(backend.plays == 1)
+    }
+
+    @Test func interruptionsWithoutAQueueAreIgnored() {
+        let (engine, backend, session) = makeEngine()
+        session.emit(.interruptionBegan)
+        session.emit(.interruptionEnded(shouldResume: true))
+        #expect(!engine.isPlaying)
+        #expect(backend.pauses == 0)
+        #expect(backend.plays == 0)
+    }
+
+    // MARK: Output device
+
+    @Test func losingTheOutputDevicePausesAndDoesNotAutoResume() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc)
+
+        session.emit(.outputDeviceLost)
+        #expect(!engine.isPlaying)
+        #expect(backend.pauses == 1)
+
+        session.emit(.interruptionEnded(shouldResume: true))
+        #expect(!engine.isPlaying, "unplugged headphones must never restart the music by themselves")
+    }
+
+    @Test func losingTheOutputWhilePausedDoesNothing() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc)
+        engine.pause()
+        session.emit(.outputDeviceLost)
+        #expect(backend.pauses == 1, "only the user's own pause")
+    }
+
+    @Test func theEngineWorksWithoutASession() {
+        let backend = FakeBackend()
+        let engine = PlayerEngine(backend: backend) { url($0.id) }
+        engine.play(abc)
+        engine.pause()
+        engine.stop()
+        #expect(backend.loads.count == 1)
+    }
+}
+
 @Suite struct NetworkKindTests {
     @Test(arguments: [
         (false, false, NetworkKind.wifi), (true, false, .cellular), (false, true, .cellular), (true, true, .cellular),

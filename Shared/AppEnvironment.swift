@@ -7,8 +7,14 @@ final class AppEnvironment {
     static let shared = AppEnvironment()
 
     let auth: AuthService
+    let client: ClientInfo
     let network: NetworkMonitor
     let player: PlayerEngine
+
+    /// A library reader for the signed-in user, or nil when signed out.
+    func libraryClient() -> LibraryClient? {
+        auth.session.map { LibraryClient(session: $0, client: client) }
+    }
 
     private init() {
         let store = KeychainSecretStore()
@@ -21,8 +27,14 @@ final class AppEnvironment {
         let settings = StreamingSettings()   // persisted and editable in P3.9
 
         self.auth = auth
+        self.client = client
         self.network = network
-        player = PlayerEngine(backend: AVQueuePlayerBackend()) { track in
+        #if os(iOS) || os(tvOS)
+        let audioSession: AudioSessionController? = AVAudioSessionController()
+        #else
+        let audioSession: AudioSessionController? = nil   // macOS has no audio session
+        #endif
+        player = PlayerEngine(backend: AVQueuePlayerBackend(), session: audioSession) { track in
             guard let session = auth.session else { return nil }
             return StreamURLBuilder(session: session, deviceID: deviceID)
                 .url(forTrack: track.id, quality: settings.quality(for: network.kind))

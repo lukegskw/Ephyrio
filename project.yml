@@ -32,6 +32,8 @@ targets:
     info:
       path: iOS/Info.plist
       properties:
+        UIBackgroundModes:
+          - audio
         NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
@@ -51,6 +53,8 @@ targets:
     info:
       path: tvOS/Info.plist
       properties:
+        UIBackgroundModes:
+          - audio
         NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
@@ -63,7 +67,7 @@ targets:
     # Onboarding and RootView are iOS/tvOS only for now; the Mac UI is Phase 8 (P8.5).
     sources:
       - path: Shared
-        excludes: [Onboarding, RootView.swift]
+        excludes: [Onboarding, RootView.swift, DebugPlayerPanel.swift]
       - macOS
     dependencies:
       - package: JellyCore
