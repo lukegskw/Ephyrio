@@ -24,6 +24,7 @@ struct ShellPreview: View {
                 case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
                 case .track(let track): player.play([track])
                 case .artistMix: player.play([ComponentPreviewData.tracks[1], ComponentPreviewData.tracks[0]])
+                case .artistRadio(_, let first): player.play([first, ComponentPreviewData.tracks[1]])
                 case .tracks(let songs, let index, let shuffled):
                     player.play(songs, startingAt: shuffled ? nil : index, shuffled: shuffled)
                 case .playNext(let songs): player.playNext(songs)

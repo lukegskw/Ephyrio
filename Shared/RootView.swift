@@ -21,6 +21,9 @@ struct RootView: View {
                     case .shuffle: tracks = try await library.randomTracks(limit: 20)
                     case .track(let track): tracks = [track]
                     case .artistMix(let artist): tracks = try await library.instantMix(itemID: artist.id)
+                    case .artistRadio(let artist, let first):
+                        // The server's mix is "similar music" and may open with another artist; open with theirs.
+                        tracks = [first] + (try await library.instantMix(itemID: artist.id)).filter { $0.id != first.id }
                     case .tracks(let songs, _, _), .playNext(let songs), .addToQueue(let songs): tracks = songs
                     case .libraryTrack(let list, let index):
                         // The tapped song and the ones after it, in the list's own order (a long list is not queued whole).
@@ -36,7 +39,7 @@ struct RootView: View {
                         environment.player.play(tracks, startingAt: shuffled ? nil : index, shuffled: shuffled)
                     case .playNext: environment.player.playNext(tracks)
                     case .addToQueue: environment.player.addToQueue(tracks)
-                    case .track, .artistMix, .libraryTrack: environment.player.play(tracks)
+                    case .track, .artistMix, .artistRadio, .libraryTrack: environment.player.play(tracks)
                     }
                     return true
                 }, signOut: { await AppEnvironment.shared.signOut() })

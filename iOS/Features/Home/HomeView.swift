@@ -7,6 +7,8 @@ enum PlaybackRequest {
     case shuffle
     case track(Track)
     case artistMix(Artist)
+    /// An artist radio that begins with one of the artist's own songs and goes on with the server's mix.
+    case artistRadio(Artist, firstSong: Track)
     /// The track at `index` of a library list, followed by the rows after it (the list's own order).
     case libraryTrack(PagedList, index: Int)
     /// Songs a screen already has (an album, a playlist, an artist's top songs). `startingAt` nil with `shuffled` starts anywhere.

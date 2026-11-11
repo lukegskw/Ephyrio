@@ -102,7 +102,9 @@ struct ArtistDetailView: View {
         case .play:
             // Their most played songs; with none to show, a radio built from the artist is the next best thing.
             request(topTracks.isEmpty ? .artistMix(artist) : .tracks(topTracks, startingAt: 0, shuffled: false))
-        case .secondary: request(.artistMix(artist))
+        case .secondary:
+            // The radio opens with one of their own songs; the server's mix alone may start with someone else.
+            request(topTracks.first.map { .artistRadio(artist, firstSong: $0) } ?? .artistMix(artist))
         case .playNext: request(.playNext(topTracks)); toast = "Playing next"
         case .addToQueue: request(.addToQueue(topTracks)); toast = "Added to queue"
         }

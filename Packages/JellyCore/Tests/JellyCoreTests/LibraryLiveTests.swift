@@ -98,6 +98,22 @@ import Testing
             #expect(mismatches.count <= 3, "A-Z \(kind.rawValue): \(mismatches.count) of 26 letters do not point at their first row")
         }
 
+        // 3b. Diagnostics for the Songs list (owner report: every letter jumps to the end on a real phone): the real
+        // tail of the list, and the rows around some letters. Titles are printed to the terminal only.
+        if let total = totals[.tracks], total > 40 {
+            let content = LibraryContent(kind: .tracks)
+            let tail = try await library.libraryPage(content, startIndex: max(total - 15, 0), limit: 15).items
+            for (offset, entry) in tail.enumerated() {
+                print("[live] tail \(total - 15 + offset): \(entry.map(describe) ?? "(empty slot)")")
+            }
+            for letter: Character in ["B", "M", "Z"] {
+                let at = try await library.libraryOffset(content, before: letter)
+                let rows = try await library.libraryPage(content, startIndex: max(at - 2, 0), limit: 4).items
+                print("[live] letter \(letter) -> \(at) of \(total)")
+                for (offset, entry) in rows.enumerated() { print("[live]   row \(max(at - 2, 0) + offset): \(entry.map(describe) ?? "(empty slot)")") }
+            }
+        }
+
         // 4. A genre's albums, and a playlist, if the library has them.
         if let genre = try await library.libraryPage(LibraryContent(kind: .genres), startIndex: 0, limit: 1).items.compactMap({ $0 }).first,
            case .genre(let value) = genre {

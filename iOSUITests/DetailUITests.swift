@@ -87,10 +87,12 @@ final class DetailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Most played"].waitForExistence(timeout: 5), "songs with play counts are headed Most played")
         XCTAssertTrue(app.buttons["detail.track.0"].exists)
 
+        app.buttons["detail.radio"].tap()
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "0 Artist 0 Hit 1", timeout: 5), "Radio opens with one of the artist's own songs")
+        app.buttons["miniPlayer.next"].tap()
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Glass Tides", timeout: 5), "and goes on with the server's mix")
         app.buttons["detail.play"].tap()
         XCTAssertTrue(title.wait(for: \.label, toEqual: "0 Artist 0 Hit 1", timeout: 5), "Play starts the most played song")
-        app.buttons["detail.radio"].tap()
-        XCTAssertTrue(title.wait(for: \.label, toEqual: "Glass Tides", timeout: 5), "Radio starts an artist mix")
         capture(app, name: "Artist detail")
 
         scrollDown(app)
