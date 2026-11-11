@@ -93,7 +93,7 @@ Running on a device, using CarPlay and distributing the app need a paid Apple De
 
 ### Decision
 - Apple Developer **Team ID: `Q2U989KS97`** (not a secret). Set as `DEVELOPMENT_TEAM` in `project.yml`.
-- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10 citing the **old** bundle ID `com.gigliodev.biolume` (before the rename to JellyBeat, ADR-006). **Status (owner report, 2026-11-11): approved.** Not yet verified: that the approval covers `com.gigliodev.jellybeat`; the owner enables the capability on that App ID and regenerates the profile (see P4.7).
+- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10. **Status (owner report, 2026-11-11): approved, and the request was submitted with the correct bundle ID `com.gigliodev.jellybeat`.** (An earlier version of this ADR wrongly said it cited the old Biolume ID.) Still to do: enable the capability on the App ID, regenerate the profile, add the entitlement in `project.yml` (P4.7).
 
 ### Consequences
 - Until approval, CarPlay is developed and tested only in the CarPlay Simulator (P4.1-P4.6). Do not add the entitlement to a build that is signed for a real device before approval: signing fails without it in the provisioning profile.
@@ -113,7 +113,7 @@ The owner chose "JellyBeat" over "Biolume" after the first scaffold (P1.1-P1.4) 
 - The logo mark is unchanged; only the lockup text changed.
 
 ### Consequences
-- **CarPlay entitlement:** the request (ADR-005) was submitted citing `com.gigliodev.biolume`. The owner must tell Apple about the new bundle ID (reply to the request or resubmit). Until Apple confirms, assume the approval may not carry over.
+- **CarPlay entitlement:** the owner confirms the request was submitted with `com.gigliodev.jellybeat`, so nothing needs to be told to Apple (ADR-005). This corrects an earlier assumption here.
 - **Name check (US App Store, 2026-11-10):** no app named "JellyBeat". Similar: "Jelly Beats - Beat Maker" (Music, Jacob Doran); two small GitHub repos named jellybeat/jellybeats. Not checked: trademark registries (USPTO/EUIPO), other App Store regions, domain, social handles, and Jellyfin's brand guidelines. Because the name contains "Jelly", read those guidelines before any public release.
 - A Keychain created by an earlier Biolume build (simulator only) is not migrated; nothing shipped, so nothing is lost.
 

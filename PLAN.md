@@ -89,7 +89,7 @@ The first live run on a Mac also triggers the macOS "Local Network" permission p
 - tvOS: typing the server address with the remote is slow the first time. The last server is remembered; options still open are syncing only the address through iCloud key-value storage (needs a capability and an ADR) and LAN discovery (the SDK has `discoverServers`; UDP broadcast may need the multicast entitlement).
 - App icons exist for iOS and macOS; the tvOS layered icon does not. Launch animation is P3.10.
 - Failed playback reports are dropped (retry with backoff is P6.4). A 401 on later calls is only surfaced as an error (token expiry handling is P4.6). User-facing error texts are English constants (localization is P6.5).
-- The CarPlay Audio entitlement is **approved** (owner, 2026-11-11), but it was requested citing the **old bundle ID** `com.gigliodev.biolume`. Check that the capability can be enabled on `com.gigliodev.jellybeat`; if not, tell Apple (ADR-005, ADR-006). Nothing is added to `project.yml` yet (P4.7).
+- The CarPlay Audio entitlement is **approved** for `com.gigliodev.jellybeat` (owner, 2026-11-11; the request used the correct bundle ID). Nothing is in `project.yml` yet: add it in P4.7 (ADR-005).
 - `NSAllowsArbitraryLoads` is on so http and https both work (ADR-007); the App Store needs a written justification before any submission.
 - macOS: the engine runs without an audio session; Mac output-device handling and the whole Mac UI are Phase 8.
 - Only a dark appearance is designed (ADR-001). A shuffled queue that wraps with repeat-all replays the same shuffled order.
