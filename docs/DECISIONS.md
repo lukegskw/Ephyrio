@@ -192,3 +192,46 @@ API contracts were checked against the pinned Swift SDK 3.4.0 and the official s
 - P6.3 may replace this storage behind `HomeSnapshotStore`; P3.9's clear-cache action can use `HomeModel.clear()`.
 - First-frame/cache timing can be measured without network latency. Real-server endpoint behavior still needs a live check;
   a local cache/render benchmark is not a claim about the speed of the owner's server or a physical iPhone.
+
+## ADR-010: How the Library tab loads long lists and jumps to a letter
+
+**Date:** 2026-11-11
+**Status:** Accepted
+
+### Context
+P3.4 needs Playlists, Artists, Albums, Songs, Genres and Favorites, each possibly thousands of rows (the goal is a library of
+10 000+ songs that scrolls without hitching), plus sorting and an A to Z index. The full SwiftData library cache is P6.3.
+
+### Decision
+- **Sparse paged lists (`PagedList`).** The first page returns the total, so the list has its real size, and row `i` is a
+  placeholder until its page (100 rows) arrives. Rows ask for their page when they appear; near a page edge the neighbour
+  is prefetched. A page is requested at most once at a time; a response after the list was invalidated is discarded (by
+  a generation check, because cancelling a request is only a request); a page that does not start where it was asked to
+  (a server ignoring `StartIndex`) is rejected rather than placed at the wrong positions.
+- **Positions are exact.** A row the server sent that cannot become a model keeps its slot (an empty one). Dropping it
+  would shift every later position and the A to Z index would land on the wrong rows.
+- **A to Z by counting, not by loading.** The offset of a letter is the number of rows that sort before it, asked of the
+  server with `NameLessThan=<letter>&Limit=1` (read from `TotalRecordCount`), in the same filtered list. "#" is position 0
+  and needs no request. The index exists only for names in ascending order and long lists; other orders do not have it.
+  Offsets are remembered per list. Whether the real server counts the way the code assumes is checked by the opt-in live
+  test `libraryListsAgainstRealServer`.
+- **`LibraryModel` owns the state:** the selected segment, one sort per kind, and the lists already opened (so going back
+  to a segment finds its rows and scroll position), at most 8, least recently used dropped and invalidated. One model per
+  signed-in session, invalidated at sign-out like the Home model (ADR-009). Favorites are shown one kind at a time (songs,
+  albums, artists): mixing kinds would make paging and sorting meaningless.
+- **Endpoints:** albums, songs and playlists use `/Items` (playlists with `MediaTypes=Audio`), artists
+  `/Artists/AlbumArtists` with `Fields=ItemCounts`, genres `/MusicGenres`; `IsFavorite=true` for favorites and `GenreIds` for a
+  genre's albums. Every read goes through one place that adds the user, fields and flags without ever repeating a
+  parameter (a repeated `UserId` or `Fields` is ambiguous for the server).
+- **What a tap does until P3.5:** a song plays and queues the next 99 rows of the list in its order, an album plays, an
+  artist starts an artist mix, a playlist plays, a genre opens its albums. Detail screens replace album/artist/playlist
+  taps in P3.5.
+- The model type is called `LibraryEntry`, not `LibraryItem`, because SwiftUI already has a `LibraryItem`.
+
+### Consequences
+- Memory grows with the pages actually visited (about 100 rows each) and is bounded by 8 lists; an extreme session could
+  still hold many pages of one list. Evict far pages if that shows up in practice.
+- A very large library makes the first letter jump cost one request; later jumps to that letter are free.
+- P6.3 can put a cache behind `PagedList`'s fetch closure without changing the screens.
+- Real-server behavior of the new endpoints, the letter counting and the speed on a physical device are not proven by the
+  fixture tests; see the live test and the owner checks in `PLAN.md` 0.1.

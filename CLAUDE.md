@@ -22,6 +22,9 @@ Native Jellyfin music player for iOS, CarPlay, tvOS and macOS.
 - Live tests against a real server are opt-in through environment variables (`JELLYBEAT_LIVE_URL`, and `JELLYBEAT_LIVE_COUNT_PLAYS=1` for the one that changes data) and need the owner to approve a Quick Connect code. Never put the URL, a username, a password or a token in a file or commit.
 - Do not log or print stream URLs: the access token is in the query (`StreamURLBuilder.redacted` hides it).
 
+## Be gentle with the owner's machine
+The owner's laptop fan gets loud under load. Run heavy commands (`swift test`, `xcodebuild`, UI tests) **one at a time**, never as parallel tool calls, and throttle them: `nice -n 15`, `xcodebuild -jobs 2 -parallel-testing-enabled NO`. Do not loop whole suites to "check stability" or saturate the CPU on purpose; when a mutation check needs a test run, run only the affected suite (`--filter`, `-only-testing`). Run the full verification once per task, at the end.
+
 ## Instruction files
 `CLAUDE.md` is the only place with the rules. `.codex/AGENTS.md` (for other agent tools) just points here; do not copy rules into it.
 

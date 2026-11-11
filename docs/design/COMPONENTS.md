@@ -32,3 +32,16 @@ The disk cache is disposable and remains available for the same account's next s
 `Shared/Theme.swift` contains the ADR-001 palette. Apply `.jellyBeatTheme()` at the root of a screen or preview.
 Brand tint includes its 30% opacity and is reserved for album headers and Now Playing. Missing production covers
 use graphite placeholders; the gradients belong only to the previews.
+
+## Library screens (P3.4, iOS)
+
+Under `iOS/Features/Library/`. `LibraryView` is the tab (segment capsules, sort menu, favorites kind picker);
+`LibraryListView` is one long list. They are not shared components yet: tvOS and macOS will have their own screens over the
+same `LibraryModel`/`PagedList` in `JellyCore`.
+
+- `LibraryRow`: artwork (square, or circular for artists, or a symbol for playlists and genres), title, one line of detail,
+  optional heart and chevron. Built from an `Album`, `Artist`, `Playlist` or `Genre`; songs reuse `TrackRow`.
+- `SkeletonRow` and `RetryRow`: a row whose page has not arrived yet, and a row whose page failed.
+- `LetterIndex`: the A to Z strip. Touch or drag to jump; for VoiceOver it is one adjustable control that steps letter by letter.
+- `LibraryPreviewData` (DEBUG only): a silent, deterministic library. `--large-library` gives 12 000 songs, 3 000 albums and
+  1 200 artists; `--start-tab library` and `--library-segment tracks` open the preview shell on a given screen.

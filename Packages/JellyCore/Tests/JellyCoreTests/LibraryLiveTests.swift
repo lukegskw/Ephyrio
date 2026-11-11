@@ -1,0 +1,145 @@
+import Foundation
+import Testing
+@testable import JellyCore
+
+/// Opt-in and read-only: runs every library list (albums, artists, songs, playlists, genres, favorites, a genre's
+/// albums) and the A to Z offsets against the real server. The offsets rely on the server's `NameLessThan` filter, which
+/// only a real server can confirm. Approve the printed Quick Connect code in Jellyfin. Run:
+/// `JELLYBEAT_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore --filter libraryListsAgainstRealServer`
+@MainActor @Suite struct LibraryLiveTests {
+    @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"),
+          .timeLimit(.minutes(10)))
+    func libraryListsAgainstRealServer() async throws {
+        let address = try #require(liveServerAddress)
+        let discovered = try await ServerDiscovery().discover(address)
+        print("\n[live] Server: \(discovered.info.serverName) \(discovered.info.version)")
+
+        let store = InMemorySecretStore()
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat library test")
+        let auth = AuthService(store: store, client: client)
+        let challenge = try await auth.startQuickConnect(on: discovered.url)
+        print("[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")
+        let session = try await auth.completeQuickConnect(challenge, pollInterval: .seconds(2), timeout: .seconds(120))
+        defer { Task { await auth.signOut() } }
+        let library = LibraryClient(session: session, client: client)
+
+        // 1. Every list: its size, a first page, and a page from the middle (which must start where it was asked to).
+        var totals: [LibraryKind: Int] = [:]
+        for kind in LibraryKind.allCases {
+            for favorites in [false, true] {
+                let content = LibraryContent(kind: kind, favoritesOnly: favorites)
+                let label = "\(kind.rawValue)\(favorites ? " (favorites)" : "")"
+                let started = ContinuousClock.now
+                do {
+                    let first = try await library.libraryPage(content, startIndex: 0, limit: 100)
+                    let usable = first.items.compactMap { $0 }.count
+                    print("[live] \(label): total \(first.totalCount), first page \(first.items.count) rows (\(usable) usable) in \(ContinuousClock.now - started)")
+                    #expect(first.items.count <= 100)
+                    #expect(first.totalCount >= first.items.count)
+                    #expect(first.items.isEmpty || usable > 0, "\(label): rows came back but none could be turned into items")
+                    if let sample = first.items.compactMap({ $0 }).first { print("[live]   e.g. \(describe(sample))") }
+                    if !favorites { totals[kind] = first.totalCount }
+
+                    if first.totalCount > 150 {
+                        let middle = first.totalCount / 2
+                        let page = try await library.libraryPage(content, startIndex: middle, limit: 20)
+                        #expect(page.startIndex == middle)
+                        #expect(!page.items.isEmpty, "\(label): a page from the middle came back empty")
+                        let ids = (first.items + page.items).compactMap { $0?.id }
+                        #expect(Set(ids).count == ids.count, "\(label): the same row appears at two positions")
+                    }
+                } catch {
+                    print("[live] \(label): FAILED with \(error)")
+                    Issue.record("\(label) failed against the real server: \(error)")
+                }
+            }
+        }
+
+        // 2. Other orders must be accepted by the server (it is easy to name a sort field wrongly).
+        for kind in [LibraryKind.albums, .tracks, .artists, .playlists] {
+            for field in kind.sortFields where field != .name {
+                let content = LibraryContent(kind: kind, sort: .natural(field))
+                do {
+                    let page = try await library.libraryPage(content, startIndex: 0, limit: 20)
+                    print("[live] \(kind.rawValue) sorted by \(field.rawValue): \(page.items.count) rows")
+                } catch {
+                    print("[live] \(kind.rawValue) sorted by \(field.rawValue): FAILED with \(error)")
+                    Issue.record("\(kind.rawValue) sorted by \(field.rawValue) failed: \(error)")
+                }
+            }
+        }
+
+        // 3. The A to Z offsets: ascending, inside the list, and each one must point at the first row of its letter.
+        for kind in [LibraryKind.albums, .tracks, .artists] {
+            guard let total = totals[kind], total > 40 else { print("[live] A-Z \(kind.rawValue): skipped (only \(totals[kind] ?? 0) rows)"); continue }
+            let content = LibraryContent(kind: kind)
+            var previous = 0
+            var mismatches: [String] = []
+            for letter in LibraryIndex.letters {
+                let offset: Int
+                do { offset = try await library.libraryOffset(content, before: letter) } catch {
+                    Issue.record("A-Z \(kind.rawValue) \(letter): offset failed: \(error)"); continue
+                }
+                #expect(offset >= previous, "A-Z \(kind.rawValue): \(letter) starts at \(offset), before the previous letter's \(previous)")
+                #expect(offset <= total, "A-Z \(kind.rawValue): \(letter) starts at \(offset), past the end (\(total))")
+                previous = offset
+                guard letter != "#", offset > 0, offset < total else { continue }
+                let rows = try await library.libraryPage(content, startIndex: offset - 1, limit: 2).items
+                guard rows.count == 2, let before = rows[0], let at = rows[1] else { continue }
+                let (beforeKey, atKey) = (sortKey(before), sortKey(at))
+                if atKey < String(letter) || beforeKey >= String(letter) {
+                    mismatches.append("\(letter): row \(offset - 1) '\(describe(before))' | row \(offset) '\(describe(at))'")
+                }
+            }
+            print("[live] A-Z \(kind.rawValue): 27 offsets, last one \(previous) of \(total); \(mismatches.isEmpty ? "every letter points at its first row" : "\(mismatches.count) letter(s) off:")")
+            for line in mismatches.prefix(8) { print("[live]   \(line)") }
+            // A leading article ("The ") may be sorted by the next word, so display names can disagree at the edges;
+            // a systematic error would break most letters.
+            #expect(mismatches.count <= 3, "A-Z \(kind.rawValue): \(mismatches.count) of 26 letters do not point at their first row")
+        }
+
+        // 4. A genre's albums, and a playlist, if the library has them.
+        if let genre = try await library.libraryPage(LibraryContent(kind: .genres), startIndex: 0, limit: 1).items.compactMap({ $0 }).first,
+           case .genre(let value) = genre {
+            let albums = try await library.libraryPage(LibraryContent(kind: .albums, genreID: value.id), startIndex: 0, limit: 50)
+            print("[live] genre '\(value.name)': \(albums.totalCount) album(s)")
+            #expect(albums.totalCount <= totals[.albums] ?? .max, "a genre cannot have more albums than the library")
+        } else {
+            print("[live] genres: none in this library")
+        }
+        if let playlist = try await library.libraryPage(LibraryContent(kind: .playlists), startIndex: 0, limit: 1).items.compactMap({ $0 }).first,
+           case .playlist(let value) = playlist {
+            let tracks = try await library.playlistTracks(playlistID: value.id)
+            print("[live] playlist '\(value.name)': \(tracks.count) song(s) (the list says \(value.trackCount.map(String.init) ?? "?"))")
+            if let claimed = value.trackCount { #expect(tracks.count == claimed, "the playlist's tracks do not match its count") }
+        } else {
+            print("[live] playlists: none in this library")
+        }
+        print("[live] done; signing out.")
+    }
+
+    private func describe(_ entry: LibraryEntry) -> String {
+        switch entry {
+        case .track(let value): "\(value.artistName) - \(value.title)"
+        case .album(let value): "\(value.artistName) - \(value.title)"
+        case .artist(let value): value.name
+        case .playlist(let value): value.name
+        case .genre(let value): value.name
+        }
+    }
+
+    /// What the server sorts by, approximately: the name without a leading article, upper case.
+    private func sortKey(_ entry: LibraryEntry) -> String {
+        let name: String
+        switch entry {
+        case .track(let value): name = value.title
+        case .album(let value): name = value.title
+        case .artist(let value): name = value.name
+        case .playlist(let value): name = value.name
+        case .genre(let value): name = value.name
+        }
+        var key = name.trimmingCharacters(in: .whitespaces).uppercased()
+        for article in ["THE ", "AN ", "A "] where key.hasPrefix(article) { key.removeFirst(article.count); break }
+        return key
+    }
+}

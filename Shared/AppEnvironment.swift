@@ -22,6 +22,8 @@ final class AppEnvironment {
     private var artwork: ArtworkImageStore?
     private var homeSession: UserSession?
     private var home: HomeModel?
+    private var librarySession: UserSession?
+    private var library: LibraryModel?
     private(set) var isSigningOut = false
 
     func homeModel(for session: UserSession) -> HomeModel {
@@ -31,6 +33,19 @@ final class AppEnvironment {
         let model = HomeModel(store: FileHomeSnapshotStore.standard(session: session)) { try await library.home() }
         home = model
         homeSession = session
+        return model
+    }
+
+    /// The Library tab's lists for this server and account. Each list loads its pages on demand.
+    func libraryModel(for session: UserSession) -> LibraryModel {
+        if librarySession == session, let library { return library }
+        library?.invalidate()
+        let reader = LibraryClient(session: session, client: client)
+        let model = LibraryModel(
+            loadPage: { content, start, limit in try await reader.libraryPage(content, startIndex: start, limit: limit) },
+            loadOffset: { content, letter in try await reader.libraryOffset(content, before: letter) })
+        library = model
+        librarySession = session
         return model
     }
 
@@ -51,6 +66,7 @@ final class AppEnvironment {
         defer { isSigningOut = false }
         let endingSession = homeSession
         home?.invalidate()
+        library?.invalidate()
         player.stop()
         await reporter.flush()
         persister.flushNow()          // the queue is empty now, so this deletes the saved playback state
@@ -61,6 +77,10 @@ final class AppEnvironment {
         if homeSession == endingSession {
             home = nil
             homeSession = nil
+        }
+        if librarySession == endingSession {
+            library = nil
+            librarySession = nil
         }
     }
 

@@ -10,7 +10,8 @@ struct RootView: View {
         Group {
             if let session = auth.session {
                 #if os(iOS)
-                AppShell(player: AppEnvironment.shared.player, home: AppEnvironment.shared.homeModel(for: session), play: { request in
+                AppShell(player: AppEnvironment.shared.player, home: AppEnvironment.shared.homeModel(for: session),
+                         library: AppEnvironment.shared.libraryModel(for: session), play: { request in
                     let environment = AppEnvironment.shared
                     guard !environment.isSigningOut else { throw CancellationError() }
                     let library = LibraryClient(session: session, client: environment.client)
@@ -20,6 +21,10 @@ struct RootView: View {
                     case .track(let track): tracks = [track]
                     case .album(let album): tracks = try await library.albumTracks(albumID: album.id)
                     case .artistMix(let artist): tracks = try await library.instantMix(itemID: artist.id)
+                    case .playlist(let playlist): tracks = try await library.playlistTracks(playlistID: playlist.id)
+                    case .libraryTrack(let list, let index):
+                        // The tapped song and the ones after it, in the list's own order (a long list is not queued whole).
+                        tracks = try await list.items(from: index, count: 100).compactMap(\.track)
                     }
                     try Task.checkCancellation()
                     // A request started before logout must never start music for a signed-out or different account.

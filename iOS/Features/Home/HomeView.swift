@@ -1,11 +1,16 @@
 import SwiftUI
 import JellyCore
 
-enum HomePlaybackRequest {
+/// Everything a screen can ask the shell to start playing. The shell loads what is needed (it may be a network
+/// request) and checks that the session is still the same before touching the player.
+enum PlaybackRequest {
     case shuffle
     case track(Track)
     case album(Album)
     case artistMix(Artist)
+    case playlist(Playlist)
+    /// The track at `index` of a library list, followed by the rows after it (the list's own order).
+    case libraryTrack(PagedList, index: Int)
 }
 
 struct HomeView: View {
@@ -13,7 +18,7 @@ struct HomeView: View {
     let player: PlayerEngine
     let isStartingPlayback: Bool
     let playbackError: String?
-    let play: (HomePlaybackRequest) -> Void
+    let play: (PlaybackRequest) -> Void
 
     var body: some View {
         ScrollView {

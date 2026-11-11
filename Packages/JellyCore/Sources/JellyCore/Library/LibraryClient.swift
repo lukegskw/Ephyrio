@@ -129,6 +129,90 @@ public struct LibraryClient: Sendable {
         return tracks
     }
 
+    // MARK: Browsing the library
+
+    /// One window of a library list, with the total size of the list. `limit` is capped to what a server handles well.
+    public func libraryPage(_ content: LibraryContent, startIndex: Int, limit: Int) async throws -> LibraryPage {
+        let start = max(startIndex, 0)
+        let result = try await browse(content, extra: [
+            ("SortBy", content.sort.serverSortBy), ("SortOrder", content.sort.serverSortOrder),
+            ("StartIndex", String(start)), ("Limit", String(min(max(limit, 1), 500))),
+        ])
+        let raw = result.items ?? []
+        // Rows that cannot become a model stay as empty slots: dropping them would shift every later position.
+        let items: [LibraryEntry?] = raw.map { dto in
+            switch content.kind {
+            case .albums: Album(dto).map(LibraryEntry.album)
+            case .artists: Artist(dto).map(LibraryEntry.artist)
+            case .tracks: Track(dto).map(LibraryEntry.track)
+            case .playlists: Playlist(dto).map(LibraryEntry.playlist)
+            case .genres: Genre(dto).map(LibraryEntry.genre)
+            }
+        }
+        return LibraryPage(items: items, startIndex: start, totalCount: max(result.totalRecordCount ?? (start + raw.count), start + raw.count))
+    }
+
+    /// Position, in the list ordered by name, of the first row whose name sorts at or after `letter`: the number of
+    /// rows that sort before it. "#" is the start of the list and needs no request. Names (and the letters) compare
+    /// the way the server sorts them.
+    public func libraryOffset(_ content: LibraryContent, before letter: Character) async throws -> Int {
+        guard content.supportsLetterIndex else { throw LibraryError.invalidResponse }
+        if letter == "#" { return 0 }
+        let result = try await browse(content, extra: [
+            ("NameLessThan", String(letter).uppercased()), ("StartIndex", "0"), ("Limit", "1"),
+        ])
+        guard let total = result.totalRecordCount else { throw LibraryError.invalidResponse }
+        return max(total, 0)
+    }
+
+    /// Every track of a playlist in playlist order, in pages, so playing it never silently drops the later ones.
+    public func playlistTracks(playlistID: String) async throws -> [Track] {
+        guard !playlistID.isEmpty else { throw LibraryError.invalidResponse }
+        var offset = 0
+        var tracks: [Track] = []
+        var pages = 0
+        while true {
+            try Task.checkCancellation()
+            let page = try await page(path: "/Playlists/\(URLEncoding.component(playlistID))/Items", query: [
+                ("StartIndex", String(offset)), ("Limit", "200"),
+            ])
+            let raw = page.items ?? []
+            // A playlist may list the same song twice on purpose, so duplicates are kept.
+            tracks.append(contentsOf: raw.tracks)
+            offset += raw.count
+            if raw.isEmpty || (page.totalRecordCount.map { offset >= $0 } ?? (raw.count < 200)) { break }
+            // A server that ignores StartIndex and gives no total would repeat the same page for ever.
+            pages += 1
+            guard pages < 200 else { throw LibraryError.invalidResponse }
+        }
+        return tracks
+    }
+
+    /// The endpoint and filters for a kind of list, shared by pages and letter offsets.
+    private func browse(_ content: LibraryContent, extra: [(String, String)]) async throws -> BaseItemDtoQueryResult {
+        var query: [(String, String)] = [("EnableTotalRecordCount", "true")]
+        let path: String
+        switch content.kind {
+        case .albums:
+            path = "/Items"
+            query += [("IncludeItemTypes", "MusicAlbum"), ("Recursive", "true")]
+            if let genreID = content.genreID { query.append(("GenreIds", genreID)) }
+        case .tracks:
+            path = "/Items"
+            query += [("IncludeItemTypes", "Audio"), ("Recursive", "true")]
+        case .playlists:
+            path = "/Items"
+            query += [("IncludeItemTypes", "Playlist"), ("MediaTypes", "Audio"), ("Recursive", "true")]
+        case .artists:
+            path = "/Artists/AlbumArtists"
+            query.append(("Fields", "ItemCounts"))
+        case .genres:
+            path = "/MusicGenres"
+        }
+        if content.favoritesOnly { query.append(("IsFavorite", "true")) }
+        return try await page(path: path, query: query + extra)
+    }
+
     /// Independent shelves load concurrently. A failed shelf is distinguished from a successfully empty shelf so
     /// the Home model can keep its previous value rather than erase useful cached music.
     public func home() async throws -> HomeLoadResult {
@@ -170,11 +254,24 @@ public struct LibraryClient: Sendable {
     }
 
     private func read(path: String, query: [(String, String)]) async throws -> Data {
-        guard let url = requester.url(path: path, query: query + [
-            ("UserId", requester.session.userID), ("Fields", "Genres"),
-            ("EnableUserData", "true"), ("EnableImages", "true")
-        ]) else { throw LibraryError.invalidResponse }
+        guard let url = requester.url(path: path, query: withDefaults(query)) else { throw LibraryError.invalidResponse }
         return try await requester.send(requester.request(url: url, method: "GET"))
+    }
+
+    /// Every read is for the signed-in user and wants genres, user data and images. A parameter the caller already
+    /// gave is not repeated (a repeated parameter is ambiguous for the server), and `Fields` is merged into one list.
+    func withDefaults(_ query: [(String, String)]) -> [(String, String)] {
+        var result = query.filter { $0.0 != "Fields" }
+        var fields = ["Genres"]
+        for value in query where value.0 == "Fields" {
+            for field in value.1.split(separator: ",").map(String.init) where !fields.contains(field) { fields.append(field) }
+        }
+        result.append(("Fields", fields.joined(separator: ",")))
+        for (name, value) in [("UserId", requester.session.userID), ("EnableUserData", "true"), ("EnableImages", "true")]
+        where !result.contains(where: { $0.0 == name }) {
+            result.append((name, value))
+        }
+        return result
     }
 
     /// Marks an item as a favorite (`POST /UserFavoriteItems/{id}`) or removes it (`DELETE`).

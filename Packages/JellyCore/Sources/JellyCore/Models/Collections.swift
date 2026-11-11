@@ -58,10 +58,26 @@ public struct Playlist: Codable, Hashable, Sendable, Identifiable {
     public let duration: TimeInterval?
     public let isFavorite: Bool
     public let image: ImageRef?
+
+    public init(id: String, name: String, trackCount: Int? = nil, duration: TimeInterval? = nil,
+                isFavorite: Bool = false, image: ImageRef? = nil) {
+        self.id = id
+        self.name = name
+        self.trackCount = trackCount
+        self.duration = duration
+        self.isFavorite = isFavorite
+        self.image = image
+    }
 }
 
 public struct Genre: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public let name: String
     public let image: ImageRef?
+
+    public init(id: String, name: String, image: ImageRef? = nil) {
+        self.id = id
+        self.name = name
+        self.image = image
+    }
 }

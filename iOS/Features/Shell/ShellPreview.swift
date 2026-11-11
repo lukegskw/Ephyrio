@@ -6,28 +6,35 @@ import JellyCore
 struct ShellPreview: View {
     @State private var player: PlayerEngine
     @State private var home: HomeModel
+    @State private var library: LibraryModel
     @State private var signedOut = false
 
     init(queued: Bool) {
         _player = State(initialValue: Self.player(queued: queued))
         _home = State(initialValue: HomePreviewData.model())
+        _library = State(initialValue: LibraryPreviewData.model())
     }
 
     var body: some View {
         if signedOut {
             Text("Signed out").jellyBeatTheme()
         } else {
-            AppShell(player: player, home: home, play: { request in
+            AppShell(player: player, home: home, library: library, play: { request in
                 switch request {
                 case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
                 case .track(let track): player.play([track])
                 case .album: player.play(ComponentPreviewData.tracks)
                 case .artistMix: player.play([ComponentPreviewData.tracks[1], ComponentPreviewData.tracks[0]])
+                case .playlist: player.play(ComponentPreviewData.tracks)
+                case .libraryTrack(let list, let index):
+                    let tracks = try await list.items(from: index, count: 100).compactMap(\.track)
+                    player.play(tracks)
                 }
                 return true
             }, signOut: {
                 player.stop()
                 home.clear()
+                library.invalidate()
                 signedOut = true
             })
             .environment(\.artworkStore, ComponentPreviewData.artwork)

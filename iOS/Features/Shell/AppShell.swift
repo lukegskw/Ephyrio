@@ -5,12 +5,13 @@ import JellyCore
 struct AppShell: View {
     let player: PlayerEngine
     let home: HomeModel
+    let library: LibraryModel
     /// Returns false for an empty selection. Authentication and queue changes belong to the caller.
-    let play: @MainActor (HomePlaybackRequest) async throws -> Bool
+    let play: @MainActor (PlaybackRequest) async throws -> Bool
     let signOut: @MainActor () async -> Void
 
     private enum AppTab: Hashable { case home, search, library, downloads }
-    @State private var selection: AppTab = .home
+    @State private var selection: AppTab = AppShell.startTab
     @State private var isLoading = false
     @State private var loadError: String?
     @State private var loadTask: Task<Void, Never>?
@@ -30,8 +31,7 @@ struct AppShell: View {
             .tabItem { Label("Search", systemImage: "magnifyingglass") }
             .tag(AppTab.search)
             tab(title: "Library") {
-                comingSoon("Your collection", symbol: "square.stack.fill",
-                           description: "Browse your albums, artists and playlists here. Coming soon.")
+                LibraryView(model: library, player: player, play: startPlayback)
             }
             .tabItem { Label("Library", systemImage: "square.stack.fill") }
             .tag(AppTab.library)
@@ -46,6 +46,22 @@ struct AppShell: View {
         .jellyBeatTheme()
         .disabled(isSigningOut)
         .onDisappear { loadTask?.cancel() }
+    }
+
+    /// DEBUG only: `--start-tab library` opens the preview shell on that tab (for screenshots and UI tests).
+    private static var startTab: AppTab {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "--start-tab"), arguments.indices.contains(index + 1) {
+            switch arguments[index + 1] {
+            case "search": return .search
+            case "library": return .library
+            case "downloads": return .downloads
+            default: break
+            }
+        }
+        #endif
+        return .home
     }
 
     private func tab<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -93,7 +109,7 @@ struct AppShell: View {
         }
     }
 
-    private func startPlayback(_ request: HomePlaybackRequest) {
+    private func startPlayback(_ request: PlaybackRequest) {
         guard !isLoading else { return }
         isLoading = true
         loadError = nil
