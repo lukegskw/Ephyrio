@@ -22,6 +22,9 @@ Native Jellyfin music player for iOS, CarPlay, tvOS and macOS.
 - Live tests against a real server are opt-in through environment variables (`JELLYBEAT_LIVE_URL`, and `JELLYBEAT_LIVE_COUNT_PLAYS=1` for the one that changes data) and need the owner to approve a Quick Connect code. Never put the URL, a username, a password or a token in a file or commit.
 - Do not log or print stream URLs: the access token is in the query (`StreamURLBuilder.redacted` hides it).
 
+## Instruction files
+`CLAUDE.md` is the only place with the rules. `.codex/AGENTS.md` (for other agent tools) just points here; do not copy rules into it.
+
 ## Project generation
 The Xcode project is generated from `project.yml`. After changing it (or adding/removing files), run `xcodegen generate`. Do not hand-edit `JellyBeat.xcodeproj`.
 

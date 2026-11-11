@@ -60,6 +60,7 @@ Some tests talk to a real server. They are skipped unless an environment variabl
 | `... --filter playsRealTracksFromTheServer` | real streaming through the engine (plays through the Mac speakers: direct play, next, and a forced 128 kbps transcode) |
 | `... --filter streamAuthMethods` | which ways of sending the token the server accepts (diagnostic) |
 | `... --filter serverRegistersPlaybackReports` | the server shows the session playing, paused (with position) and stopped |
+| `... --filter homeQueriesAgainstRealServer` | every query Home depends on (recently played, latest albums, favorites, random albums, frequent artists, InstantMix, a full album, and the combined `home()` call) runs against the real server one by one, read-only, printing counts and timing; any error is reported against the exact query. Empty shelves are normal for a library without history |
 | `JELLYBEAT_LIVE_URL=... JELLYBEAT_LIVE_COUNT_PLAYS=1 ... --filter serverCountsACompletedPlay` | the play count goes 0 to 1 for a never-played track, then the track is marked unplayed again. It changes data, hence the second switch |
 
 The first live run on a Mac also triggers the macOS "Local Network" permission prompt for the Terminal (errors with `-1009` until it is accepted).
@@ -67,7 +68,7 @@ The first live run on a Mac also triggers the macOS "Local Network" permission p
 ### Open verifications (waiting for the owner, none blocks new work)
 - **P2.4:** on a physical iPhone, the silent switch, unplugging headphones / Bluetooth (must pause, never resume alone) and a call or Siri (must pause, resume if the system allows). Lock-screen playback itself was confirmed.
 - Never verified anywhere: Opus/WebM sources (they are transcoded to AAC by design), multi-hour sessions, a real Apple TV, the like control on CarPlay/Watch.
-- Home (P3.3): the new queries and song/album/artist-mix taps have fixture/simulator coverage, not a live-server/device check. On the owner's build, open Home, pull to refresh, try a card in each populated shelf, then kill/reopen to check the saved feed. Empty history/favorites/mix shelves are normal for a new library. No server address or credentials should be recorded here.
+- Home (P3.3): the new queries and song/album/artist-mix taps have fixture/simulator coverage, not a live-server/device check. **Run `homeQueriesAgainstRealServer` first (command in the live-tests table; read-only)**: it checks every query against the real server and names the one that fails. Then, on the owner's build, open Home, pull to refresh, try a card in each populated shelf, then kill/reopen to check the saved feed. Empty history/favorites/mix shelves are normal for a new library. No server address or credentials should be recorded here.
 - Not checked: trademark registries for the name, other App Store regions, domain, Jellyfin's brand guidelines (ADR-006).
 
 ### Working agreements that cost real bugs to learn
