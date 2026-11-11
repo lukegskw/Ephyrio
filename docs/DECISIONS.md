@@ -93,7 +93,7 @@ Running on a device, using CarPlay and distributing the app need a paid Apple De
 
 ### Decision
 - Apple Developer **Team ID: `Q2U989KS97`** (not a secret). Set as `DEVELOPMENT_TEAM` in `project.yml`.
-- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10 citing the **old** bundle ID `com.gigliodev.biolume` (before the rename to JellyBeat, ADR-006). Status: pending Apple approval.
+- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10 citing the **old** bundle ID `com.gigliodev.biolume` (before the rename to JellyBeat, ADR-006). **Status (owner report, 2026-11-11): approved.** Not yet verified: that the approval covers `com.gigliodev.jellybeat`; the owner enables the capability on that App ID and regenerates the profile (see P4.7).
 
 ### Consequences
 - Until approval, CarPlay is developed and tested only in the CarPlay Simulator (P4.1-P4.6). Do not add the entitlement to a build that is signed for a real device before approval: signing fails without it in the provisioning profile.
@@ -235,3 +235,21 @@ P3.4 needs Playlists, Artists, Albums, Songs, Genres and Favorites, each possibl
 - P6.3 can put a cache behind `PagedList`'s fetch closure without changing the screens.
 - Real-server behavior of the new endpoints, the letter counting and the speed on a physical device are not proven by the
   fixture tests; see the live test and the owner checks in `PLAN.md` 0.1.
+
+## ADR-011: Detail screens (album, artist, playlist)
+
+**Date:** 2026-11-11
+**Status:** Accepted
+
+### Context
+P3.5 replaces the "tap plays directly" behaviour of Home and Library with detail screens: album (cover-colour header), artist (most played, albums, radio) and playlist, each with play, shuffle and add to queue.
+
+### Decision
+- **Navigation:** value-based `NavigationLink(value:)`; `navigationDestination(for: Album/Artist/Playlist)` is registered once per tab in `AppShell`, so Home, Library and artist pages share the screens. Screens never touch the player: they hand a `PlaybackRequest` to the shell, as Home does.
+- **Data:** `Loadable` (UI-free, generation-guarded like `PagedList`) loads a screen's content; `DetailsProvider` bundles album tracks, playlist tracks and `ArtistContent` (top songs by `PlayCount` descending, limit 10; albums). Created per session in `AppEnvironment.detailsProvider(for:)`.
+- **Header colour:** `DominantColor.average` over the cover (premultiplied alpha handled, weighted), cached in `ArtworkImageStore.washColor`. It is used only as a faint wash over graphite, per ADR-001; text never sits on the raw colour.
+- **Feedback:** "Add to queue" and "Play next" show a toast (`detail.toast`) because nothing else changes on screen.
+
+### Consequences
+- A modifier placed after `.actionToast` overrides the toast's accessibility identifier (found by a UI test); screen identifiers go before it.
+- Behaviour on the real server (artist top songs sort, playlists with repeated songs) is covered by fixtures only.

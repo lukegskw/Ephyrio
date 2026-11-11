@@ -188,6 +188,53 @@ public struct LibraryClient: Sendable {
         return tracks
     }
 
+    // MARK: Artist page
+
+    /// The albums an artist is credited on as album artist, newest first, every page.
+    public func artistAlbums(artistID: String) async throws -> [Album] {
+        guard !artistID.isEmpty else { throw LibraryError.invalidResponse }
+        var offset = 0
+        var albums: [Album] = []
+        var pages = 0
+        while true {
+            try Task.checkCancellation()
+            let page = try await items([
+                ("IncludeItemTypes", "MusicAlbum"), ("AlbumArtistIds", artistID),
+                ("SortBy", "ProductionYear,SortName"), ("SortOrder", "Descending"),
+                ("StartIndex", String(offset)), ("Limit", "200"),
+            ])
+            let raw = page.items ?? []
+            albums.append(contentsOf: raw.albums)
+            offset += raw.count
+            if raw.isEmpty || (page.totalRecordCount.map { offset >= $0 } ?? (raw.count < 200)) { break }
+            pages += 1
+            guard pages < 50 else { throw LibraryError.invalidResponse }   // a server ignoring paging must not loop for ever
+        }
+        return unique(albums)
+    }
+
+    /// The artist's songs the user plays most (the user's own play counts, not a world chart).
+    public func artistTopTracks(artistID: String, limit: Int = 10) async throws -> [Track] {
+        guard !artistID.isEmpty else { throw LibraryError.invalidResponse }
+        let page = try await items([
+            ("IncludeItemTypes", "Audio"), ("ArtistIds", artistID),
+            ("SortBy", "PlayCount,SortName"), ("SortOrder", "Descending"), ("Limit", String(min(max(limit, 1), 50))),
+        ])
+        return unique((page.items ?? []).tracks)
+    }
+
+    /// Both parts of an artist's page at once. One failing leaves the other usable; only both failing throws.
+    public func artistContent(artistID: String) async throws -> ArtistContent {
+        async let tracks = Result { try await artistTopTracks(artistID: artistID) }
+        async let albums = Result { try await artistAlbums(artistID: artistID) }
+        let (topTracks, artistAlbums) = await (tracks, albums)
+        if case .failure(let error) = topTracks, case .failure = artistAlbums { throw error }
+        return ArtistContent(
+            topTracks: (try? topTracks.get()) ?? [], albums: (try? artistAlbums.get()) ?? [],
+            topTracksFailed: { if case .failure = topTracks { true } else { false } }(),
+            albumsFailed: { if case .failure = artistAlbums { true } else { false } }())
+    }
+
     /// The endpoint and filters for a kind of list, shared by pages and letter offsets.
     private func browse(_ content: LibraryContent, extra: [(String, String)]) async throws -> BaseItemDtoQueryResult {
         var query: [(String, String)] = [("EnableTotalRecordCount", "true")]

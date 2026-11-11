@@ -75,7 +75,8 @@ enum LibraryPreviewData {
                                 duration: TimeInterval(150 + p % 120), isFavorite: content.favoritesOnly, image: cover))
         case .albums:
             return .album(Album(id: "al\(p)-\(content.genreID ?? "")", title: name(at: p, total: total, noun: "Album"),
-                                artistName: "Artist \(p % 40)", year: 1970 + p % 55, image: cover))
+                                artistName: "Artist \(p % 40)", artists: [EntityRef(id: "ar\(p % 40)", name: "Artist \(p % 40)")],
+                                year: 1970 + p % 55, image: cover))
         case .artists:
             return .artist(Artist(id: "ar\(p)", name: name(at: p, total: total, noun: "Artist"), albumCount: 1 + p % 9, image: cover))
         case .playlists:

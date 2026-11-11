@@ -11,7 +11,8 @@ struct RootView: View {
             if let session = auth.session {
                 #if os(iOS)
                 AppShell(player: AppEnvironment.shared.player, home: AppEnvironment.shared.homeModel(for: session),
-                         library: AppEnvironment.shared.libraryModel(for: session), play: { request in
+                         library: AppEnvironment.shared.libraryModel(for: session),
+                         details: AppEnvironment.shared.detailsProvider(for: session), play: { request in
                     let environment = AppEnvironment.shared
                     guard !environment.isSigningOut else { throw CancellationError() }
                     let library = LibraryClient(session: session, client: environment.client)
@@ -19,9 +20,8 @@ struct RootView: View {
                     switch request {
                     case .shuffle: tracks = try await library.randomTracks(limit: 20)
                     case .track(let track): tracks = [track]
-                    case .album(let album): tracks = try await library.albumTracks(albumID: album.id)
                     case .artistMix(let artist): tracks = try await library.instantMix(itemID: artist.id)
-                    case .playlist(let playlist): tracks = try await library.playlistTracks(playlistID: playlist.id)
+                    case .tracks(let songs, _, _), .playNext(let songs), .addToQueue(let songs): tracks = songs
                     case .libraryTrack(let list, let index):
                         // The tapped song and the ones after it, in the list's own order (a long list is not queued whole).
                         tracks = try await list.items(from: index, count: 100).compactMap(\.track)
@@ -30,8 +30,14 @@ struct RootView: View {
                     // A request started before logout must never start music for a signed-out or different account.
                     guard auth.session == session, !environment.isSigningOut else { throw CancellationError() }
                     guard !tracks.isEmpty else { return false }
-                    if case .shuffle = request { environment.player.play(tracks, shuffled: true) }
-                    else { environment.player.play(tracks) }
+                    switch request {
+                    case .shuffle: environment.player.play(tracks, shuffled: true)
+                    case .tracks(_, let index, let shuffled):
+                        environment.player.play(tracks, startingAt: shuffled ? nil : index, shuffled: shuffled)
+                    case .playNext: environment.player.playNext(tracks)
+                    case .addToQueue: environment.player.addToQueue(tracks)
+                    case .track, .artistMix, .libraryTrack: environment.player.play(tracks)
+                    }
                     return true
                 }, signOut: { await AppEnvironment.shared.signOut() })
                     .environment(\.artworkStore, AppEnvironment.shared.artworkStore(for: session))

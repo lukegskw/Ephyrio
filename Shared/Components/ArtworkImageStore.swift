@@ -31,6 +31,7 @@ final class ArtworkImageStore {
 
     private let cache = NSCache<CacheKey, PlatformArtwork>()
     private var requests: [Key: Task<PlatformArtwork?, Never>] = [:]
+    private var washes: [Key: DominantColor.RGB] = [:]
     private let load: Load
     private var generation = 0
 
@@ -88,6 +89,25 @@ final class ArtworkImageStore {
         return result.map(Self.viewImage)
     }
 
+    /// The wash colour of a cover (see `DominantColor`), computed once per cover from the already decoded image, so it
+    /// costs no extra download when the cover is on screen. Nil while the cover is unavailable.
+    func washColor(for image: ImageRef, width: Int) async -> DominantColor.RGB? {
+        let key = Key(image: image, width: min(max(width, 1), 1_600))
+        if let known = washes[key] { return known }
+        let generationAtStart = generation
+        guard await self.image(for: image, width: width) != nil,
+              let decoded = cache.object(forKey: CacheKey(key)) else { return nil }
+        #if canImport(UIKit)
+        let cgImage = decoded.cgImage
+        #elseif canImport(AppKit)
+        let cgImage = decoded.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        #endif
+        guard let cgImage, let average = DominantColor.average(of: cgImage), generation == generationAtStart else { return nil }
+        let wash = DominantColor.wash(average)
+        washes[key] = wash
+        return wash
+    }
+
     func cachedImage(for image: ImageRef, width: Int) -> Image? {
         let key = Key(image: image, width: min(max(width, 1), 1_600))
         return cache.object(forKey: CacheKey(key)).map(Self.viewImage)
@@ -97,6 +117,7 @@ final class ArtworkImageStore {
         generation += 1
         requests.values.forEach { $0.cancel() }
         requests.removeAll()
+        washes.removeAll()
         cache.removeAllObjects()
     }
 

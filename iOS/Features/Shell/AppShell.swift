@@ -6,6 +6,7 @@ struct AppShell: View {
     let player: PlayerEngine
     let home: HomeModel
     let library: LibraryModel
+    let details: DetailsProvider
     /// Returns false for an empty selection. Authentication and queue changes belong to the caller.
     let play: @MainActor (PlaybackRequest) async throws -> Bool
     let signOut: @MainActor () async -> Void
@@ -70,6 +71,16 @@ struct AppShell: View {
         VStack(spacing: 0) {
             NavigationStack {
                 content()
+                    // Registered once per tab: any screen in it (Home, Library, another detail) can push these.
+                    .navigationDestination(for: Album.self) { album in
+                        AlbumDetailView(album: album, details: details, player: player, request: startPlayback)
+                    }
+                    .navigationDestination(for: Artist.self) { artist in
+                        ArtistDetailView(artist: artist, details: details, player: player, request: startPlayback)
+                    }
+                    .navigationDestination(for: Playlist.self) { playlist in
+                        PlaylistDetailView(playlist: playlist, details: details, player: player, request: startPlayback)
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.ink.ignoresSafeArea())
                     .navigationTitle(title)

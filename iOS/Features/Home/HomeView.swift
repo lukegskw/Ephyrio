@@ -6,11 +6,13 @@ import JellyCore
 enum PlaybackRequest {
     case shuffle
     case track(Track)
-    case album(Album)
     case artistMix(Artist)
-    case playlist(Playlist)
     /// The track at `index` of a library list, followed by the rows after it (the list's own order).
     case libraryTrack(PagedList, index: Int)
+    /// Songs a screen already has (an album, a playlist, an artist's top songs). `startingAt` nil with `shuffled` starts anywhere.
+    case tracks([Track], startingAt: Int?, shuffled: Bool)
+    case playNext([Track])
+    case addToQueue([Track])
 }
 
 struct HomeView: View {
@@ -97,8 +99,8 @@ struct HomeView: View {
         if !snapshot.recentlyAdded.isEmpty {
             SectionCarousel("Recently added") {
                 ForEach(snapshot.recentlyAdded) { album in
-                    Button { play(.album(album)) } label: { AlbumCard(album: album) }
-                        .accessibilityLabel("Play album \(album.title) by \(album.artistName)")
+                    NavigationLink(value: album) { AlbumCard(album: album) }
+                        .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
                         .accessibilityIdentifier("home.new.\(album.id)")
                 }
             }
@@ -130,8 +132,8 @@ struct HomeView: View {
         if !snapshot.randomAlbums.isEmpty {
             SectionCarousel("Explore your albums") {
                 ForEach(snapshot.randomAlbums) { album in
-                    Button { play(.album(album)) } label: { AlbumCard(album: album) }
-                        .accessibilityLabel("Play album \(album.title) by \(album.artistName)")
+                    NavigationLink(value: album) { AlbumCard(album: album) }
+                        .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
                         .accessibilityIdentifier("home.random.\(album.id)")
                 }
             }
@@ -160,8 +162,8 @@ struct HomeView: View {
     private func favoriteCard(_ favorite: HomeFavorite) -> some View {
         switch favorite {
         case .track(let track): Button { play(.track(track)) } label: { trackCard(track) }
-        case .album(let album): Button { play(.album(album)) } label: { AlbumCard(album: album) }
-        case .artist(let artist): Button { play(.artistMix(artist)) } label: { ArtistCircle(artist: artist) }
+        case .album(let album): NavigationLink(value: album) { AlbumCard(album: album) }
+        case .artist(let artist): NavigationLink(value: artist) { ArtistCircle(artist: artist) }
         }
     }
 }

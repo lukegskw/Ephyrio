@@ -19,13 +19,15 @@ struct ShellPreview: View {
         if signedOut {
             Text("Signed out").jellyBeatTheme()
         } else {
-            AppShell(player: player, home: home, library: library, play: { request in
+            AppShell(player: player, home: home, library: library, details: DetailPreviewData.provider, play: { request in
                 switch request {
                 case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
                 case .track(let track): player.play([track])
-                case .album: player.play(ComponentPreviewData.tracks)
                 case .artistMix: player.play([ComponentPreviewData.tracks[1], ComponentPreviewData.tracks[0]])
-                case .playlist: player.play(ComponentPreviewData.tracks)
+                case .tracks(let songs, let index, let shuffled):
+                    player.play(songs, startingAt: shuffled ? nil : index, shuffled: shuffled)
+                case .playNext(let songs): player.playNext(songs)
+                case .addToQueue(let songs): player.addToQueue(songs)
                 case .libraryTrack(let list, let index):
                     let tracks = try await list.items(from: index, count: 100).compactMap(\.track)
                     player.play(tracks)

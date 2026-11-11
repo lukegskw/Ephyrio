@@ -96,16 +96,16 @@ struct LibraryListView: View {
             .accessibilityLabel("Play \(track.title) by \(track.artistName)")
             .accessibilityIdentifier("library.row.\(item.id)")
         case .album(let album):
-            Button { play(.album(album)) } label: { LibraryRow(album: album) }
-                .accessibilityLabel("Play album \(album.title) by \(album.artistName)")
+            NavigationLink(value: album) { LibraryRow(album: album) }
+                .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
                 .accessibilityIdentifier("library.row.\(item.id)")
         case .artist(let artist):
-            Button { play(.artistMix(artist)) } label: { LibraryRow(artist: artist) }
-                .accessibilityLabel("Play a mix inspired by \(artist.name)")
+            NavigationLink(value: artist) { LibraryRow(artist: artist) }
+                .accessibilityLabel("Open artist \(artist.name)")
                 .accessibilityIdentifier("library.row.\(item.id)")
         case .playlist(let playlist):
-            Button { play(.playlist(playlist)) } label: { LibraryRow(playlist: playlist) }
-                .accessibilityLabel("Play playlist \(playlist.name)")
+            NavigationLink(value: playlist) { LibraryRow(playlist: playlist) }
+                .accessibilityLabel("Open playlist \(playlist.name)")
                 .accessibilityIdentifier("library.row.\(item.id)")
         case .genre(let genre):
             NavigationLink(value: genre) { LibraryRow(genre: genre) }

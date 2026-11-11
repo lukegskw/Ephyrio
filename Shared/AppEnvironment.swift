@@ -49,6 +49,11 @@ final class AppEnvironment {
         return model
     }
 
+    /// What the album, artist and playlist screens read, for the signed-in account.
+    func detailsProvider(for session: UserSession) -> DetailsProvider {
+        .live(LibraryClient(session: session, client: client))
+    }
+
     /// Shared by every library component, scoped to the current server and account.
     func artworkStore(for session: UserSession) -> ArtworkImageStore {
         if artworkSession == session, let artwork { return artwork }
