@@ -253,3 +253,22 @@ P3.5 replaces the "tap plays directly" behaviour of Home and Library with detail
 ### Consequences
 - A modifier placed after `.actionToast` overrides the toast's accessibility identifier (found by a UI test); screen identifiers go before it.
 - Behaviour on the real server (artist top songs sort, playlists with repeated songs) is covered by fixtures only.
+
+## ADR-012: How Search asks and what it keeps
+
+**Date:** 2026-11-11
+**Status:** Accepted
+
+### Context
+P3.6: search with a 300 ms debounce, results grouped by type, recent searches. The owner's Jellyfin 12.4.0 has 7 752 songs; typing must not flood it, and an old answer must never replace a newer one.
+
+### Decision
+- **One question per kind, concurrently:** songs, albums and playlists (`/Items` with `SearchTerm`, playlists with `MediaTypes=Audio`) and artists (`/Artists/AlbumArtists`), 8 of each. One kind failing does not hide the others (`failedKinds`); only all four failing is an error.
+- **`SearchModel` (JellyCore, UI-free):** `setQuery` waits 300 ms after the last key; empty text goes back to the recent searches without any request; the keyboard's Search key (`submit`) asks at once. Only the newest question may fill the screen (generation check, because cancelling is only a request, same as ADR-010). The previous results stay visible while the next ones load.
+- **Recent searches** are the words typed, at most 10, newest first, one entry per word regardless of case, kept in `UserDefaults` per server and account (`UserDefaultsRecentSearches`). Typing alone is not remembered: the Search key, tapping a song, or opening an album/artist/playlist from the results is. They are cleared, with everything else, at sign-out.
+- A gesture added to a `NavigationLink` (to remember the search on tap) stopped it from navigating (found by a UI test); the results list remembers the query when it leaves the screen instead, so a tab switch with results showing also counts.
+- Not used: `NameStartsWith`/fuzzy matching on our side; whatever the server's `SearchTerm` returns is shown.
+
+### Consequences
+- A search that needs a fuzzy or accent-insensitive match depends on the server.
+- Search is a few requests per pause in typing, not per key.

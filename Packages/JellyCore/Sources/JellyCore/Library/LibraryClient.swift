@@ -209,6 +209,42 @@ public struct LibraryClient: Sendable {
         title.trimmingCharacters(in: .whitespaces).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).uppercased()
     }
 
+    // MARK: Search
+
+    /// Songs, albums, artists and playlists matching `term`, a handful of each, asked concurrently. One kind failing
+    /// does not hide the others; only when every kind fails does the search fail (with the first error).
+    public func search(_ term: String, limit: Int = 8) async throws -> SearchResults {
+        let term = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return SearchResults() }
+        let count = String(min(max(limit, 1), 50))
+        @Sendable func ask(_ kind: String, extra: [(String, String)] = []) -> [(String, String)] {
+            [("IncludeItemTypes", kind), ("SearchTerm", term), ("Limit", count)] + extra
+        }
+        async let songs = attempt { try await self.items(ask("Audio")) }
+        async let albums = attempt { try await self.items(ask("MusicAlbum")) }
+        async let playlists = attempt { try await self.items(ask("Playlist", extra: [("MediaTypes", "Audio")])) }
+        async let artists = attempt {
+            try await self.page(path: "/Artists/AlbumArtists", query: [("SearchTerm", term), ("Limit", count), ("Fields", "ItemCounts")])
+        }
+        let (songResult, albumResult, playlistResult, artistResult) = await (songs, albums, playlists, artists)
+        try Task.checkCancellation()
+        let failures = [songResult, albumResult, playlistResult, artistResult].compactMap { result -> Error? in
+            if case .failure(let error) = result { return error } else { return nil }
+        }
+        if failures.count == 4, let first = failures.first { throw first }
+        func rows(_ result: Result<BaseItemDtoQueryResult, Error>) -> [BaseItemDto] { (try? result.get())?.items ?? [] }
+        return SearchResults(
+            tracks: unique(rows(songResult).tracks),
+            albums: unique(rows(albumResult).albums),
+            artists: unique(rows(artistResult).compactMap(Artist.init)),
+            playlists: unique(rows(playlistResult).compactMap(Playlist.init)),
+            failedKinds: failures.count)
+    }
+
+    private func attempt<T: Sendable>(_ body: @Sendable () async throws -> T) async -> Result<T, Error> {
+        do { return .success(try await body()) } catch { return .failure(error) }
+    }
+
     /// Every track of a playlist in playlist order, in pages, so playing it never silently drops the later ones.
     public func playlistTracks(playlistID: String) async throws -> [Track] {
         guard !playlistID.isEmpty else { throw LibraryError.invalidResponse }

@@ -136,6 +136,16 @@ import Testing
         } else {
             print("[live] playlists: none in this library")
         }
+        // 5. Search: a word taken from the library itself must find its own artist and song, in every group asked.
+        if case .artist(let artist)? = try await library.libraryPage(LibraryContent(kind: .artists), startIndex: 0, limit: 1).items.first ?? nil {
+            let word = String(artist.name.split(separator: " ").first ?? "")
+            let started = ContinuousClock.now
+            let found = try await library.search(word)
+            print("[live] search '\(word)': \(found.tracks.count) song(s), \(found.albums.count) album(s), \(found.artists.count) artist(s), \(found.playlists.count) playlist(s), \(found.failedKinds) failed, in \(ContinuousClock.now - started)")
+            #expect(found.failedKinds == 0, "search: some kinds failed")
+            #expect(found.artists.contains { $0.id == artist.id }, "searching for part of an artist's name must find the artist")
+            #expect((try await library.search("zzzxqjw")).isEmpty, "nonsense must find nothing")
+        }
         print("[live] done; signing out.")
     }
 

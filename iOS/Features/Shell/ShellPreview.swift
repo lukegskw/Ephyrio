@@ -7,19 +7,21 @@ struct ShellPreview: View {
     @State private var player: PlayerEngine
     @State private var home: HomeModel
     @State private var library: LibraryModel
+    @State private var search: SearchModel
     @State private var signedOut = false
 
     init(queued: Bool) {
         _player = State(initialValue: Self.player(queued: queued))
         _home = State(initialValue: HomePreviewData.model())
         _library = State(initialValue: LibraryPreviewData.model())
+        _search = State(initialValue: SearchPreviewData.model())
     }
 
     var body: some View {
         if signedOut {
             Text("Signed out").jellyBeatTheme()
         } else {
-            AppShell(player: player, home: home, library: library, details: DetailPreviewData.provider, play: { request in
+            AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, play: { request in
                 switch request {
                 case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
                 case .track(let track): player.play([track])
@@ -38,6 +40,7 @@ struct ShellPreview: View {
                 player.stop()
                 home.clear()
                 library.invalidate()
+                search.invalidate()
                 signedOut = true
             })
             .environment(\.artworkStore, ComponentPreviewData.artwork)

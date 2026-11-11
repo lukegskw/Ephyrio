@@ -24,6 +24,8 @@ final class AppEnvironment {
     private var home: HomeModel?
     private var librarySession: UserSession?
     private var library: LibraryModel?
+    private var searchSession: UserSession?
+    private var search: SearchModel?
     private(set) var isSigningOut = false
 
     func homeModel(for session: UserSession) -> HomeModel {
@@ -46,6 +48,17 @@ final class AppEnvironment {
             loadOffset: { content, letter in try await reader.libraryOffset(content, before: letter) })
         library = model
         librarySession = session
+        return model
+    }
+
+    /// The Search tab's state for this server and account (recent searches are kept per account).
+    func searchModel(for session: UserSession) -> SearchModel {
+        if searchSession == session, let search { return search }
+        search?.invalidate()
+        let reader = LibraryClient(session: session, client: client)
+        let model = SearchModel(store: UserDefaultsRecentSearches(session: session)) { try await reader.search($0) }
+        search = model
+        searchSession = session
         return model
     }
 
@@ -72,6 +85,7 @@ final class AppEnvironment {
         let endingSession = homeSession
         home?.invalidate()
         library?.invalidate()
+        search?.invalidate()
         player.stop()
         await reporter.flush()
         persister.flushNow()          // the queue is empty now, so this deletes the saved playback state
@@ -82,6 +96,10 @@ final class AppEnvironment {
         if homeSession == endingSession {
             home = nil
             homeSession = nil
+        }
+        if searchSession == endingSession {
+            search = nil
+            searchSession = nil
         }
         if librarySession == endingSession {
             library = nil

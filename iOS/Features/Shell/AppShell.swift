@@ -6,6 +6,7 @@ struct AppShell: View {
     let player: PlayerEngine
     let home: HomeModel
     let library: LibraryModel
+    let search: SearchModel
     let details: DetailsProvider
     /// Returns false for an empty selection. Authentication and queue changes belong to the caller.
     let play: @MainActor (PlaybackRequest) async throws -> Bool
@@ -26,8 +27,7 @@ struct AppShell: View {
                 .tabItem { Label("Home", systemImage: "house.fill") }
                 .tag(AppTab.home)
             tab(title: "Search") {
-                comingSoon("Search your music", symbol: "magnifyingglass",
-                           description: "Find songs, albums and artists. Search is coming soon.")
+                SearchView(model: search, player: player, play: startPlayback)
             }
             .tabItem { Label("Search", systemImage: "magnifyingglass") }
             .tag(AppTab.search)

@@ -12,6 +12,7 @@ struct RootView: View {
                 #if os(iOS)
                 AppShell(player: AppEnvironment.shared.player, home: AppEnvironment.shared.homeModel(for: session),
                          library: AppEnvironment.shared.libraryModel(for: session),
+                         search: AppEnvironment.shared.searchModel(for: session),
                          details: AppEnvironment.shared.detailsProvider(for: session), play: { request in
                     let environment = AppEnvironment.shared
                     guard !environment.isSigningOut else { throw CancellationError() }
