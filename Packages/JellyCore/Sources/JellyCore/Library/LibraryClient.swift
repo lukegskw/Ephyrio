@@ -158,11 +158,41 @@ public struct LibraryClient: Sendable {
     public func libraryOffset(_ content: LibraryContent, before letter: Character) async throws -> Int {
         guard content.supportsLetterIndex else { throw LibraryError.invalidResponse }
         if letter == "#" { return 0 }
+        // For songs the server's `NameLessThan` does not compare the title (a real Jellyfin 12.4 answered "7751 of 7752
+        // songs sort before B"), so the position is found by bisecting the list itself, which is what the user scrolls.
+        if content.kind == .tracks { return try await trackOffset(content, before: letter) }
         let result = try await browse(content, extra: [
             ("NameLessThan", String(letter).uppercased()), ("StartIndex", "0"), ("Limit", "1"),
         ])
         guard let total = result.totalRecordCount else { throw LibraryError.invalidResponse }
         return max(total, 0)
+    }
+
+    /// Binary search over the songs in list order: the first position whose title sorts at or after `letter`. About
+    /// log2(rows) one-row requests. A few rows the server sorts out of place at the very end of a list (songs without
+    /// a proper sort name) can only move the answer for a letter that no song starts with.
+    private func trackOffset(_ content: LibraryContent, before letter: Character) async throws -> Int {
+        let target = String(letter).uppercased()
+        var low = 0
+        var high = try await libraryPage(content, startIndex: 0, limit: 1).totalCount
+        while low < high {
+            try Task.checkCancellation()
+            let middle = (low + high) / 2
+            let page = try await libraryPage(content, startIndex: middle, limit: 1)
+            guard let row = page.items.first else { high = middle; continue }       // the list got shorter meanwhile
+            // A row that could not become a song counts as "before": it keeps the search moving.
+            let precedes = row.flatMap { entry -> Bool? in
+                guard case .track(let track) = entry else { return nil }
+                return Self.titleKey(track.title) < target
+            } ?? true
+            if precedes { low = middle + 1 } else { high = middle }
+        }
+        return low
+    }
+
+    /// How a title is compared with a letter: no case, no accents, no surrounding spaces.
+    static func titleKey(_ title: String) -> String {
+        title.trimmingCharacters(in: .whitespaces).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).uppercased()
     }
 
     /// Every track of a playlist in playlist order, in pages, so playing it never silently drops the later ones.

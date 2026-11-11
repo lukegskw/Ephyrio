@@ -220,6 +220,41 @@ private func serve(_ host: String, body: Data, recorder: FullRequestRecorder) {
         #expect(params["IsFavorite"] == "true", "the offset must be counted inside the same filtered list")
     }
 
+    /// The real server (Jellyfin 12.4.0, 7752 songs) answered `NameLessThan=B` with 7751 and `M` with 7752 for songs, so
+    /// song positions are found by looking at the list. This fake behaves the same way (it ignores NameLessThan) and
+    /// ends with rows that sort out of place, as the real list did.
+    @Test func songPositionsComeFromBisectingTheListNotFromNameLessThan() async throws {
+        let head = (0..<6).map { "\($0) - track \($0)" }
+            + (0..<400).map { "\(Character(UnicodeScalar(65 + ($0 * 24) / 400)!)) song \($0)" }     // A...X, no Y or Z
+        let tail = ["01 - Metal Is Forever", "All We Are", "I Can't Stop"]
+        let titles = head + tail
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "browse-bisect.test") { request in
+            recorder.record(request)
+            let params = query(request.url)
+            let start = Int(params["StartIndex"] ?? "0") ?? 0
+            let limit = Int(params["Limit"] ?? "100") ?? 100
+            let rows = titles.indices.filter { $0 >= start && $0 < start + limit }.map { itemJSON("Audio", "t\($0)", titles[$0]) }
+            return (httpResponse(request.url), listJSON(rows, total: titles.count))
+        }
+        let client = library("browse-bisect.test")
+        func expected(_ letter: String) -> Int { head.filter { LibraryClient.titleKey($0) < letter }.count }
+
+        for letter: Character in ["A", "B", "M", "X"] {
+            let offset = try await client.libraryOffset(LibraryContent(kind: .tracks), before: letter)
+            #expect(offset == expected(String(letter)), "letter \(letter)")
+            let first = try await client.libraryPage(LibraryContent(kind: .tracks), startIndex: offset, limit: 1).items.first ?? nil
+            guard case .track(let track)? = first else { Issue.record("no row at \(offset)"); continue }
+            #expect(LibraryClient.titleKey(track.title).hasPrefix(String(letter)), "\(letter) jumps to \(track.title)")
+        }
+        // No song starts with Z: the answer is the end of the list.
+        #expect(try await client.libraryOffset(LibraryContent(kind: .tracks), before: "Z") == titles.count)
+        #expect(!recorder.recorded.contains { query($0.url)["NameLessThan"] != nil }, "songs must not use NameLessThan")
+        let before = recorder.recorded.count
+        _ = try await client.libraryOffset(LibraryContent(kind: .tracks), before: "M")
+        #expect(recorder.recorded.count - before <= 12, "a bisection over \(titles.count) rows needs about 9 requests")
+    }
+
     @Test func theSymbolsSectionStartsTheListWithoutAskingTheServer() async throws {
         let recorder = FullRequestRecorder()
         serve("browse-hash.test", body: listJSON([], total: 99), recorder: recorder)

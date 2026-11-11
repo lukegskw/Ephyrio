@@ -75,6 +75,7 @@ import Testing
             let content = LibraryContent(kind: kind)
             var previous = 0
             var mismatches: [String] = []
+            var distinctOffsets: Set<Int> = []
             for letter in LibraryIndex.letters {
                 let offset: Int
                 do { offset = try await library.libraryOffset(content, before: letter) } catch {
@@ -83,6 +84,7 @@ import Testing
                 #expect(offset >= previous, "A-Z \(kind.rawValue): \(letter) starts at \(offset), before the previous letter's \(previous)")
                 #expect(offset <= total, "A-Z \(kind.rawValue): \(letter) starts at \(offset), past the end (\(total))")
                 previous = offset
+                distinctOffsets.insert(offset)
                 guard letter != "#", offset > 0, offset < total else { continue }
                 let rows = try await library.libraryPage(content, startIndex: offset - 1, limit: 2).items
                 guard rows.count == 2, let before = rows[0], let at = rows[1] else { continue }
@@ -91,6 +93,9 @@ import Testing
                     mismatches.append("\(letter): row \(offset - 1) '\(describe(before))' | row \(offset) '\(describe(at))'")
                 }
             }
+            // The first version of this check passed while every letter of Songs pointed at the last two rows (checked by
+            // luck: those two rows straddle \"B\"). A real library spreads its letters over the whole list.
+            if total > 500 { #expect(distinctOffsets.count >= 12, "A-Z \(kind.rawValue): only \(distinctOffsets.count) different offsets for 27 letters") }
             print("[live] A-Z \(kind.rawValue): 27 offsets, last one \(previous) of \(total); \(mismatches.isEmpty ? "every letter points at its first row" : "\(mismatches.count) letter(s) off:")")
             for line in mismatches.prefix(8) { print("[live]   \(line)") }
             // A leading article ("The ") may be sorted by the next word, so display names can disagree at the edges;
