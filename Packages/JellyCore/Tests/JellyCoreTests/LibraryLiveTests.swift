@@ -112,7 +112,10 @@ import Testing
             for step in 0..<40 {
                 let position = (total - 25) * step / 39          // stay clear of the few odd rows at the very end
                 if let entry = try await library.libraryPage(content, startIndex: position, limit: 1).items.first ?? nil {
-                    let key = LibraryClient.titleKey(describe(entry).split(separator: "-", maxSplits: 1).last.map(String.init) ?? "")
+                    var key = LibraryClient.titleKey(describe(entry).split(separator: "-", maxSplits: 1).last.map(String.init) ?? "")
+                    // Albums are ordered by `SortName`, which drops a leading article ("The Foo" sits under F); songs by
+                    // `Name`, which does not (checked live 2026-11-11).
+                    if kind == .albums { for article in ["THE ", "AN ", "A "] where key.hasPrefix(article) { key.removeFirst(article.count); break } }
                     letters.append(key.first ?? " ")
                 }
             }
