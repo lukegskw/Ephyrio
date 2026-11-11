@@ -103,6 +103,24 @@ import Testing
             #expect(mismatches.count <= 3, "A-Z \(kind.rawValue): \(mismatches.count) of 26 letters do not point at their first row")
         }
 
+        // 3a. "A to Z" must be one ascending run over the whole list. Sampled, because reading 7 000 rows is slow: a list
+        // made of several A-Z runs (what `SortBy=SortName` gave for songs) has its letters going down again and again.
+        for kind in [LibraryKind.tracks, .albums] {
+            guard let total = totals[kind], total > 300 else { continue }
+            let content = LibraryContent(kind: kind)
+            var letters: [Character] = []
+            for step in 0..<40 {
+                let position = (total - 25) * step / 39          // stay clear of the few odd rows at the very end
+                if let entry = try await library.libraryPage(content, startIndex: position, limit: 1).items.first ?? nil {
+                    let key = LibraryClient.titleKey(describe(entry).split(separator: "-", maxSplits: 1).last.map(String.init) ?? "")
+                    letters.append(key.first ?? " ")
+                }
+            }
+            let drops = zip(letters, letters.dropFirst()).filter { $0 > $1 }.count
+            print("[live] \(kind.rawValue) in name order, 40 samples: \(String(letters)) (\(drops) drop(s))")
+            #expect(drops == 0, "\(kind.rawValue): the list in name order is not one A to Z run (sampled letters \(String(letters)))")
+        }
+
         // 3b. Diagnostics for the Songs list (owner report: every letter jumps to the end on a real phone): the real
         // tail of the list, and the rows around some letters. Titles are printed to the terminal only.
         if let total = totals[.tracks], total > 40 {

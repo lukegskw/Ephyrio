@@ -135,7 +135,7 @@ public struct LibraryClient: Sendable {
     public func libraryPage(_ content: LibraryContent, startIndex: Int, limit: Int) async throws -> LibraryPage {
         let start = max(startIndex, 0)
         let result = try await browse(content, extra: [
-            ("SortBy", content.sort.serverSortBy), ("SortOrder", content.sort.serverSortOrder),
+            ("SortBy", content.serverSortBy), ("SortOrder", content.sort.serverSortOrder),
             ("StartIndex", String(start)), ("Limit", String(min(max(limit, 1), 500))),
         ])
         let raw = result.items ?? []

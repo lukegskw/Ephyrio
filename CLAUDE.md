@@ -29,10 +29,10 @@ Native Jellyfin music player for iOS, CarPlay, tvOS and macOS.
 The Xcode project is generated from `project.yml`. After changing it (or adding/removing files), run `xcodegen generate`. Do not hand-edit `JellyBeat.xcodeproj`.
 
 ## Verify before marking a task done
-Run all of these (they take a few minutes; run them one at a time, not in one long command). Package tests also run on the iOS simulator because some code only exists on iOS/tvOS and the Keychain test is macOS-only.
+Run all of these. Do not run two `xcodebuild` commands on this project at the same time (they fight over the build database and one fails with "database is locked"); `swift test` can run next to one of them. The iOS UI tests run on 4 simulator clones in parallel (about 5 minutes instead of 10). The scroll *measurement* in `LibraryUITests` costs about 80 s and only records a duration, so it is off unless you set `TEST_RUNNER_JELLYBEAT_MEASURE_SCROLL=1`. Package tests also run on the iOS simulator because some code only exists on iOS/tvOS and the Keychain test is macOS-only.
 ```bash
 swift test --package-path Packages/JellyCore
-xcodebuild -scheme JellyBeat-iOS -destination 'platform=iOS Simulator,name=iPhone 17' build test
+xcodebuild -scheme JellyBeat-iOS -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled YES -parallel-testing-worker-count 4 build test
 xcodebuild -scheme JellyBeat-tvOS -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation)' build
 xcodebuild -scheme JellyBeat-macOS -destination 'platform=macOS' build
 cd Packages/JellyCore && xcodebuild -scheme JellyCore -destination 'platform=iOS Simulator,name=iPhone 17' test

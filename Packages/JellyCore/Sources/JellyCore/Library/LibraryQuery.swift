@@ -62,6 +62,12 @@ public struct LibraryContent: Hashable, Sendable {
         self.genreID = genreID
     }
 
+    /// What the server sorts by. Songs by name use `Name`: on the owner's Jellyfin 12.4.0 `SortName` orders songs by
+    /// track number first (all the "track 1" songs A to Z, then all the "track 2" ones...), which is not A to Z.
+    var serverSortBy: String {
+        sort.field == .name && kind == .tracks ? "Name" : sort.serverSortBy
+    }
+
     /// The A to Z index jumps by name, so it only makes sense for names in ascending order.
     public var supportsLetterIndex: Bool { sort.field == .name && !sort.descending }
 }

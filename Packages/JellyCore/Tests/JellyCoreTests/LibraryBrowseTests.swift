@@ -105,17 +105,19 @@ private func serve(_ host: String, body: Data, recorder: FullRequestRecorder) {
     }
 
     @Test(arguments: [
-        (LibrarySort(field: .name), "SortName", "Ascending"),
-        (LibrarySort(field: .name, descending: true), "SortName", "Descending"),
-        (LibrarySort(field: .dateAdded, descending: true), "DateCreated,SortName", "Descending"),
-        (LibrarySort(field: .year, descending: true), "ProductionYear,SortName", "Descending"),
-        (LibrarySort(field: .playCount, descending: true), "PlayCount,SortName", "Descending"),
+        (LibraryKind.tracks, LibrarySort(field: .name), "Name", "Ascending"),
+        (LibraryKind.tracks, LibrarySort(field: .name, descending: true), "Name", "Descending"),
+        (LibraryKind.albums, LibrarySort(field: .name), "SortName", "Ascending"),
+        (LibraryKind.tracks, LibrarySort(field: .dateAdded, descending: true), "DateCreated,SortName", "Descending"),
+        (LibraryKind.tracks, LibrarySort(field: .year, descending: true), "ProductionYear,SortName", "Descending"),
+        (LibraryKind.tracks, LibrarySort(field: .playCount, descending: true), "PlayCount,SortName", "Descending"),
     ])
-    func sortingMapsToTheServersFields(sort: LibrarySort, sortBy: String, order: String) async throws {
-        let host = "browse-sort-\(sort.field.rawValue)-\(sort.descending).test"
+    func sortingMapsToTheServersFields(kind: LibraryKind, sort: LibrarySort, sortBy: String, order: String) async throws {
+        // Songs by name use `Name`: the owner's server orders songs by `SortName` by track number first.
+        let host = "browse-sort-\(kind.rawValue)-\(sort.field.rawValue)-\(sort.descending).test"
         let recorder = FullRequestRecorder()
         serve(host, body: listJSON([], total: 0), recorder: recorder)
-        _ = try await library(host).libraryPage(LibraryContent(kind: .tracks, sort: sort), startIndex: 0, limit: 10)
+        _ = try await library(host).libraryPage(LibraryContent(kind: kind, sort: sort), startIndex: 0, limit: 10)
         let params = query(try #require(recorder.recorded.first?.url))
         #expect(params["SortBy"] == sortBy)
         #expect(params["SortOrder"] == order)

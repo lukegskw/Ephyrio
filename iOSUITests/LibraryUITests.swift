@@ -68,17 +68,20 @@ final class LibraryUITests: XCTestCase {
         let list = app.collectionViews["library.list"].exists ? app.collectionViews["library.list"] : app.tables["library.list"]
         XCTAssertTrue(list.waitForExistence(timeout: 5))
 
-        // Informational, nothing is asserted from it. In the simulator the result bundle only gets the scroll *duration*
-        // (`xcrun xcresulttool get test-results metrics`); the hitch metric recorded no numbers there (checked 2026-11-11),
-        // so this test cannot claim a hitch ratio. Whether it reports on a physical device is unverified.
-        let options = XCTMeasureOptions()
-        options.iterationCount = 3
-        var metrics: [any XCTMetric] = [XCTOSSignpostMetric.scrollingAndDecelerationMetric]
-        if #available(iOS 26.0, *) { metrics.insert(XCTHitchMetric(application: app), at: 0) }   // older systems: duration only
-        measure(metrics: metrics, options: options) {
-            list.swipeUp(velocity: .fast)
-            list.swipeUp(velocity: .fast)
-            list.swipeDown(velocity: .fast)
+        // Informational, nothing is asserted from it, and it costs about 80 s: only with
+        // `TEST_RUNNER_JELLYBEAT_MEASURE_SCROLL=1 xcodebuild ... test`. In the simulator the result bundle only gets the
+        // scroll *duration* (`xcrun xcresulttool get test-results metrics`); the hitch metric recorded no numbers there
+        // (checked 2026-11-11), so this cannot claim a hitch ratio. Whether it reports on a physical device is unverified.
+        if ProcessInfo.processInfo.environment["JELLYBEAT_MEASURE_SCROLL"] == "1" {
+            let options = XCTMeasureOptions()
+            options.iterationCount = 3
+            var metrics: [any XCTMetric] = [XCTOSSignpostMetric.scrollingAndDecelerationMetric]
+            if #available(iOS 26.0, *) { metrics.insert(XCTHitchMetric(application: app), at: 0) }   // older systems: duration only
+            measure(metrics: metrics, options: options) {
+                list.swipeUp(velocity: .fast)
+                list.swipeUp(velocity: .fast)
+                list.swipeDown(velocity: .fast)
+            }
         }
 
         // The assertions that matter: a burst of fast flicks finishes quickly, the screen shows real rows (not only
