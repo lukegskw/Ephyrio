@@ -255,6 +255,27 @@ private func serve(_ host: String, body: Data, recorder: FullRequestRecorder) {
         #expect(recorder.recorded.count - before <= 12, "a bisection over \(titles.count) rows needs about 9 requests")
     }
 
+    @Test func aLibraryOfEightThousandSongsNeedsOnlyAFewRequestsPerLetter() async throws {
+        let titles = (0..<8000).map { "\(Character(UnicodeScalar(65 + ($0 * 26) / 8000)!)) song \($0)" }
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "browse-big.test") { request in
+            recorder.record(request)
+            let params = query(request.url)
+            let start = Int(params["StartIndex"] ?? "0") ?? 0
+            let limit = Int(params["Limit"] ?? "100") ?? 100
+            let rows = titles.indices.filter { $0 >= start && $0 < start + limit }.map { itemJSON("Audio", "t\($0)", titles[$0]) }
+            return (httpResponse(request.url), listJSON(rows, total: titles.count))
+        }
+        let client = library("browse-big.test")
+        for letter: Character in ["A", "G", "M", "T", "Z"] {
+            let before = recorder.recorded.count
+            let offset = try await client.libraryOffset(LibraryContent(kind: .tracks), before: letter)
+            let want = titles.filter { LibraryClient.titleKey($0) < String(letter) }.count
+            #expect(offset == want, "letter \(letter)")
+            #expect(recorder.recorded.count - before <= 40, "letter \(letter) took \(recorder.recorded.count - before) requests")
+        }
+    }
+
     @Test func theSymbolsSectionStartsTheListWithoutAskingTheServer() async throws {
         let recorder = FullRequestRecorder()
         serve("browse-hash.test", body: listJSON([], total: 99), recorder: recorder)

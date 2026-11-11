@@ -168,26 +168,40 @@ public struct LibraryClient: Sendable {
         return max(total, 0)
     }
 
-    /// Binary search over the songs in list order: the first position whose title sorts at or after `letter`. About
-    /// log2(rows) one-row requests. A few rows the server sorts out of place at the very end of a list (songs without
-    /// a proper sort name) can only move the answer for a letter that no song starts with.
+    /// Looks for the first position whose title sorts at or after `letter`, in list order (see `libraryOffset`).
+    /// Each round asks 8 positions at once and keeps the stretch that holds the answer, so 7 752 songs take about
+    /// 3 rounds, and a stretch of up to 100 rows is read in one request. A few rows the server sorts out of place at the
+    /// very end of a list can only move the answer for a letter that no song starts with.
     private func trackOffset(_ content: LibraryContent, before letter: Character) async throws -> Int {
         let target = String(letter).uppercased()
+        func precedes(_ entry: LibraryEntry??) -> Bool {
+            // A row that could not become a song counts as "before": it keeps the search moving.
+            guard case .some(.some(.track(let track))) = entry else { return true }
+            return Self.titleKey(track.title) < target
+        }
         var low = 0
         var high = try await libraryPage(content, startIndex: 0, limit: 1).totalCount
-        while low < high {
+        let probes = 8
+        while high - low > 100 {
             try Task.checkCancellation()
-            let middle = (low + high) / 2
-            let page = try await libraryPage(content, startIndex: middle, limit: 1)
-            guard let row = page.items.first else { high = middle; continue }       // the list got shorter meanwhile
-            // A row that could not become a song counts as "before": it keeps the search moving.
-            let precedes = row.flatMap { entry -> Bool? in
-                guard case .track(let track) = entry else { return nil }
-                return Self.titleKey(track.title) < target
-            } ?? true
-            if precedes { low = middle + 1 } else { high = middle }
+            let span = high - low
+            let positions = (1...probes).map { low + span * $0 / (probes + 1) }
+            let answers: [(Int, Bool)] = try await withThrowingTaskGroup(of: (Int, Bool).self) { group in
+                for position in positions {
+                    group.addTask { (position, precedes(try await self.libraryPage(content, startIndex: position, limit: 1).items.first)) }
+                }
+                return try await group.reduce(into: []) { $0.append($1) }.sorted { $0.0 < $1.0 }
+            }
+            if let firstAfter = answers.firstIndex(where: { !$0.1 }) {
+                high = answers[firstAfter].0
+                if firstAfter > 0 { low = answers[firstAfter - 1].0 + 1 }
+            } else {
+                low = answers[answers.count - 1].0 + 1
+            }
         }
-        return low
+        guard high > low else { return low }
+        let rows = try await libraryPage(content, startIndex: low, limit: high - low).items
+        return low + (rows.firstIndex { !precedes($0) } ?? rows.count)
     }
 
     /// How a title is compared with a letter: no case, no accents, no surrounding spaces.
