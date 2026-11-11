@@ -101,6 +101,9 @@ public final class LibraryModel {
         return list
     }
 
+    /// How many lists are kept; a screen that keeps its own views alive must not keep more.
+    public var listCapacity: Int { capacity }
+
     public var currentList: PagedList { list(for: content) }
 
     /// Where the first row starting at `letter` sits in the list. Remembered per list, so a letter is looked up once.

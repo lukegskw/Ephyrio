@@ -11,14 +11,18 @@ enum LibraryPreviewData {
     @MainActor
     static func model() -> LibraryModel {
         let large = isLarge
+        // `--slow-library`: every answer takes a moment, like a real server (the instant fixture hid scrolling bugs).
+        let delay: UInt64 = ProcessInfo.processInfo.arguments.contains("--slow-library") ? 250_000_000 : 0
         let model = LibraryModel(
             loadPage: { content, start, limit in
+                if delay > 0 { try? await Task.sleep(nanoseconds: delay) }
                 let total = Self.total(for: content, large: large)
                 let end = min(start + limit, total)
                 let rows: [LibraryEntry?] = start < end ? (start..<end).map { Self.item(content, position: $0, total: total) } : []
                 return LibraryPage(items: rows, startIndex: start, totalCount: total)
             },
             loadOffset: { content, letter in
+                if delay > 0 { try? await Task.sleep(nanoseconds: delay) }
                 let total = Self.total(for: content, large: large)
                 return Self.offset(of: letter, total: total)
             })

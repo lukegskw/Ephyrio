@@ -7,6 +7,10 @@ struct LibraryView: View {
     let player: PlayerEngine
     let play: (PlaybackRequest) -> Void
 
+    /// The lists opened so far, least recently used first. Each keeps its view alive (hidden) so that coming back to a
+    /// segment finds it where it was left; `.id(content)` would build a new list, and a new scroll position, every time.
+    @State private var opened: [LibraryContent] = []
+
     var body: some View {
         VStack(spacing: 0) {
             SegmentChips(selection: $model.segment)
@@ -20,16 +24,36 @@ struct LibraryView: View {
                 .accessibilityIdentifier("library.favoriteKind")
             }
             sortBar
-            // A new identity per content gives each segment, sort and favorites kind its own list and scroll position.
-            LibraryListView(model: model, content: model.content, player: player, play: play)
-                .id(model.content)
+            ZStack {
+                ForEach(shown, id: \.self) { content in
+                    let isCurrent = content == model.content
+                    LibraryListView(model: model, content: content, player: player, isActive: isCurrent, play: play)
+                        .opacity(isCurrent ? 1 : 0)
+                        .allowsHitTesting(isCurrent)
+                        .accessibilityHidden(!isCurrent)
+                }
+            }
         }
+        .onChange(of: model.content, initial: true) { _, content in remember(content) }
         .navigationDestination(for: Genre.self) { genre in
             LibraryListView(model: model, content: model.albums(in: genre), player: player, play: play)
                 .navigationTitle(genre.name)
                 .navigationBarTitleDisplayMode(.inline)
                 .background(Theme.ink)
         }
+    }
+
+    /// The opened lists, always including the one on screen (before `remember` has run for it).
+    private var shown: [LibraryContent] {
+        opened.contains(model.content) ? opened : opened + [model.content]
+    }
+
+    /// Marks `content` as the most recently used and drops the oldest beyond what the model keeps (it invalidates those).
+    private func remember(_ content: LibraryContent) {
+        opened.removeAll { $0 == content }
+        opened.append(content)
+        _ = model.list(for: content)                  // counts as a use in the model's own order
+        if opened.count > model.listCapacity { opened.removeFirst(opened.count - model.listCapacity) }
     }
 
     @ViewBuilder

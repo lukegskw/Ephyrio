@@ -8,12 +8,19 @@ struct LibraryListView: View {
     let model: LibraryModel
     let content: LibraryContent
     let player: PlayerEngine
+    /// False while another segment is on top and this list waits, hidden, with its scroll position.
+    var isActive = true
     let play: (PlaybackRequest) -> Void
 
     @State private var list: PagedList
     @State private var jump: Task<Void, Never>?
+    /// Every row, placeholder or real, is exactly this tall (it grows with the text size). A long list only knows
+    /// where row N is if the rows have one height: skeletons of another height than the real rows made the jump land elsewhere.
+    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 68
 
-    init(model: LibraryModel, content: LibraryContent, player: PlayerEngine, play: @escaping (PlaybackRequest) -> Void) {
+    init(model: LibraryModel, content: LibraryContent, player: PlayerEngine, isActive: Bool = true,
+         play: @escaping (PlaybackRequest) -> Void) {
+        self.isActive = isActive
         self.model = model
         self.content = content
         self.player = player
@@ -22,7 +29,7 @@ struct LibraryListView: View {
     }
 
     /// Only a long list in name order is worth an index.
-    private var showsIndex: Bool { content.supportsLetterIndex && list.totalCount > 40 }
+    private var showsIndex: Bool { isActive && content.supportsLetterIndex && list.totalCount > 40 }
 
     var body: some View {
         Group {
@@ -55,6 +62,7 @@ struct LibraryListView: View {
                 List {
                     ForEach(0..<list.totalCount, id: \.self) { index in
                         row(list.slot(at: index), index: index)
+                            .frame(height: rowHeight)
                             .listRowBackground(Theme.ink)
                             .listRowSeparatorTint(Theme.line)
                             // Keep the separators off the A to Z strip.
@@ -120,6 +128,13 @@ struct LibraryListView: View {
             guard let offset = try? await model.letterOffset(for: content, letter: letter), !Task.isCancelled else { return }
             let target = min(max(offset, 0), max(list.totalCount - 1, 0))
             list.willDisplay(index: target)
+            proxy.scrollTo(target, anchor: .top)
+            // Rows around the target change while its page arrives; scroll again once they are real so the letter stays on top.
+            for _ in 0..<40 {
+                if case .item = list.slot(at: target) { break }
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled { return }
+            }
             proxy.scrollTo(target, anchor: .top)
         }
     }

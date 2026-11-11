@@ -25,6 +25,33 @@ final class LibraryUITests: XCTestCase {
         XCTAssertTrue(waitForRow(starting: "Play 0 Song 0 by", in: app), "# goes back to the start; saw \(visibleRows(in: app))")
     }
 
+    /// A real server answers after a delay: the jump must still end on the letter, not at the end of the list.
+    func testJumpingToALetterWorksWhenTheServerIsSlow() {
+        let app = launchLibrary(segment: "tracks", slow: true)
+        XCTAssertTrue(waitForRow(starting: "Play 0 Song 0", in: app, timeout: 10))
+        let index = letterIndex(in: app)
+        XCTAssertTrue(index.waitForExistence(timeout: 5))
+        tap(letter: "M", on: index)
+        XCTAssertTrue(waitForRow(starting: "Play M Song 5668 by", in: app, timeout: 15), "saw \(visibleRows(in: app))")
+        tap(letter: "D", on: index)
+        XCTAssertTrue(waitForRow(starting: "Play D Song", in: app, timeout: 15), "saw \(visibleRows(in: app))")
+    }
+
+    /// Going to another segment and back must find the list where it was left, not at the top.
+    func testASegmentKeepsItsScrollPositionWhenYouComeBack() {
+        let app = launchLibrary(segment: "tracks")
+        let index = letterIndex(in: app)
+        XCTAssertTrue(index.waitForExistence(timeout: 5))
+        tap(letter: "M", on: index)
+        XCTAssertTrue(waitForRow(starting: "Play M Song 5668 by", in: app))
+
+        tapSegment("albums", in: app)
+        XCTAssertTrue(waitForRow(starting: "Open album 0 Album 0", in: app), "albums start at the top")
+        tapSegment("tracks", in: app)
+        XCTAssertTrue(waitForRow(starting: "Play M Song", in: app), "songs must still be at M; saw \(visibleRows(in: app))")
+        XCTAssertFalse(waitForRow(starting: "Play 0 Song 0 by", in: app, timeout: 1), "songs went back to the top")
+    }
+
     func testTheIndexExistsOnlyForLongListsInNameOrder() {
         let app = launchLibrary(segment: "playlists")                     // 8 playlists: too short for an index
         XCTAssertTrue(waitForAnyRow(in: app))
@@ -166,11 +193,11 @@ final class LibraryUITests: XCTestCase {
 
     // MARK: Helpers
 
-    private func launchLibrary(segment: String, queued: Bool = true) -> XCUIApplication {
+    private func launchLibrary(segment: String, queued: Bool = true, slow: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--large-library", "--start-tab", "library", "--library-segment", segment]
-            + (queued ? [] : ["--empty-queue"])
+            + (queued ? [] : ["--empty-queue"]) + (slow ? ["--slow-library"] : [])
         app.launch()
         XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 8))
         return app
