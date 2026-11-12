@@ -37,7 +37,6 @@ struct RootView: View {
                     let library = LibraryClient(session: session, client: environment.client)
                     let tracks: [Track]
                     switch request {
-                    case .shuffle: tracks = try await library.randomTracks(limit: 20)
                     case .track(let track): tracks = [track]
                     case .artistMix(let artist):
                         // The server's mix is "similar music" and may open with someone else; open with the artist's own song.
@@ -66,7 +65,6 @@ struct RootView: View {
                     guard auth.session == session, !environment.isSigningOut else { throw CancellationError() }
                     guard !tracks.isEmpty else { return false }
                     switch request {
-                    case .shuffle: environment.player.play(tracks, shuffled: true)
                     case .tracks(_, let index, let shuffled):
                         environment.player.play(tracks, startingAt: shuffled ? nil : index, shuffled: shuffled)
                     case .playNext: environment.player.playNext(tracks)

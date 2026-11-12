@@ -97,6 +97,15 @@ public struct LibraryClient: Sendable {
         }
     }
 
+    /// Artists to start mixes from: random album artists of the library, so they are not the same ones the user plays
+    /// most. Each call gives different ones (the server shuffles).
+    public func discoverArtists(limit: Int = 30) async throws -> [Artist] {
+        let page = try await page(path: "/Artists/AlbumArtists", query: [
+            ("SortBy", "Random"), ("Limit", String(shelfLimit(limit))), ("Fields", "ItemCounts")
+        ])
+        return unique((page.items ?? []).compactMap(Artist.init))
+    }
+
     public func instantMix(itemID: String, limit: Int = 50) async throws -> [Track] {
         guard !itemID.isEmpty else { throw LibraryError.invalidResponse }
         let page = try await page(path: "/Items/\(URLEncoding.component(itemID))/InstantMix", query: [
@@ -346,19 +355,25 @@ public struct LibraryClient: Sendable {
         async let recent = try? recentlyPlayed()
         async let added = try? recentlyAddedAlbums()
         async let favorites = try? favoriteMusic()
-        async let mixes = try? frequentArtists()
+        async let mostPlayed = try? frequentArtists()
+        async let discovered = try? discoverArtists()
         async let random = try? randomAlbums()
-        let values = await (recent, added, favorites, mixes, random)
+        let values = await (recent, added, favorites, mostPlayed, random)
+        let others = await discovered
         try Task.checkCancellation()
         var failures = Set<HomeSection>()
         if values.0 == nil { failures.insert(.recentlyPlayed) }
         if values.1 == nil { failures.insert(.recentlyAdded) }
         if values.2 == nil { failures.insert(.favorites) }
-        if values.3 == nil { failures.insert(.mixes) }
+        if values.3 == nil { failures.insert(.artists) }
+        if others == nil { failures.insert(.mixes) }
         if values.4 == nil { failures.insert(.randomAlbums) }
+        // Mixes start from artists that are not already on the "Your artists" shelf: the two shelves must not repeat.
+        let shown = Set((values.3 ?? []).map(\.id))
+        let mixes = Array((others ?? []).filter { !shown.contains($0.id) }.prefix(6))
         return HomeLoadResult(snapshot: HomeSnapshot(
             recentlyPlayed: values.0 ?? [], recentlyAdded: values.1 ?? [], favorites: values.2 ?? [],
-            mixes: values.3 ?? [], randomAlbums: values.4 ?? []), failedSections: failures)
+            artists: values.3 ?? [], mixes: mixes, randomAlbums: values.4 ?? []), failedSections: failures)
     }
 
     private func shelfLimit(_ limit: Int) -> Int { min(max(limit, 1), 50) }

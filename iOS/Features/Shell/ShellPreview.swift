@@ -30,7 +30,6 @@ struct ShellPreview: View {
                                                clearCaches: { cacheBytes = 0; await home.clearAndReload() }, clearRecentSearches: {}),
                      favorite: { id, wanted in player.setFavorite(wanted, forTrackID: id); return true }, play: { request in
                 switch request {
-                case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
                 case .track(let track): player.play([track])
                 case .artistMix(let artist):
                     // Like the real one: the artist's own song first, then the mix.

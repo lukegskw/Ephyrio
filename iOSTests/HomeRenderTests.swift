@@ -18,6 +18,7 @@ import JellyCore
     }
     feed.recentlyAdded = (0..<12).map { Album(id: "new-\($0)", title: "New album \($0)", artistName: "Fictional Artist", image: cover) }
     feed.favorites = (0..<16).map { .track(Track(id: "favorite-\($0)", title: "Favorite \($0)", artistName: "Fictional Artist", image: cover)) }
+    feed.artists = (0..<6).map { Artist(id: "top-\($0)", name: "Top \($0)", image: cover) }
     feed.mixes = (0..<6).map { Artist(id: "artist-\($0)", name: "Artist \($0)", image: cover) }
     feed.randomAlbums = (0..<12).map { Album(id: "random-\($0)", title: "Album \($0)", artistName: "Fictional Artist", image: cover) }
     store.save(feed)

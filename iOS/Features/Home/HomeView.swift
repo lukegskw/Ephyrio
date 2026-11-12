@@ -4,7 +4,6 @@ import JellyCore
 /// Everything a screen can ask the shell to start playing. The shell loads what is needed (it may be a network
 /// request) and checks that the session is still the same before touching the player.
 enum PlaybackRequest {
-    case shuffle
     case track(Track)
     case artistMix(Artist)
     /// An artist radio that begins with one of the artist's own songs and goes on with the server's mix.
@@ -20,9 +19,6 @@ enum PlaybackRequest {
 }
 
 struct HomeView: View {
-    /// Width of an artist card (and of its round picture).
-    private static let artistWidth: CGFloat = 132
-
     let model: HomeModel
     let player: PlayerEngine
     let isStartingPlayback: Bool
@@ -32,7 +28,6 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
-                hero.padding(.horizontal, 20)
                 if let playbackError {
                     Text(playbackError).font(.callout).foregroundStyle(Theme.muted)
                         .padding(.horizontal, 20).accessibilityIdentifier("home.loadError")
@@ -68,29 +63,6 @@ struct HomeView: View {
         .refreshable { await model.refresh() }
     }
 
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("A fresh mix, just for you.")
-                .font(.title2.bold()).foregroundStyle(Theme.text)
-            Text("Rediscover your favorites and take a different turn.")
-                .font(.subheadline).foregroundStyle(Theme.muted)
-            Button { play(.shuffle) } label: {
-                HStack(spacing: 10) {
-                    if isStartingPlayback { ProgressView().tint(Theme.ink) }
-                    else { Image(systemName: "shuffle") }
-                    Text(isStartingPlayback ? "Loading your music…" : "Shuffle your music").fontWeight(.semibold)
-                }
-                .padding(.horizontal, 18).padding(.vertical, 12)
-                .foregroundStyle(Theme.ink).background(Theme.accent, in: Capsule())
-            }
-            .buttonStyle(.plain).disabled(isStartingPlayback)
-            .accessibilityIdentifier("home.playMix")
-        }
-        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.ink2, in: RoundedRectangle(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.line, lineWidth: 1) }
-    }
-
     @ViewBuilder
     private func shelves(_ snapshot: HomeSnapshot) -> some View {
         if !snapshot.recentlyPlayed.isEmpty {
@@ -123,30 +95,29 @@ struct HomeView: View {
             }
             .buttonStyle(.plain).disabled(isStartingPlayback)
         }
-        if !snapshot.mixes.isEmpty {
-            // One shelf for both: the card opens the artist, the small play button on the picture starts a mix of them.
-            SectionCarousel("Your artists", itemWidth: Self.artistWidth) {
-                ForEach(snapshot.mixes) { artist in
+        if !snapshot.artists.isEmpty {
+            SectionCarousel("Your artists", itemWidth: 132) {
+                ForEach(snapshot.artists) { artist in
                     NavigationLink(value: artist) { ArtistCircle(artist: artist) }
                         .accessibilityLabel("Open artist \(artist.name)")
                         .accessibilityIdentifier("home.artist.\(artist.id)")
                         .artistMenu(artist)
-                        .overlay(alignment: .topTrailing) {
-                            Button { play(.artistMix(artist)) } label: {
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(Theme.ink)
-                                    .frame(width: 40, height: 40)
-                                    .background(Theme.accent, in: Circle())
-                                    .overlay { Circle().strokeBorder(Theme.ink, lineWidth: 3) }
-                                    .frame(width: 48, height: 48)
-                                    .contentShape(Rectangle())
-                            }
-                            // The picture is as wide as the card, so its bottom right corner is this far down.
-                            .padding(.top, Self.artistWidth - 48)
-                            .accessibilityLabel("Play a mix inspired by \(artist.name)")
-                            .accessibilityIdentifier("home.mix.\(artist.id)")
+                }
+            }
+            .buttonStyle(.plain).disabled(isStartingPlayback)
+        }
+        if !snapshot.mixes.isEmpty {
+            // Other artists than the shelf above, so the two do not repeat; a tap starts a mix of them.
+            SectionCarousel("Made for you", itemWidth: 132) {
+                ForEach(snapshot.mixes) { artist in
+                    Button { play(.artistMix(artist)) } label: {
+                        VStack(spacing: 6) {
+                            ArtistCircle(artist: artist)
+                            Text("Artist mix").font(.caption).foregroundStyle(Theme.muted)
                         }
+                    }
+                    .accessibilityLabel("Play a mix inspired by \(artist.name)")
+                    .accessibilityIdentifier("home.mix.\(artist.id)")
                 }
             }
             .buttonStyle(.plain).disabled(isStartingPlayback)

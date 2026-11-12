@@ -178,6 +178,7 @@ sync are P6.3; waiting for five server requests before showing Home would not me
 - Recently played uses listened-to Audio sorted by DatePlayed. Latest albums use the array-shaped `/Items/Latest` response.
   Favorites include Audio/MusicAlbum/MusicArtist. Mix seeds sum play counts from up to 200 most-played songs, skipping artists
   without ids; they are recommendations, not an exact all-time artist ranking. InstantMix is requested only on a tap.
+  *Amended 2026-11-12:* those most-played artists are the "Your artists" shelf (they open the artist page); the "Made for you" mixes start from a random pick of other album artists, never the same ones, and a mix opens with the artist's own song before the server's InstantMix. The Home snapshot file is version 2, and the hero card with the Shuffle button was removed.
 - Cards start a song, the complete album (paged in disc/track order), or an artist InstantMix in the existing PlayerEngine.
   Album/artist detail navigation remains P3.5. No playback starts merely from loading Home or refreshing its cache.
 

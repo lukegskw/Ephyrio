@@ -38,8 +38,9 @@ final class ShellUITests: XCTestCase {
 
     func testAnEmptyQueueStartsOnlyWhenTheUserRequestsMusicAndSignOutRemovesIt() {
         let app = launchShell(empty: true)
-        let playMix = app.buttons["home.playMix"]
-        XCTAssertTrue(playMix.waitForExistence(timeout: 5))
+        let firstSong = app.buttons["home.recent.low-tide"]
+        XCTAssertTrue(firstSong.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["A fresh mix, just for you."].exists, "the old hero card is gone")
         XCTAssertFalse(app.buttons["miniPlayer.playPause"].exists)
         selectTab("Downloads", in: app)
         XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 3))
@@ -47,7 +48,7 @@ final class ShellUITests: XCTestCase {
         selectTab("Home", in: app)
         capture(app, name: "Home with empty queue")
 
-        playMix.tap()
+        tapHomeCard("home.recent.low-tide", in: app)
         let title = app.staticTexts["miniPlayer.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 3))
         XCTAssertEqual(title.label, "Low Tide")
@@ -80,20 +81,20 @@ final class ShellUITests: XCTestCase {
         XCTAssertEqual(title.label, "Glass Tides")
         XCTAssertFalse(app.buttons["miniPlayer.next"].isEnabled)
 
-        tapHomeCard("home.mix.nova", in: app)
-        XCTAssertTrue(title.wait(for: \.label, toEqual: "Nova Reyes Hit 1", timeout: 3), "a mix opens with the artist's own song; saw \(title.label)")
+        tapHomeCard("home.mix.mira", in: app)
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Mira Vale Hit 1", timeout: 3), "a mix opens with the artist's own song; saw \(title.label)")
         XCTAssertTrue(app.buttons["miniPlayer.next"].isEnabled)
         capture(app, name: "Home artist mixes")
         // The artists shelf opens the artist page and leaves the music alone.
         tapHomeCard("home.artist.nova", in: app)
         XCTAssertTrue(app.staticTexts["detail.title"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.staticTexts["detail.title"].label, "Nova Reyes")
-        XCTAssertEqual(title.label, "Nova Reyes Hit 1", "opening an artist does not start anything")
+        XCTAssertEqual(title.label, "Mira Vale Hit 1", "opening an artist does not start anything")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         tapHomeCard("home.random.fieldnotes", in: app)
         XCTAssertTrue(app.staticTexts["detail.title"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.staticTexts["detail.title"].label, "Fieldnotes from the Northern Coast")
-        XCTAssertEqual(title.label, "Nova Reyes Hit 1", "opening another album still leaves the music alone")
+        XCTAssertEqual(title.label, "Mira Vale Hit 1", "opening another album still leaves the music alone")
         capture(app, name: "Album opened from Home")
     }
 

@@ -34,7 +34,7 @@ public struct FileHomeSnapshotStore: HomeSnapshotStore {
 
     public func load() -> HomeSnapshot? {
         guard let data = try? Data(contentsOf: fileURL) else { return nil }
-        guard let value = try? JSONDecoder().decode(Envelope.self, from: data), value.version == 1 else {
+        guard let value = try? JSONDecoder().decode(Envelope.self, from: data), value.version == 2 else {
             clear()
             return nil
         }
@@ -42,7 +42,7 @@ public struct FileHomeSnapshotStore: HomeSnapshotStore {
     }
 
     public func save(_ snapshot: HomeSnapshot) {
-        guard let data = try? JSONEncoder().encode(Envelope(version: 1, snapshot: snapshot)) else { return }
+        guard let data = try? JSONEncoder().encode(Envelope(version: 2, snapshot: snapshot)) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS) || os(tvOS)

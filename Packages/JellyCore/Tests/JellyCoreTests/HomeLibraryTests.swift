@@ -128,7 +128,40 @@ private func query(_ request: FullRequestRecorder.Entry) -> [String: String] {
         let result = try await library("home-partial.test").home()
         #expect(result.failedSections == [.recentlyAdded])
         #expect(result.snapshot.favorites.isEmpty)
-        #expect(!result.snapshot.recentlyPlayed.isEmpty && !result.snapshot.randomAlbums.isEmpty && !result.snapshot.mixes.isEmpty)
+        #expect(!result.snapshot.recentlyPlayed.isEmpty && !result.snapshot.randomAlbums.isEmpty && !result.snapshot.artists.isEmpty)
+    }
+
+    @Test func theMixShelfNeverRepeatsTheArtistsShelf() async throws {
+        let items = try fixture("home-items")
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "home-mixes.test") { request in
+            recorder.record(request)
+            if request.url?.path.hasSuffix("/Artists/AlbumArtists") == true {
+                // The server's random pick includes two of the most played artists and two others.
+                let json = #"{"Items":[{"Id":"nova","Name":"Nova","Type":"MusicArtist"},{"Id":"okaro","Name":"Okaro","Type":"MusicArtist"},{"Id":"mira","Name":"Mira","Type":"MusicArtist"},{"Id":"zed","Name":"Zed","Type":"MusicArtist"}],"TotalRecordCount":4}"#
+                return (httpResponse(request.url), Data(json.utf8))
+            }
+            return (httpResponse(request.url), items)
+        }
+        let snapshot = try await library("home-mixes.test").home().snapshot
+
+        #expect(snapshot.artists.map(\.id).contains("nova") && snapshot.artists.map(\.id).contains("mira"), "the most played artists")
+        #expect(snapshot.mixes.map(\.id) == ["okaro", "zed"], "mixes start from other artists")
+        #expect(Set(snapshot.artists.map(\.id)).isDisjoint(with: snapshot.mixes.map(\.id)), "the two shelves must not repeat")
+        let random = recorder.recorded.map { query($0) }.first { $0["SortBy"] == "Random" && $0["IncludeItemTypes"] == nil }
+        #expect(random != nil, "the mix artists are a random pick of the library's album artists")
+    }
+
+    @Test func aFailingRandomPickOnlyEmptiesTheMixShelf() async throws {
+        let items = try fixture("home-items")
+        MockURLProtocol.register(host: "home-mixfail.test") { request in
+            if request.url?.path.hasSuffix("/Latest") == true { return (httpResponse(request.url), Data("[]".utf8)) }
+            if request.url?.path.hasSuffix("/Artists/AlbumArtists") == true { return (httpResponse(request.url, status: 500), Data()) }
+            return (httpResponse(request.url), items)
+        }
+        let result = try await library("home-mixfail.test").home()
+        #expect(result.failedSections == [.mixes])
+        #expect(result.snapshot.mixes.isEmpty && !result.snapshot.artists.isEmpty)
     }
 
     @Test func badResponsesAndRejectedTokensAreStillErrorsForIndividualQueries() async {

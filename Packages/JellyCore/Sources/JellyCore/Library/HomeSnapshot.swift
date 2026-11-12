@@ -1,7 +1,7 @@
 import Foundation
 
 public enum HomeSection: String, Codable, Hashable, CaseIterable, Sendable {
-    case recentlyPlayed, recentlyAdded, favorites, mixes, randomAlbums
+    case recentlyPlayed, recentlyAdded, favorites, artists, mixes, randomAlbums
 }
 
 public enum HomeFavorite: Codable, Hashable, Sendable, Identifiable {
@@ -23,22 +23,26 @@ public struct HomeSnapshot: Codable, Hashable, Sendable {
     public var recentlyPlayed: [Track]
     public var recentlyAdded: [Album]
     public var favorites: [HomeFavorite]
+    /// The artists the user plays most ("Your artists").
+    public var artists: [Artist]
+    /// Artists to start a mix from ("Made for you"): never the ones already in `artists`.
     public var mixes: [Artist]
     public var randomAlbums: [Album]
     public var fetchedAt: Date
 
     public init(recentlyPlayed: [Track] = [], recentlyAdded: [Album] = [], favorites: [HomeFavorite] = [],
-                mixes: [Artist] = [], randomAlbums: [Album] = [], fetchedAt: Date = Date()) {
+                artists: [Artist] = [], mixes: [Artist] = [], randomAlbums: [Album] = [], fetchedAt: Date = Date()) {
         self.recentlyPlayed = recentlyPlayed
         self.recentlyAdded = recentlyAdded
         self.favorites = favorites
+        self.artists = artists
         self.mixes = mixes
         self.randomAlbums = randomAlbums
         self.fetchedAt = fetchedAt
     }
 
     public var isEmpty: Bool {
-        recentlyPlayed.isEmpty && recentlyAdded.isEmpty && favorites.isEmpty && mixes.isEmpty && randomAlbums.isEmpty
+        recentlyPlayed.isEmpty && recentlyAdded.isEmpty && favorites.isEmpty && artists.isEmpty && mixes.isEmpty && randomAlbums.isEmpty
     }
 }
 

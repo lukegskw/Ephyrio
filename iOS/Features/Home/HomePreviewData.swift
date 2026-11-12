@@ -8,7 +8,8 @@ enum HomePreviewData {
         HomeSnapshot(recentlyPlayed: ComponentPreviewData.tracks, recentlyAdded: ComponentPreviewData.albums,
                      favorites: [.album(ComponentPreviewData.albums[0]), .track(ComponentPreviewData.tracks[1]),
                                  .artist(ComponentPreviewData.artists[0])],
-                     mixes: ComponentPreviewData.artists, randomAlbums: Array(ComponentPreviewData.albums.reversed()))
+                     artists: Array(ComponentPreviewData.artists.prefix(2)),
+                     mixes: Array(ComponentPreviewData.artists.dropFirst(2)) + [Artist(id: "okaro", name: "Okaro")], randomAlbums: Array(ComponentPreviewData.albums.reversed()))
     }
 
     static func model() -> HomeModel {

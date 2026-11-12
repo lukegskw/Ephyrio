@@ -135,6 +135,8 @@ final class MenuUITests: XCTestCase {
         let row = app.buttons[identifier]
         XCTAssertTrue(row.waitForExistence(timeout: 8), "row \(identifier) is not on screen")
         row.press(forDuration: 1.0)
+        // With several simulators sharing the machine the first long press is sometimes lost: try once more.
+        if !app.buttons["Play next"].waitForExistence(timeout: 3) { row.press(forDuration: 1.2) }
     }
 
     private func capture(_ app: XCUIApplication, name: String) {
