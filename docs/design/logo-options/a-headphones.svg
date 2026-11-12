@@ -12,7 +12,6 @@
     <path d="M552 575 C588 660 516 720 552 800 C568 836 548 858 556 905"/>
     <path d="M632 565 C676 650 588 710 632 790 C652 828 630 850 640 880"/>
   </g>
-  <circle cx="384" cy="888" r="22" fill="#e9c46a"/><circle cx="640" cy="888" r="22" fill="#e9c46a"/>
   <path d="M252 520 C252 320 372 205 512 205 C652 205 772 320 772 520 Q740 578 700 542 Q660 594 620 548 Q580 598 540 550 Q512 584 484 550 Q444 598 404 548 Q364 594 324 542 Q284 578 252 520 Z" fill="url(#bell)"/>
   <path d="M338 400 C362 330 420 290 480 276" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="22" stroke-linecap="round"/>
   <path d="M230 480 C205 62 819 62 794 480" fill="none" stroke="#e9c46a" stroke-width="30" stroke-linecap="round"/>

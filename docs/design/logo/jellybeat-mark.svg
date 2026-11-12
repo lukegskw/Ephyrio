@@ -1,16 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="222 150 580 760" width="580" height="760" role="img" aria-label="JellyBeat mark">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 130 684 810" width="684" height="810" role="img" aria-label="JellyBeat mark">
   <defs>
-    <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fd08a"/><stop offset="1" stop-color="#0b6b3c"/></linearGradient>
-    <linearGradient id="tent" gradientUnits="userSpaceOnUse" x1="0" y1="520" x2="0" y2="830"><stop offset="0" stop-color="#2bb673"/><stop offset="1" stop-color="#2bb673" stop-opacity=".25"/></linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+    <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fe09a"/><stop offset="1" stop-color="#0f7a45"/></linearGradient>
+    <linearGradient id="tent" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2bb673"/><stop offset="1" stop-color="#2bb673" stop-opacity=".35"/></linearGradient>
   </defs>
   <g id="glyph">
-    <path d="M282 430 A230 230 0 0 1 742 430 Q650 478 512 478 Q374 478 282 430 Z" fill="#2bb673" opacity=".55" filter="url(#glow)"/>
-    <path d="M282 430 A230 230 0 0 1 742 430 Q650 478 512 478 Q374 478 282 430 Z" fill="url(#bell)"/>
-    <path d="M345 398 A178 178 0 0 1 470 268" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="20" stroke-linecap="round"/>
-    <g stroke="url(#tent)" stroke-width="30" stroke-linecap="round" fill="none">
-      <path d="M382 520 V660"/><path d="M447 520 V740"/><path d="M512 520 V810"/><path d="M577 520 V740"/><path d="M642 520 V660"/>
+    <g stroke="url(#tent)" stroke-width="34" stroke-linecap="round" fill="none">
+      <path d="M392 565 C348 650 436 710 392 790 C372 828 394 850 384 880"/>
+      <path d="M472 575 C436 660 508 720 472 800 C456 836 476 858 468 905"/>
+      <path d="M552 575 C588 660 516 720 552 800 C568 836 548 858 556 905"/>
+      <path d="M632 565 C676 650 588 710 632 790 C652 828 630 850 640 880"/>
     </g>
-    <circle cx="512" cy="872" r="20" fill="#e9c46a"/>
+    <path d="M252 520 C252 320 372 205 512 205 C652 205 772 320 772 520 Q740 578 700 542 Q660 594 620 548 Q580 598 540 550 Q512 584 484 550 Q444 598 404 548 Q364 594 324 542 Q284 578 252 520 Z" fill="url(#bell)"/>
+    <path d="M338 400 C362 330 420 290 480 276" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="22" stroke-linecap="round"/>
+    <path d="M230 480 C205 62 819 62 794 480" fill="none" stroke="#e9c46a" stroke-width="30" stroke-linecap="round"/>
+    <rect x="190" y="425" width="86" height="150" rx="40" fill="#1c211e" stroke="#e9c46a" stroke-width="16"/>
+    <rect x="748" y="425" width="86" height="150" rx="40" fill="#1c211e" stroke="#e9c46a" stroke-width="16"/>
+    <g fill="none" stroke="#0a3d23" stroke-width="20" stroke-linecap="round">
+      <path d="M392 430 Q422 392 452 430"/><path d="M572 430 Q602 392 632 430"/>
+      <path d="M446 478 Q512 548 578 478"/>
+    </g>
+    <circle cx="372" cy="486" r="28" fill="#e9c46a" opacity=".5"/><circle cx="652" cy="486" r="28" fill="#e9c46a" opacity=".5"/>
   </g>
 </svg>

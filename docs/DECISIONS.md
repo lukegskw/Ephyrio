@@ -294,3 +294,22 @@ P3.8: a menu on songs, albums, artists and playlists with play next, add to queu
 - Detail screens keep their own toast for their own buttons; menus use the shell's.
 - Playlist reordering/removal and renaming are not part of this task.
 - `RootView`'s mapping of `.enqueue` to the engine is real code that the fixture tests do not run (the preview shell has its own); it is covered by the owner check and the compiler only.
+
+## ADR-014: Logo: a happy jellyfish with headphones
+
+**Date:** 2026-11-12
+**Status:** Accepted (supersedes the logo part of ADR-002 and the "logo mark is unchanged" line of ADR-006)
+
+### Context
+The first logo (a glowing bell with equalizer-bar tentacles) was drawn for the old name "Biolume". After the rename to JellyBeat the owner was not happy with it and asked for something fun with a happy face that fits "jelly + beat". Three concepts were drawn (`docs/design/logo-options.html`): A a jellyfish with headphones, B a jelly dessert with a music note, C a jellyfish with an equalizer smile.
+
+### Decision
+- The owner chose **A**, with the gold dots at the tentacle ends removed. The mark is a green jellyfish with closed happy eyes, a smile and gold cheeks, wearing gold headphones; four wavy tentacles fade out downwards. Colours stay within ADR-001 (accent greens, gold, graphite).
+- Files: `docs/design/logo/jellybeat-icon.svg` (opaque 1024 master, no pre-rounded corners), `jellybeat-icon-macos.svg` (transparent canvas, rounded square with margin), `jellybeat-mark.svg` (the character only, transparent) and `jellybeat-lockup.svg` (mark and the word JellyBeat; the text is still live type, outline it before shipping).
+- Installed: the iOS `AppIcon` (1024, plain RGB with no alpha channel, as the App Store requires), the macOS icon set (16 to 1024), and the in-app `LogoMark` image for iOS and tvOS (the onboarding screen). The PNGs are rendered from the SVGs.
+- C was the weakest (the bars read as teeth) and B is a good alternative; both stay in `docs/design/logo-options/` as history.
+
+### Consequences
+- The launch animation (P3.10) draws this character, so it comes after this decision; it was not started.
+- Not done: the tvOS layered icon (still missing, as before), checking legibility at 29 pt on a device, outlining the lockup text, and the trademark checks of ADR-006.
+- The PNGs were made with macOS QuickLook (`qlmanage -t -s <size>`) and a small CoreGraphics script that removes the alpha channel; there is no icon build script in the repo yet.
