@@ -1,0 +1,62 @@
+import Foundation
+import Observation
+
+/// Where the streaming choices are kept between launches.
+public protocol StreamingSettingsStore: Sendable {
+    func load() -> StreamingSettings
+    func save(_ settings: StreamingSettings)
+}
+
+/// In `UserDefaults` as one small JSON value. A missing, damaged or newer-format value gives the defaults.
+public struct UserDefaultsStreamingSettingsStore: StreamingSettingsStore {
+    private let key: String
+    private nonisolated(unsafe) let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard, key: String = "streamingSettings.v1") {
+        self.defaults = defaults
+        self.key = key
+    }
+
+    public func load() -> StreamingSettings {
+        guard let data = defaults.data(forKey: key), let value = try? JSONDecoder().decode(StreamingSettings.self, from: data) else {
+            return StreamingSettings()
+        }
+        return value
+    }
+
+    public func save(_ settings: StreamingSettings) {
+        if let data = try? JSONEncoder().encode(settings) { defaults.set(data, forKey: key) }
+    }
+}
+
+/// In memory only (previews and tests).
+public final class InMemoryStreamingSettings: StreamingSettingsStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: StreamingSettings
+    public init(_ value: StreamingSettings = StreamingSettings()) { self.value = value }
+    public func load() -> StreamingSettings { lock.withLock { value } }
+    public func save(_ settings: StreamingSettings) { lock.withLock { value = settings } }
+}
+
+/// The live streaming choices. The player reads `settings` every time it builds a stream address, so a change in
+/// Settings applies to the next track that starts; the track already playing keeps the quality it began with.
+@MainActor @Observable
+public final class StreamingSettingsModel {
+    public private(set) var settings: StreamingSettings
+    @ObservationIgnored private let store: any StreamingSettingsStore
+
+    public init(store: any StreamingSettingsStore) {
+        self.store = store
+        self.settings = store.load()
+    }
+
+    public func setQuality(_ quality: StreamQuality, for network: NetworkKind) {
+        switch network {
+        case .wifi: settings.wifi = quality
+        case .cellular: settings.cellular = quality
+        }
+        store.save(settings)
+    }
+
+    public func quality(for network: NetworkKind) -> StreamQuality { settings.quality(for: network) }
+}

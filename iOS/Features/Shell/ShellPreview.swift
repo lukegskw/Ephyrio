@@ -9,6 +9,8 @@ struct ShellPreview: View {
     @State private var library: LibraryModel
     @State private var search: SearchModel
     @State private var editor = PlaylistPreviewData.editor()
+    @State private var streaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
+    @State private var cacheBytes = 38_000_000
     @State private var signedOut = false
 
     init(queued: Bool) {
@@ -22,7 +24,11 @@ struct ShellPreview: View {
         if signedOut {
             Text("Signed out").jellyBeatTheme()
         } else {
-            AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor, favorite: { id, wanted in player.setFavorite(wanted, forTrackID: id); return true }, play: { request in
+            AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
+                     settings: SettingsContext(streaming: streaming, userName: "lucas", serverAddress: "https://jellyfin.example",
+                                               appVersion: "0.1.0 (1)", cacheBytes: { cacheBytes },
+                                               clearCaches: { cacheBytes = 0 }, clearRecentSearches: {}),
+                     favorite: { id, wanted in player.setFavorite(wanted, forTrackID: id); return true }, play: { request in
                 switch request {
                 case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
                 case .track(let track): player.play([track])

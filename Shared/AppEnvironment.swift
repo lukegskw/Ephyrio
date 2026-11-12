@@ -17,6 +17,8 @@ final class AppEnvironment {
     let reporter: PlaybackReporter
     /// Remembers the queue and position between launches; `RootView` flushes it when the app leaves the foreground.
     let persister: PlaybackStatePersister
+    /// The streaming quality for each kind of connection, edited in Settings.
+    let streaming: StreamingSettingsModel
 
     private var artworkSession: UserSession?
     private var artwork: ArtworkImageStore?
@@ -74,6 +76,15 @@ final class AppEnvironment {
             return false
         }
     }
+
+    /// Settings > Clear cache: covers (memory and disk) and the saved Home feed.
+    func clearCaches() async {
+        artwork?.clearAll()
+        home?.clear()
+    }
+
+    /// Bytes the account's cover cache holds on disk.
+    var imageCacheBytes: Int { artwork?.diskBytes ?? 0 }
 
     /// What the "Add to playlist" sheet reads and writes.
     func playlistEditor(for session: UserSession) -> PlaylistEditor {
@@ -138,10 +149,11 @@ final class AppEnvironment {
         let auth = AuthService(store: store, client: client)
         let network = NetworkMonitor()
         let deviceID = client.deviceId
-        let settings = StreamingSettings()   // persisted and editable in P3.9
+        let streaming = StreamingSettingsModel(store: UserDefaultsStreamingSettingsStore())
 
         self.auth = auth
         self.client = client
+        self.streaming = streaming
         self.network = network
         #if os(iOS) || os(tvOS)
         let audioSession: AudioSessionController? = AVAudioSessionController()
@@ -151,7 +163,7 @@ final class AppEnvironment {
         player = PlayerEngine(backend: AVQueuePlayerBackend(), session: audioSession) { track in
             guard let session = auth.session else { return nil }
             return StreamURLBuilder(session: session, deviceID: deviceID)
-                .url(forTrack: track.id, quality: settings.quality(for: network.kind))
+                .url(forTrack: track.id, quality: streaming.quality(for: network.kind))
         }
 
         nowPlaying = NowPlayingService(
@@ -166,7 +178,7 @@ final class AppEnvironment {
         reporter = PlaybackReporter(
             engine: player,
             playMethod: { [network] track in
-                StreamURLBuilder.playMethod(for: track, quality: settings.quality(for: network.kind))
+                StreamURLBuilder.playMethod(for: track, quality: streaming.quality(for: network.kind))
             },
             sender: { [auth, client] in
                 auth.session.map { PlaybackReportClient(session: $0, client: client) }

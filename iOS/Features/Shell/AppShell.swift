@@ -9,6 +9,7 @@ struct AppShell: View {
     let search: SearchModel
     let details: DetailsProvider
     let editor: PlaylistEditor
+    let settings: SettingsContext
     /// Asks the server to favorite or unfavorite an item; true when it accepted.
     let favorite: @MainActor (String, Bool) async -> Bool
     /// Returns false for an empty selection. Authentication and queue changes belong to the caller.
@@ -22,6 +23,7 @@ struct AppShell: View {
     @State private var loadTask: Task<Void, Never>?
     @State private var isSigningOut = false
     @State private var showsNowPlaying = false
+    @State private var showsSettings = false
     @State private var homePath = NavigationPath()
     @State private var searchPath = NavigationPath()
     @State private var libraryPath = NavigationPath()
@@ -73,6 +75,10 @@ struct AppShell: View {
             }, cancel: { playlistSource = nil })
             .jellyBeatTheme()
         }
+        .sheet(isPresented: $showsSettings) {
+            SettingsView(context: settingsContext, signOut: beginSignOut, close: { showsSettings = false })
+                .jellyBeatTheme()
+        }
         .actionToast($toast, bottomPadding: 150)
         .environment(\.itemActions, itemActions)
         .environment(\.favoriteStore, favorites)
@@ -117,11 +123,8 @@ struct AppShell: View {
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             Menu {
-                                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                                    isSigningOut = true
-                                    loadTask?.cancel()
-                                    Task { await signOut() }
-                                }
+                                Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { beginSignOut() }
                             } label: {
                                 Image(systemName: "person.crop.circle")
                                     .font(.title3)
@@ -148,6 +151,19 @@ struct AppShell: View {
         } description: {
             Text(description).foregroundStyle(Theme.muted)
         }
+    }
+
+    /// The settings context, with the recent searches of this shell added.
+    private var settingsContext: SettingsContext {
+        SettingsContext(streaming: settings.streaming, userName: settings.userName, serverAddress: settings.serverAddress,
+                        appVersion: settings.appVersion, cacheBytes: settings.cacheBytes, clearCaches: settings.clearCaches,
+                        clearRecentSearches: { search.clearRecents() })
+    }
+
+    private func beginSignOut() {
+        isSigningOut = true
+        loadTask?.cancel()
+        Task { await signOut() }
     }
 
     // MARK: Menu actions

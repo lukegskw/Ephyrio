@@ -34,6 +34,8 @@ final class ArtworkImageStore {
     private var washes: [Key: DominantColor.RGB] = [:]
     private let load: Load
     private var generation = 0
+    /// The HTTP disk cache behind this account's downloads, when the store made its own (not in previews).
+    private var diskCache: URLCache?
 
     init(load: @escaping Load) {
         self.load = load
@@ -50,7 +52,9 @@ final class ArtworkImageStore {
         configuration.urlCache = URLCache(memoryCapacity: 16 * 1_024 * 1_024, diskCapacity: 256 * 1_024 * 1_024,
                                           diskPath: "JellyBeatArtwork/\(partition)")
         let loader = ArtworkLoader(session: session, client: client, urlSession: URLSession(configuration: configuration))
+        let urlCache = configuration.urlCache
         self.init { image, width in await loader.data(for: image, width: width) }
+        diskCache = urlCache
     }
 
     func image(for image: ImageRef, width: Int) async -> Image? {
@@ -111,6 +115,16 @@ final class ArtworkImageStore {
     func cachedImage(for image: ImageRef, width: Int) -> Image? {
         let key = Key(image: image, width: min(max(width, 1), 1_600))
         return cache.object(forKey: CacheKey(key)).map(Self.viewImage)
+    }
+
+    /// Bytes the disk cache holds.
+    var diskBytes: Int { diskCache?.currentDiskUsage ?? 0 }
+
+    /// "Clear cache" in Settings: everything in memory and on disk. (Signing out only empties memory; the disk cache is
+    /// partitioned by account.)
+    func clearAll() {
+        clear()
+        diskCache?.removeAllCachedResponses()
     }
 
     func clear() {

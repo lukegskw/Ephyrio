@@ -4,6 +4,15 @@ import JellyCore
 /// Decides between onboarding and the platform UI, preserving the single process-wide player.
 struct RootView: View {
     let auth: AuthService
+
+    /// "0.1.0 (1)" from the app's Info.plist.
+    static var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
+    }
+
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -15,6 +24,13 @@ struct RootView: View {
                          search: AppEnvironment.shared.searchModel(for: session),
                          details: AppEnvironment.shared.detailsProvider(for: session),
                          editor: AppEnvironment.shared.playlistEditor(for: session),
+                         settings: SettingsContext(
+                            streaming: AppEnvironment.shared.streaming, userName: session.userName,
+                            serverAddress: session.serverURL.absoluteString,
+                            appVersion: Self.versionText,
+                            cacheBytes: { AppEnvironment.shared.imageCacheBytes },
+                            clearCaches: { await AppEnvironment.shared.clearCaches() },
+                            clearRecentSearches: {}),
                          favorite: { id, wanted in await AppEnvironment.shared.setFavorite(id: id, wanted: wanted) }, play: { request in
                     let environment = AppEnvironment.shared
                     guard !environment.isSigningOut else { throw CancellationError() }
