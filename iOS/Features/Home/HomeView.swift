@@ -121,6 +121,17 @@ struct HomeView: View {
             .buttonStyle(.plain).disabled(isStartingPlayback)
         }
         if !snapshot.mixes.isEmpty {
+            SectionCarousel("Your artists", itemWidth: 132) {
+                ForEach(snapshot.mixes) { artist in
+                    NavigationLink(value: artist) { ArtistCircle(artist: artist) }
+                        .accessibilityLabel("Open artist \(artist.name)")
+                        .accessibilityIdentifier("home.artist.\(artist.id)")
+                        .artistMenu(artist)
+                }
+            }
+            .buttonStyle(.plain).disabled(isStartingPlayback)
+        }
+        if !snapshot.mixes.isEmpty {
             SectionCarousel("Made for you", itemWidth: 132) {
                 ForEach(snapshot.mixes) { artist in
                     Button { play(.artistMix(artist)) } label: {

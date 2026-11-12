@@ -92,8 +92,16 @@ struct SettingsView: View {
             .confirmationDialog("Clear cached covers and the Home feed?", isPresented: $confirmsClear, titleVisibility: .visible) {
                 Button("Clear cached data", role: .destructive) {
                     Task {
+                        let before = context.cacheBytes()
                         await context.clearCaches()
-                        cacheText = Self.size(context.cacheBytes())
+                        // The system removes the cached files a moment after being told to: read the size again until
+                        // it has dropped (or a couple of seconds have passed) instead of showing the old number.
+                        var after = context.cacheBytes()
+                        for _ in 0..<15 where after >= before && before > 0 {
+                            try? await Task.sleep(for: .milliseconds(200))
+                            after = context.cacheBytes()
+                        }
+                        cacheText = Self.size(after)
                         cacheStatus = "Cache cleared"
                     }
                 }

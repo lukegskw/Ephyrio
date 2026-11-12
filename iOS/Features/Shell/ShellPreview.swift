@@ -27,12 +27,15 @@ struct ShellPreview: View {
             AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
                      settings: SettingsContext(streaming: streaming, userName: "lucas", serverAddress: "https://jellyfin.example",
                                                appVersion: "0.1.0 (1)", cacheBytes: { cacheBytes },
-                                               clearCaches: { cacheBytes = 0 }, clearRecentSearches: {}),
+                                               clearCaches: { cacheBytes = 0; await home.clearAndReload() }, clearRecentSearches: {}),
                      favorite: { id, wanted in player.setFavorite(wanted, forTrackID: id); return true }, play: { request in
                 switch request {
                 case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
                 case .track(let track): player.play([track])
-                case .artistMix: player.play([ComponentPreviewData.tracks[1], ComponentPreviewData.tracks[0]])
+                case .artistMix(let artist):
+                    // Like the real one: the artist's own song first, then the mix.
+                    let own = try await DetailPreviewData.provider.artistContent(artist).topTracks.first
+                    player.play((own.map { [$0] } ?? []) + [ComponentPreviewData.tracks[1], ComponentPreviewData.tracks[0]])
                 case .artistRadio(_, let first): player.play([first, ComponentPreviewData.tracks[1]])
                 case .tracks(let songs, let index, let shuffled):
                     player.play(songs, startingAt: shuffled ? nil : index, shuffled: shuffled)

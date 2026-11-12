@@ -39,7 +39,13 @@ struct RootView: View {
                     switch request {
                     case .shuffle: tracks = try await library.randomTracks(limit: 20)
                     case .track(let track): tracks = [track]
-                    case .artistMix(let artist): tracks = try await library.instantMix(itemID: artist.id)
+                    case .artistMix(let artist):
+                        // The server's mix is "similar music" and may open with someone else; open with the artist's own song.
+                        async let mix = library.instantMix(itemID: artist.id)
+                        async let own = try? library.artistTopTracks(artistID: artist.id, limit: 1)
+                        let seed = await own?.first
+                        let rest = try await mix
+                        tracks = seed.map { first in [first] + rest.filter { $0.id != first.id } } ?? rest
                     case .artistRadio(let artist, let first):
                         // The server's mix is "similar music" and may open with another artist; open with theirs.
                         tracks = [first] + (try await library.instantMix(itemID: artist.id)).filter { $0.id != first.id }

@@ -66,6 +66,13 @@ public final class HomeModel {
         store.clear()
     }
 
+    /// Settings > Clear cache: forget the saved feed and load a fresh one. Clearing alone left the Home screen on its
+    /// loading spinner for good, because nothing asked for the data again.
+    public func clearAndReload() async {
+        clear()
+        await refresh()
+    }
+
     /// Ends a session permanently. A disappearing old view must not start another refresh during logout.
     public func invalidate() {
         isActive = false

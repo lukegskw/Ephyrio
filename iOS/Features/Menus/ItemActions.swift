@@ -55,22 +55,17 @@ struct TrackMenuItems: View {
     var body: some View {
         Button { actions.playNext(.tracks([track])) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
         Button { actions.addToQueue(.tracks([track])) } label: { Label("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") }
-        if let album = track.album {
-            Button {
-                actions.open(.album(Album(id: album.id, title: album.name, artistName: track.albumArtistName ?? track.artistName, image: track.image)))
-            } label: { Label("Go to album", systemImage: "square.stack") }
+        if let album = track.albumForNavigation {
+            Button { actions.open(.album(album)) } label: { Label("Go to album", systemImage: "square.stack") }
         }
-        switch track.artists.count {
+        let artists = track.artistsForNavigation
+        switch artists.count {
         case 0: EmptyView()
         case 1:
-            Button { actions.open(.artist(Artist(id: track.artists[0].id, name: track.artists[0].name))) } label: {
-                Label("Go to artist", systemImage: "music.mic")
-            }
+            Button { actions.open(.artist(artists[0])) } label: { Label("Go to artist", systemImage: "music.mic") }
         default:
             Menu {
-                ForEach(track.artists) { artist in
-                    Button(artist.name) { actions.open(.artist(Artist(id: artist.id, name: artist.name))) }
-                }
+                ForEach(artists) { artist in Button(artist.name) { actions.open(.artist(artist)) } }
             } label: { Label("Go to artist", systemImage: "music.mic") }
         }
         Button { actions.addToPlaylist(.tracks([track])) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
@@ -87,7 +82,9 @@ struct AlbumMenuItems: View {
         Button { actions.playNext(.album(album)) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
         Button { actions.addToQueue(.album(album)) } label: { Label("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") }
         if let artist = album.artists.first {
-            Button { actions.open(.artist(Artist(id: artist.id, name: artist.name))) } label: { Label("Go to artist", systemImage: "music.mic") }
+            Button { actions.open(.artist(Artist(id: artist.id, name: artist.name, image: ImageRef(itemID: artist.id)))) } label: {
+                Label("Go to artist", systemImage: "music.mic")
+            }
         }
         Button { actions.addToPlaylist(.album(album)) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
         FavoriteItem(id: album.id, isFavorite: album.isFavorite)

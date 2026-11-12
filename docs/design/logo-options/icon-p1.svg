@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs><radialGradient id="bg" cx="50%" cy="40%" r="62%"><stop offset="0" stop-color="#0f4a2c"/><stop offset="1" stop-color="#0d100e"/></radialGradient></defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g transform="translate(512 512) scale(1.24) translate(-512 -466)">
+  <defs>
+    <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fe09a"/><stop offset="1" stop-color="#0f7a45"/></linearGradient>
+    <linearGradient id="tent" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2bb673"/><stop offset="1" stop-color="#2bb673" stop-opacity=".35"/></linearGradient>
+  </defs>
+  <g id="glyph">
+    <g stroke="url(#tent)" stroke-width="34" stroke-linecap="round" fill="none">
+      <path d="M 392 565.0 C 348 616.0 436 652.0 392 700.0 C 372 722.8 394 736.0 384 754.0"/>
+      <path d="M 472 571.0 C 436 622.0 508 658.0 472 706.0 C 456 727.6 476 740.8 468 769.0"/>
+      <path d="M 552 571.0 C 588 622.0 516 658.0 552 706.0 C 568 727.6 548 740.8 556 769.0"/>
+      <path d="M 632 565.0 C 676 616.0 588 652.0 632 700.0 C 652 722.8 630 736.0 640 754.0"/>
+    </g>
+    <path d="M252 520 C252 320 372 205 512 205 C652 205 772 320 772 520 Q740 578 700 542 Q660 594 620 548 Q580 598 540 550 Q512 584 484 550 Q444 598 404 548 Q364 594 324 542 Q284 578 252 520 Z" fill="url(#bell)"/>
+    <path d="M338 400 C362 330 420 290 480 276" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="22" stroke-linecap="round"/>
+    <path d="M230 480 C205 62 819 62 794 480" fill="none" stroke="#e9c46a" stroke-width="30" stroke-linecap="round"/>
+    <rect x="190" y="425" width="86" height="150" rx="40" fill="#1c211e" stroke="#e9c46a" stroke-width="16"/>
+    <rect x="748" y="425" width="86" height="150" rx="40" fill="#1c211e" stroke="#e9c46a" stroke-width="16"/>
+    <g fill="none" stroke="#0a3d23" stroke-width="20" stroke-linecap="round">
+      <path d="M392 430 Q422 392 452 430"/><path d="M572 430 Q602 392 632 430"/>
+      <path d="M446 478 Q512 548 578 478"/>
+    </g>
+    <circle cx="372" cy="486" r="28" fill="#e9c46a" opacity=".5"/><circle cx="652" cy="486" r="28" fill="#e9c46a" opacity=".5"/>
+  </g>
+  </g>
+</svg>

@@ -80,7 +80,7 @@ final class AppEnvironment {
     /// Settings > Clear cache: covers (memory and disk) and the saved Home feed.
     func clearCaches() async {
         artwork?.clearAll()
-        home?.clear()
+        await home?.clearAndReload()
     }
 
     /// Bytes the account's cover cache holds on disk.

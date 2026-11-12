@@ -74,6 +74,24 @@ private final class MemoryHomeStore: HomeSnapshotStore, @unchecked Sendable {
         #expect(relaunched.snapshot == model.snapshot && requests == 0)
     }
 
+    @Test func clearingTheCacheLoadsAFreshFeedInsteadOfLeavingHomeEmpty() async {
+        let store = MemoryHomeStore()
+        var calls = 0
+        let model = HomeModel(store: store, now: { homeNow }) {
+            calls += 1
+            return HomeLoadResult(snapshot: sampleHome("Load \(calls)"))
+        }
+        await model.loadIfNeeded()
+        #expect(model.snapshot?.recentlyPlayed.first?.title == "Load 1")
+
+        await model.clearAndReload()
+
+        // Plain clear() would have left `snapshot` nil and nothing asking for data again: a spinner for ever.
+        #expect(model.snapshot?.recentlyPlayed.first?.title == "Load 2", "a fresh feed replaces the cleared one")
+        #expect(calls == 2 && !model.isRefreshing)
+        #expect(store.saveCount >= 2, "the fresh feed is saved again")
+    }
+
     @Test func freshnessExpiresAfterFiveMinutesAndManualRefreshBypassesIt() async {
         var now = homeNow
         var calls = 0

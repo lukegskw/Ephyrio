@@ -85,3 +85,22 @@ private func params(_ url: URL?) -> [String: String] {
         #expect(store.isFavorite("a", fallback: true) == true, "signing out forgets every change")
     }
 }
+
+@Suite struct TrackNavigationTests {
+    @Test func goToAlbumAndArtistCarryTheirOwnPictures() throws {
+        let track = Track(id: "t", title: "Song", artistName: "A & B",
+                          artists: [EntityRef(id: "ar1", name: "A"), EntityRef(id: "ar2", name: "B")],
+                          albumArtistName: "A", album: EntityRef(id: "al1", name: "Album"), image: ImageRef(itemID: "t-own"))
+        let album = try #require(track.albumForNavigation)
+        #expect(album.id == "al1" && album.title == "Album" && album.artistName == "A")
+        #expect(album.image?.itemID == "al1", "the album's cover, not the song's own picture")
+        #expect(track.artistsForNavigation.map(\.id) == ["ar1", "ar2"])
+        #expect(track.artistsForNavigation.allSatisfy { $0.image?.itemID == $0.id }, "an artist found through a song must still show a picture")
+    }
+
+    @Test func aSongWithoutReferencesOffersNothing() {
+        let track = Track(id: "t", title: "Song", artistName: "Nobody")
+        #expect(track.albumForNavigation == nil)
+        #expect(track.artistsForNavigation.isEmpty)
+    }
+}
