@@ -1,0 +1,253 @@
+import SwiftUI
+import AVKit
+import JellyCore
+
+/// The full-screen player: artwork over a faint wash of its colour, scrubber, transport, shuffle/repeat, favorite,
+/// AirPlay and the queue (drag to reorder, swipe to remove, tap to jump). Everything goes through the shared engine.
+struct NowPlayingView: View {
+    let player: PlayerEngine
+    /// Asks the server to (un)favorite a track; the engine is updated only once the server accepted it.
+    let favorite: @MainActor (Track, Bool) async -> Void
+    let close: () -> Void
+
+    @Environment(\.artworkStore) private var store
+    @State private var wash: Color?
+    @State private var showsQueue = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            if showsQueue {
+                QueueList(player: player)
+            } else {
+                artworkAndTitle
+            }
+            Spacer(minLength: 8)
+            ScrubBar(player: player)
+                .padding(.horizontal, 28)
+            transport
+                .padding(.top, 8)
+            bottomBar
+                .padding(.horizontal, 36)
+                .padding(.vertical, 14)
+        }
+        .foregroundStyle(Theme.text)
+        .background {
+            LinearGradient(colors: [wash.map { $0.opacity(0.55) } ?? Theme.brandTint, Theme.ink, Theme.ink],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        }
+        .task(id: player.currentTrack?.image) {
+            wash = nil
+            guard let image = player.currentTrack?.image, let store else { return }
+            wash = await store.washColor(for: image, width: 600).map(\.color)
+        }
+        .onChange(of: player.currentTrack == nil) { _, empty in if empty { close() } }
+        // No identifier on this container: it would replace the identifiers of everything inside it.
+    }
+
+    // MARK: Pieces
+
+    private var topBar: some View {
+        HStack {
+            Button(action: close) {
+                Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Close")
+            .accessibilityIdentifier("nowPlaying.close")
+            Spacer()
+            Text(showsQueue ? "Queue" : "Now Playing")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Color.clear.frame(width: 44, height: 44)      // keeps the title centred
+        }
+        .padding(.horizontal, 12)
+    }
+
+    @ViewBuilder
+    private var artworkAndTitle: some View {
+        if let track = player.currentTrack {
+            VStack(spacing: 22) {
+                ArtworkView(image: track.image, cornerRadius: 18, pixelWidth: 900)
+                    .aspectRatio(1, contentMode: .fit)
+                    .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
+                    .padding(.horizontal, 36)
+                    .padding(.top, 12)
+                    .accessibilityHidden(true)
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(track.title).font(.title3.bold()).lineLimit(2)
+                            .accessibilityIdentifier("nowPlaying.title")
+                        Text(track.artistName).font(.body).foregroundStyle(Theme.muted).lineLimit(1)
+                            .accessibilityIdentifier("nowPlaying.artist")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button { Task { await favorite(track, !track.isFavorite) } } label: {
+                        Image(systemName: track.isFavorite ? "heart.fill" : "heart")
+                            .font(.title2)
+                            .foregroundStyle(track.isFavorite ? Theme.gold : Theme.text)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(track.isFavorite ? "Remove from favorites" : "Add to favorites")
+                    .accessibilityIdentifier("nowPlaying.favorite")
+                }
+                .padding(.horizontal, 28)
+            }
+        }
+    }
+
+    private var transport: some View {
+        HStack(spacing: 0) {
+            control("shuffle", label: "Shuffle", value: player.isShuffled ? "On" : "Off", id: "nowPlaying.shuffle",
+                    tint: player.isShuffled ? Theme.accent : Theme.text) { player.setShuffle(!player.isShuffled) }
+            control("backward.fill", label: "Previous track", id: "nowPlaying.previous", size: 30) { player.previous() }
+            Button { player.togglePlayPause() } label: {
+                Group {
+                    if player.isBuffering && player.isPlaying { ProgressView().controlSize(.large).tint(Theme.ink) }
+                    else { Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 30)) }
+                }
+                .foregroundStyle(Theme.ink)
+                .frame(width: 68, height: 68)
+                .background(Theme.text, in: Circle())
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+            .accessibilityIdentifier("nowPlaying.playPause")
+            control("forward.fill", label: "Next track", id: "nowPlaying.next", size: 30,
+                    disabled: player.queueState.indexAfterCurrent(automatic: false) == nil) { player.next() }
+            control(player.repeatMode == .one ? "repeat.1" : "repeat", label: "Repeat", value: repeatValue, id: "nowPlaying.repeat",
+                    tint: player.repeatMode == .off ? Theme.text : Theme.accent) { player.setRepeat(nextRepeat) }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            AirPlayButton()
+                .frame(width: 44, height: 44)
+                .accessibilityLabel("AirPlay")
+                .accessibilityIdentifier("nowPlaying.airplay")
+            Spacer()
+            Button { withAnimation(.snappy) { showsQueue.toggle() } } label: {
+                Image(systemName: "list.bullet").font(.title3)
+                    .foregroundStyle(showsQueue ? Theme.accent : Theme.text)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Queue")
+            .accessibilityValue(showsQueue ? "Shown" : "Hidden")
+            .accessibilityIdentifier("nowPlaying.queue")
+        }
+    }
+
+    private func control(_ symbol: String, label: String, value: String = "", id: String, size: CGFloat = 22, tint: Color = Theme.text,
+                         disabled: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: size))
+                .foregroundStyle(tint)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .contentShape(Rectangle())
+        }
+        .disabled(disabled)
+        .opacity(disabled ? 0.35 : 1)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+        .accessibilityIdentifier(id)
+    }
+
+    private var repeatValue: String {
+        switch player.repeatMode { case .off: "Off"; case .all: "All"; case .one: "One" }
+    }
+    /// Off, then the whole queue, then the current track, then off again.
+    private var nextRepeat: RepeatMode {
+        switch player.repeatMode { case .off: .all; case .all: .one; case .one: .off }
+    }
+}
+
+// MARK: Scrubber
+
+/// The playback position: drag to seek (the engine is asked once, when the finger lifts), with elapsed and remaining time.
+private struct ScrubBar: View {
+    let player: PlayerEngine
+    @State private var value: Double = 0
+    @State private var isDragging = false
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Slider(value: $value, in: 0...max(player.duration, 1)) { editing in
+                isDragging = editing
+                if !editing { Task { await player.seek(to: value) } }
+            }
+            .tint(Theme.text)
+            .accessibilityLabel("Position")
+            .accessibilityValue("\(clock(value)) of \(clock(player.duration))")
+            .accessibilityIdentifier("nowPlaying.scrubber")
+            HStack {
+                Text(clock(value)).accessibilityIdentifier("nowPlaying.elapsed")
+                Spacer()
+                Text("-" + clock(max(player.duration - value, 0))).accessibilityIdentifier("nowPlaying.remaining")
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(Theme.muted)
+            .accessibilityHidden(true)
+        }
+        .onAppear { value = player.elapsed }
+        .onChange(of: player.elapsed) { _, now in if !isDragging { value = now } }
+        // VoiceOver (and any adjustment that is not a drag) changes the value without a finger lifting: seek then too.
+        .onChange(of: value) { _, new in
+            guard !isDragging, abs(new - player.elapsed) > 1.5 else { return }
+            Task { await player.seek(to: new) }
+        }
+    }
+
+    private func clock(_ seconds: TimeInterval) -> String {
+        Duration.seconds(seconds.isFinite ? max(seconds, 0) : 0).formatted(.time(pattern: .minuteSecond))
+    }
+}
+
+// MARK: Queue
+
+/// The queue as the engine has it: the playing entry is marked, a tap jumps to an entry, the handle on the right
+/// reorders and a swipe (or the minus button) removes.
+private struct QueueList: View {
+    let player: PlayerEngine
+
+    var body: some View {
+        let items = player.queueItems
+        List {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                Button { player.jump(to: index) } label: {
+                    TrackRow(track: item.track, isCurrent: index == player.currentIndex, isPlaying: player.isPlaying)
+                }
+                .accessibilityLabel("\(item.track.title) by \(item.track.artistName)")
+                .accessibilityValue(index == player.currentIndex ? "Playing" : "")
+                .accessibilityIdentifier("nowPlaying.queue.row.\(index)")
+                .listRowBackground(Color.clear)
+                .listRowSeparatorTint(Theme.line)
+            }
+            .onMove { player.moveInQueue(fromOffsets: $0, toOffset: $1) }
+            .onDelete { offsets in for index in offsets.sorted(by: >) { player.removeFromQueue(at: index) } }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .environment(\.editMode, .constant(.active))
+        .accessibilityIdentifier("nowPlaying.queueList")
+    }
+}
+
+// MARK: AirPlay
+
+/// The system's route picker (AirPlay, Bluetooth outputs).
+private struct AirPlayButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let picker = AVRoutePickerView()
+        picker.tintColor = UIColor(Theme.text)
+        picker.activeTintColor = UIColor(Theme.accent)
+        picker.prioritizesVideoDevices = false
+        return picker
+    }
+    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
+}

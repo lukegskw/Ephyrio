@@ -13,7 +13,8 @@ struct RootView: View {
                 AppShell(player: AppEnvironment.shared.player, home: AppEnvironment.shared.homeModel(for: session),
                          library: AppEnvironment.shared.libraryModel(for: session),
                          search: AppEnvironment.shared.searchModel(for: session),
-                         details: AppEnvironment.shared.detailsProvider(for: session), play: { request in
+                         details: AppEnvironment.shared.detailsProvider(for: session),
+                         favorite: { track, wanted in await AppEnvironment.shared.setFavorite(track, wanted: wanted) }, play: { request in
                     let environment = AppEnvironment.shared
                     guard !environment.isSigningOut else { throw CancellationError() }
                     let library = LibraryClient(session: session, client: environment.client)

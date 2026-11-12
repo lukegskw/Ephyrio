@@ -8,6 +8,8 @@ struct AppShell: View {
     let library: LibraryModel
     let search: SearchModel
     let details: DetailsProvider
+    /// Asks the server to favorite or unfavorite a track (the Now Playing heart).
+    let favorite: @MainActor (Track, Bool) async -> Void
     /// Returns false for an empty selection. Authentication and queue changes belong to the caller.
     let play: @MainActor (PlaybackRequest) async throws -> Bool
     let signOut: @MainActor () async -> Void
@@ -18,6 +20,7 @@ struct AppShell: View {
     @State private var loadError: String?
     @State private var loadTask: Task<Void, Never>?
     @State private var isSigningOut = false
+    @State private var showsNowPlaying = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -46,6 +49,10 @@ struct AppShell: View {
         .tabViewStyle(.tabBarOnly)
         .jellyBeatTheme()
         .disabled(isSigningOut)
+        .fullScreenCover(isPresented: $showsNowPlaying) {
+            NowPlayingView(player: player, favorite: favorite) { showsNowPlaying = false }
+                .jellyBeatTheme()
+        }
         .onDisappear { loadTask?.cancel() }
     }
 
@@ -102,7 +109,7 @@ struct AppShell: View {
                     }
             }
             if player.currentTrack != nil {
-                MiniPlayer(player: player)
+                MiniPlayer(player: player) { showsNowPlaying = true }
                     .padding(.horizontal, 8)
                     .padding(.bottom, 6)
                     .background(Theme.ink)

@@ -21,7 +21,7 @@ struct ShellPreview: View {
         if signedOut {
             Text("Signed out").jellyBeatTheme()
         } else {
-            AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, play: { request in
+            AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, favorite: { track, wanted in player.setFavorite(wanted, forTrackID: track.id) }, play: { request in
                 switch request {
                 case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
                 case .track(let track): player.play([track])

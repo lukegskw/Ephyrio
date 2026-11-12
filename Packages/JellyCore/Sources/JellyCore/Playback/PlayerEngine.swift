@@ -225,6 +225,13 @@ public final class PlayerEngine {
         refreshPreload()
     }
 
+    /// A drag in a SwiftUI list (`onMove`): `destination` counts positions in the list *before* the move, so moving an
+    /// entry down by one is destination `from + 2`. Only one entry at a time (what the list's drag handle produces).
+    public func moveInQueue(fromOffsets offsets: IndexSet, toOffset destination: Int) {
+        guard offsets.count == 1, let from = offsets.first else { return }
+        moveInQueue(from: from, to: destination > from ? destination - 1 : destination)
+    }
+
     /// Starts the entry at `index` (tapping a row in the queue).
     public func jump(to index: Int) {
         guard queueState.items.indices.contains(index) else { return }

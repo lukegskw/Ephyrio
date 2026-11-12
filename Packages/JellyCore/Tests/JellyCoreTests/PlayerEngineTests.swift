@@ -445,6 +445,28 @@ private func url(_ id: String) -> URL { URL(string: "https://music.test/\(id)")!
         #expect(backend.loads.count == 1)
     }
 
+    @Test(arguments: [
+        (IndexSet(integer: 0), 3, ["b", "c", "a"]),    // dragged below the last row
+        (IndexSet(integer: 0), 2, ["b", "a", "c"]),    // dragged between b and c
+        (IndexSet(integer: 2), 0, ["c", "a", "b"]),    // dragged above the first row
+        (IndexSet(integer: 1), 2, ["a", "b", "c"]),    // dropped where it already was
+        (IndexSet(integer: 1), 1, ["a", "b", "c"]),
+    ])
+    func aListDragMovesTheEntryWhereItWasDropped(offsets: IndexSet, destination: Int, expected: [String]) {
+        let (engine, _) = makeEngine()
+        engine.play(abc)
+        engine.moveInQueue(fromOffsets: offsets, toOffset: destination)
+        #expect(engine.queue.map(\.id) == expected)
+        #expect(engine.currentTrack?.id == "a", "the playing track stays the playing track")
+    }
+
+    @Test func draggingSeveralRowsAtOnceIsIgnored() {
+        let (engine, _) = makeEngine()
+        engine.play(abc)
+        engine.moveInQueue(fromOffsets: IndexSet([0, 1]), toOffset: 3)
+        #expect(engine.queue.map(\.id) == ["a", "b", "c"])
+    }
+
     @Test func jumpStartsTheChosenEntry() {
         let (engine, backend) = makeEngine()
         engine.play(abc)

@@ -1,14 +1,16 @@
 import SwiftUI
 import JellyCore
 
-/// Transport for the shared engine. Expanding into the full Now Playing screen belongs to P3.7.
+/// Transport for the shared engine. Tapping the artwork or the title opens the full Now Playing screen.
 struct MiniPlayer: View {
     let player: PlayerEngine
+    var onOpen: () -> Void = {}
 
     var body: some View {
         if let track = player.currentTrack {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
+                    HStack(spacing: 10) {
                     ArtworkView(image: track.image, cornerRadius: 8, pixelWidth: 160)
                         .frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 3) {
@@ -22,6 +24,11 @@ struct MiniPlayer: View {
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
+                    // A gesture, not a Button: a Button would merge the title into one element and hide it from tests and
+                    // from VoiceOver as a separate line.
+                    .onTapGesture(perform: onOpen)
                     Button { player.togglePlayPause() } label: {
                         Group {
                             if player.isBuffering && player.isPlaying { ProgressView().tint(Theme.text) }
@@ -57,6 +64,7 @@ struct MiniPlayer: View {
             .background(Theme.ink3, in: RoundedRectangle(cornerRadius: 14))
             .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, lineWidth: 1) }
             .accessibilityElement(children: .contain)
+            .accessibilityAction(named: "Open Now Playing", onOpen)
             .accessibilityIdentifier("miniPlayer")
         }
     }
