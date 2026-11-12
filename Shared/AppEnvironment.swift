@@ -62,13 +62,22 @@ final class AppEnvironment {
         return model
     }
 
-    /// Favorites or unfavorites a track for the signed-in account. The queue changes only once the server accepted it.
-    func setFavorite(_ track: Track, wanted: Bool) async {
-        guard let session = auth.session else { return }
+    /// Favorites or unfavorites an item (song, album, artist) for the signed-in account. The queue changes only once the
+    /// server accepted it. Returns whether it did.
+    func setFavorite(id: String, wanted: Bool) async -> Bool {
+        guard let session = auth.session else { return false }
         do {
-            try await LibraryClient(session: session, client: client).setFavorite(trackID: track.id, isFavorite: wanted)
-            player.setFavorite(wanted, forTrackID: track.id)
-        } catch {}
+            try await LibraryClient(session: session, client: client).setFavorite(trackID: id, isFavorite: wanted)
+            player.setFavorite(wanted, forTrackID: id)        // a no-op for anything that is not a queued song
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// What the "Add to playlist" sheet reads and writes.
+    func playlistEditor(for session: UserSession) -> PlaylistEditor {
+        .live(LibraryClient(session: session, client: client))
     }
 
     /// What the album, artist and playlist screens read, for the signed-in account.

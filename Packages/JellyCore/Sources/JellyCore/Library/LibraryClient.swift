@@ -401,6 +401,47 @@ public struct LibraryClient: Sendable {
         return result
     }
 
+    // MARK: Playlists (write)
+
+    /// Adds songs to the end of a playlist (`POST /Playlists/{id}/Items?ids=...`). Does nothing for no songs.
+    public func addToPlaylist(playlistID: String, trackIDs: [String]) async throws {
+        let ids = trackIDs.filter { !$0.isEmpty }
+        guard !playlistID.isEmpty else { throw LibraryError.invalidResponse }
+        guard !ids.isEmpty else { return }
+        // The ids go in the query; a long list is sent in chunks so the address stays a sane length.
+        for start in stride(from: 0, to: ids.count, by: 100) {
+            let chunk = ids[start..<min(start + 100, ids.count)]
+            guard let url = requester.url(path: "/Playlists/\(URLEncoding.component(playlistID))/Items",
+                                          query: [("ids", chunk.joined(separator: ",")), ("userId", requester.session.userID)])
+            else { throw LibraryError.invalidResponse }
+            try await requester.send(requester.request(url: url, method: "POST"))
+        }
+    }
+
+    /// Creates a music playlist with these songs (`POST /Playlists`) and returns it.
+    public func createPlaylist(name: String, trackIDs: [String]) async throws -> Playlist {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let url = requester.url(path: "/Playlists") else { throw LibraryError.invalidResponse }
+        struct Body: Encodable {
+            let name: String
+            let ids: [String]
+            let userId: String
+            let mediaType = "Audio"
+            enum CodingKeys: String, CodingKey { case name = "Name", ids = "Ids", userId = "UserId", mediaType = "MediaType" }
+        }
+        let body = try JSONEncoder().encode(Body(name: name, ids: trackIDs.filter { !$0.isEmpty }, userId: requester.session.userID))
+        let data = try await requester.send(requester.request(url: url, method: "POST", body: body))
+        struct Created: Decodable { let id: String; enum CodingKeys: String, CodingKey { case id = "Id" } }
+        guard let created = try? JSONDecoder().decode(Created.self, from: data), !created.id.isEmpty else { throw LibraryError.invalidResponse }
+        return Playlist(id: created.id, name: name, trackCount: trackIDs.count)
+    }
+
+    /// Deletes an item the user owns (used by the opt-in live test to remove the playlist it made).
+    public func deleteItem(id: String) async throws {
+        guard !id.isEmpty, let url = requester.url(path: "/Items/\(URLEncoding.component(id))") else { throw LibraryError.invalidResponse }
+        try await requester.send(requester.request(url: url, method: "DELETE"))
+    }
+
     /// Marks an item as a favorite (`POST /UserFavoriteItems/{id}`) or removes it (`DELETE`).
     public func setFavorite(trackID: String, isFavorite: Bool) async throws {
         guard !trackID.isEmpty,

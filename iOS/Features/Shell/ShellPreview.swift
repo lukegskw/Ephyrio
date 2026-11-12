@@ -8,6 +8,7 @@ struct ShellPreview: View {
     @State private var home: HomeModel
     @State private var library: LibraryModel
     @State private var search: SearchModel
+    @State private var editor = PlaylistPreviewData.editor()
     @State private var signedOut = false
 
     init(queued: Bool) {
@@ -21,7 +22,7 @@ struct ShellPreview: View {
         if signedOut {
             Text("Signed out").jellyBeatTheme()
         } else {
-            AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, favorite: { track, wanted in player.setFavorite(wanted, forTrackID: track.id) }, play: { request in
+            AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor, favorite: { id, wanted in player.setFavorite(wanted, forTrackID: id); return true }, play: { request in
                 switch request {
                 case .shuffle: player.play(ComponentPreviewData.tracks, startingAt: 0, shuffled: true)
                 case .track(let track): player.play([track])
@@ -31,6 +32,16 @@ struct ShellPreview: View {
                     player.play(songs, startingAt: shuffled ? nil : index, shuffled: shuffled)
                 case .playNext(let songs): player.playNext(songs)
                 case .addToQueue(let songs): player.addToQueue(songs)
+                case .enqueue(let source, let next):
+                    let provider = DetailPreviewData.provider
+                    let songs: [Track]
+                    switch source {
+                    case .tracks(let tracks): songs = tracks
+                    case .album(let album): songs = try await provider.albumTracks(album)
+                    case .playlist(let playlist): songs = try await provider.playlistTracks(playlist)
+                    case .artist(let artist): songs = try await provider.artistContent(artist).topTracks
+                    }
+                    if next { player.playNext(songs) } else { player.addToQueue(songs) }
                 case .libraryTrack(let list, let index):
                     let tracks = try await list.items(from: index, count: 100).compactMap(\.track)
                     player.play(tracks)

@@ -8,8 +8,9 @@ struct AppShell: View {
     let library: LibraryModel
     let search: SearchModel
     let details: DetailsProvider
-    /// Asks the server to favorite or unfavorite a track (the Now Playing heart).
-    let favorite: @MainActor (Track, Bool) async -> Void
+    let editor: PlaylistEditor
+    /// Asks the server to favorite or unfavorite an item; true when it accepted.
+    let favorite: @MainActor (String, Bool) async -> Bool
     /// Returns false for an empty selection. Authentication and queue changes belong to the caller.
     let play: @MainActor (PlaybackRequest) async throws -> Bool
     let signOut: @MainActor () async -> Void
@@ -21,25 +22,32 @@ struct AppShell: View {
     @State private var loadTask: Task<Void, Never>?
     @State private var isSigningOut = false
     @State private var showsNowPlaying = false
+    @State private var homePath = NavigationPath()
+    @State private var searchPath = NavigationPath()
+    @State private var libraryPath = NavigationPath()
+    @State private var downloadsPath = NavigationPath()
+    @State private var favorites = FavoriteStore()
+    @State private var toast: String?
+    @State private var playlistSource: PlaylistSource?
 
     var body: some View {
         TabView(selection: $selection) {
-            tab(title: "Home") {
+            tab(title: "Home", path: $homePath) {
                 HomeView(model: home, player: player, isStartingPlayback: isLoading, playbackError: loadError, play: startPlayback)
             }
                 .tabItem { Label("Home", systemImage: "house.fill") }
                 .tag(AppTab.home)
-            tab(title: "Search") {
+            tab(title: "Search", path: $searchPath) {
                 SearchView(model: search, player: player, play: startPlayback)
             }
             .tabItem { Label("Search", systemImage: "magnifyingglass") }
             .tag(AppTab.search)
-            tab(title: "Library") {
+            tab(title: "Library", path: $libraryPath) {
                 LibraryView(model: library, player: player, play: startPlayback)
             }
             .tabItem { Label("Library", systemImage: "square.stack.fill") }
             .tag(AppTab.library)
-            tab(title: "Downloads") {
+            tab(title: "Downloads", path: $downloadsPath) {
                 comingSoon("Listen offline", symbol: "arrow.down.circle",
                            description: "Keep your music close, wherever you go. Downloads are coming soon.")
             }
@@ -50,9 +58,24 @@ struct AppShell: View {
         .jellyBeatTheme()
         .disabled(isSigningOut)
         .fullScreenCover(isPresented: $showsNowPlaying) {
-            NowPlayingView(player: player, favorite: favorite) { showsNowPlaying = false }
+            // "Go to album" from the full-screen player closes it first, then navigates in the tab underneath.
+            var actions = itemActions
+            let open = itemActions.open
+            actions.open = { destination in showsNowPlaying = false; open(destination) }
+            return NowPlayingView(player: player) { showsNowPlaying = false }
+                .environment(\.itemActions, actions)
                 .jellyBeatTheme()
         }
+        .sheet(item: $playlistSource) { source in
+            PlaylistPickerView(source: source, editor: editor, details: details, done: { name in
+                playlistSource = nil
+                toast = "Added to \(name)"
+            }, cancel: { playlistSource = nil })
+            .jellyBeatTheme()
+        }
+        .actionToast($toast, bottomPadding: 150)
+        .environment(\.itemActions, itemActions)
+        .environment(\.favoriteStore, favorites)
         .onDisappear { loadTask?.cancel() }
     }
 
@@ -72,11 +95,11 @@ struct AppShell: View {
         return .home
     }
 
-    private func tab<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func tab<Content: View>(title: String, path: Binding<NavigationPath>, @ViewBuilder content: () -> Content) -> some View {
         // A sibling footer reserves real layout space for every pushed destination. Insetting the whole
         // NavigationStack left the final Home shelf behind the player on the current iOS runtime.
         VStack(spacing: 0) {
-            NavigationStack {
+            NavigationStack(path: path) {
                 content()
                     // Registered once per tab: any screen in it (Home, Library, another detail) can push these.
                     .navigationDestination(for: Album.self) { album in
@@ -124,6 +147,56 @@ struct AppShell: View {
             Label(title, systemImage: symbol).foregroundStyle(Theme.text)
         } description: {
             Text(description).foregroundStyle(Theme.muted)
+        }
+    }
+
+    // MARK: Menu actions
+
+    private var itemActions: ItemActions {
+        ItemActions(
+            playNext: { enqueue($0, next: true) },
+            addToQueue: { enqueue($0, next: false) },
+            open: { open($0) },
+            addToPlaylist: { playlistSource = $0 },
+            setFavorite: { id, wanted in
+                Task { @MainActor in
+                    if await favorite(id, wanted) {
+                        favorites.record(id, isFavorite: wanted)
+                        toast = wanted ? "Added to favorites" : "Removed from favorites"
+                    } else {
+                        toast = "Couldn't update favorites"
+                    }
+                }
+            })
+    }
+
+    /// Pushes onto whichever tab is showing.
+    private func open(_ destination: Destination) {
+        func push<Value: Hashable>(_ value: Value) {
+            switch selection {
+            case .home: homePath.append(value)
+            case .search: searchPath.append(value)
+            case .library: libraryPath.append(value)
+            case .downloads: downloadsPath.append(value)
+            }
+        }
+        switch destination {
+        case .album(let album): push(album)
+        case .artist(let artist): push(artist)
+        }
+    }
+
+    /// Not gated by `isLoading`: adding to the queue should work while something else is loading.
+    private func enqueue(_ source: EnqueueSource, next: Bool) {
+        Task { @MainActor in
+            do {
+                let added = try await play(.enqueue(source, next: next))
+                guard !Task.isCancelled else { return }
+                toast = added ? (next ? "Playing next" : "Added to queue") : "Nothing to add"
+            } catch is CancellationError {
+            } catch {
+                toast = "Couldn't load that. Check your connection and try again."
+            }
         }
     }
 

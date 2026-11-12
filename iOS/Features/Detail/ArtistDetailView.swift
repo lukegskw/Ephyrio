@@ -83,6 +83,7 @@ struct ArtistDetailView: View {
                     NavigationLink(value: album) { AlbumCard(album: album) }
                         .accessibilityLabel("Open album \(album.title)")
                         .accessibilityIdentifier("detail.album.\(album.id)")
+                        .albumMenu(album)
                 }
             }
             .buttonStyle(.plain)

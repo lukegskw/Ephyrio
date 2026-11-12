@@ -272,3 +272,25 @@ P3.6: search with a 300 ms debounce, results grouped by type, recent searches. T
 ### Consequences
 - A search that needs a fuzzy or accent-insensitive match depends on the server.
 - Search is a few requests per pause in typing, not per key.
+
+## ADR-013: Long-press menus, navigation from them, and favorites
+
+**Date:** 2026-11-12
+**Status:** Accepted
+
+### Context
+P3.8: a menu on songs, albums, artists and playlists with play next, add to queue, go to album/artist, add to playlist, favorite and download, from Home, Library, Search, the detail screens and Now Playing.
+
+### Decision
+- **One menu per kind of item** (`TrackMenuItems`, `AlbumMenuItems`, `ArtistMenuItems`, `PlaylistMenuItems` in `iOS/Features/Menus/`), used by `.contextMenu` on rows and cards and by the "..." button of Now Playing, so they cannot drift apart. The items differ by kind: an artist has no "Go to artist", a playlist no favorite.
+- **Screens only ask.** `ItemActions` (an environment value the shell fills in once) carries `playNext`, `addToQueue`, `open`, `addToPlaylist` and `setFavorite`. A queueing request for a collection is a `PlaybackRequest.enqueue(source, next:)` that the shell resolves (album tracks, playlist tracks, an artist's most played songs) and gives to the one engine. It does not go through `isLoading`, so queueing works while something else loads.
+- **"Go to" needs a path.** Each tab's `NavigationStack` now has its own `NavigationPath`, and `open` appends to the tab on screen. From the full-screen player the cover closes first. Albums and artists are built from the song's own references (`album`, `artists`), so only a song that carries them offers "Go to album/artist".
+- **Favorites.** The server is asked first (`UserFavoriteItems/{id}` works for any item); only an accepted change is recorded in `FavoriteStore`, which the menus read, so "Favorite" becomes "Unfavorite" even though the lists still hold the older copy. The stored state is per shell (so per sign-in). Rows do not re-draw their heart from it yet.
+- **Add to playlist** is a sheet (`PlaylistPickerView`) over `PlaylistEditor` (list, add, create): songs or a whole album, an existing playlist or a new one. Songs are posted in chunks of 100 ids.
+- **Download** is in every song, album and playlist menu but disabled until the downloads phase, so the menu does not change shape later.
+- **Feedback** is a shell-level toast ("Playing next", "Added to queue", "Added to <playlist>", favorites), shown above the mini-player.
+
+### Consequences
+- Detail screens keep their own toast for their own buttons; menus use the shell's.
+- Playlist reordering/removal and renaming are not part of this task.
+- `RootView`'s mapping of `.enqueue` to the engine is real code that the fixture tests do not run (the preview shell has its own); it is covered by the owner check and the compiler only.

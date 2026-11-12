@@ -103,6 +103,7 @@ struct SearchView: View {
                         }
                         .accessibilityLabel("Play \(track.title) by \(track.artistName)")
                         .accessibilityIdentifier("search.song.\(track.id)")
+                        .trackMenu(track)
                         .styled()
                     }
                 }
@@ -113,6 +114,7 @@ struct SearchView: View {
                         NavigationLink(value: album) { LibraryRow(album: album) }
                             .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
                             .accessibilityIdentifier("search.album.\(album.id)")
+                            .albumMenu(album)
                             .styled()
                     }
                 }
@@ -123,6 +125,7 @@ struct SearchView: View {
                         NavigationLink(value: artist) { LibraryRow(artist: artist) }
                             .accessibilityLabel("Open artist \(artist.name)")
                             .accessibilityIdentifier("search.artist.\(artist.id)")
+                            .artistMenu(artist)
                             .styled()
                     }
                 }
@@ -133,6 +136,7 @@ struct SearchView: View {
                         NavigationLink(value: playlist) { LibraryRow(playlist: playlist) }
                             .accessibilityLabel("Open playlist \(playlist.name)")
                             .accessibilityIdentifier("search.playlist.\(playlist.id)")
+                            .playlistMenu(playlist)
                             .styled()
                     }
                 }

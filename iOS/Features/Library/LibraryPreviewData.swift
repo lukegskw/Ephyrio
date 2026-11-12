@@ -76,6 +76,8 @@ enum LibraryPreviewData {
         switch content.kind {
         case .tracks:
             return .track(Track(id: "t\(p)", title: name(at: p, total: total, noun: "Song"), artistName: "Artist \(p % 40)",
+                                artists: [EntityRef(id: "ar\(p % 40)", name: "Artist \(p % 40)")],
+                                album: EntityRef(id: "al\(p % 40)-", name: "Album \(p % 40)"),
                                 duration: TimeInterval(150 + p % 120), isFavorite: content.favoritesOnly, image: cover))
         case .albums:
             return .album(Album(id: "al\(p)-\(content.genreID ?? "")", title: name(at: p, total: total, noun: "Album"),

@@ -6,9 +6,9 @@ import JellyCore
 /// AirPlay and the queue (drag to reorder, swipe to remove, tap to jump). Everything goes through the shared engine.
 struct NowPlayingView: View {
     let player: PlayerEngine
-    /// Asks the server to (un)favorite a track; the engine is updated only once the server accepted it.
-    let favorite: @MainActor (Track, Bool) async -> Void
     let close: () -> Void
+
+    @Environment(\.itemActions) private var actions
 
     @Environment(\.artworkStore) private var store
     @State private var wash: Color?
@@ -61,7 +61,15 @@ struct NowPlayingView: View {
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Color.clear.frame(width: 44, height: 44)      // keeps the title centred
+            if let track = player.currentTrack {
+                Menu { TrackMenuItems(track: track) } label: {
+                    Image(systemName: "ellipsis").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("nowPlaying.more")
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
         }
         .padding(.horizontal, 12)
     }
@@ -84,7 +92,7 @@ struct NowPlayingView: View {
                             .accessibilityIdentifier("nowPlaying.artist")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Button { Task { await favorite(track, !track.isFavorite) } } label: {
+                    Button { actions.setFavorite(track.id, !track.isFavorite) } label: {
                         Image(systemName: track.isFavorite ? "heart.fill" : "heart")
                             .font(.title2)
                             .foregroundStyle(track.isFavorite ? Theme.gold : Theme.text)

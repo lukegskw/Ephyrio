@@ -194,4 +194,46 @@ import Testing
         for article in ["THE ", "AN ", "A "] where key.hasPrefix(article) { key.removeFirst(article.count); break }
         return key
     }
+
+    /// Changes data, so it needs a second switch: makes a playlist, adds a song to it, checks the server's own count and
+    /// deletes it again. `JELLYBEAT_LIVE_URL=... JELLYBEAT_LIVE_WRITE_PLAYLIST=1 swift test --package-path Packages/JellyCore --filter playlistWritesAgainstRealServer`
+    @Test(.enabled(if: liveServerAddress != nil && ProcessInfo.processInfo.environment["JELLYBEAT_LIVE_WRITE_PLAYLIST"] == "1",
+                   "set JELLYBEAT_LIVE_URL and JELLYBEAT_LIVE_WRITE_PLAYLIST=1 (this creates and deletes a playlist)"),
+          .timeLimit(.minutes(5)))
+    func playlistWritesAgainstRealServer() async throws {
+        let address = try #require(liveServerAddress)
+        let discovered = try await ServerDiscovery().discover(address)
+        let store = InMemorySecretStore()
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat playlist test")
+        let auth = AuthService(store: store, client: client)
+        let challenge = try await auth.startQuickConnect(on: discovered.url)
+        print("\n[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")
+        let session = try await auth.completeQuickConnect(challenge, pollInterval: .seconds(2), timeout: .seconds(120))
+        defer { Task { await auth.signOut() } }
+        let library = LibraryClient(session: session, client: client)
+
+        let songs = try await library.libraryPage(LibraryContent(kind: .tracks), startIndex: 100, limit: 3).items.compactMap(\.self).compactMap { entry -> Track? in
+            if case .track(let track) = entry { track } else { nil }
+        }
+        try #require(songs.count == 3, "the library needs at least a few songs")
+        let name = "JellyBeat test \(Int(Date().timeIntervalSince1970))"
+
+        let made = try await library.createPlaylist(name: name, trackIDs: [songs[0].id])
+        print("[live] created playlist '\(name)' (\(made.id)) with 1 song")
+        do {
+            try await library.addToPlaylist(playlistID: made.id, trackIDs: [songs[1].id, songs[2].id])
+            let tracks = try await library.playlistTracks(playlistID: made.id)
+            print("[live] after adding two more the server lists \(tracks.count) songs")
+            #expect(tracks.map(\.id) == songs.map(\.id), "the playlist must hold the three songs in the order they were added")
+            let listed = try await PlaylistEditor.live(library).playlists()
+            #expect(listed.contains { $0.id == made.id && $0.name == name }, "the new playlist must appear in the user's playlists")
+        } catch {
+            try? await library.deleteItem(id: made.id)
+            throw error
+        }
+        try await library.deleteItem(id: made.id)
+        let after = try await PlaylistEditor.live(library).playlists()
+        print("[live] deleted; the playlist is gone: \(!after.contains { $0.id == made.id })")
+        #expect(!after.contains { $0.id == made.id })
+    }
 }

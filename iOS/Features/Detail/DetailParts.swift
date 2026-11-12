@@ -150,6 +150,7 @@ struct DetailTrackRows: View {
                         .padding(.horizontal, 20)
                         .accessibilityLabel("Play \(track.title) by \(track.artistName)")
                         .accessibilityIdentifier("detail.track.\(index)")
+                        .trackMenu(track)
                         Rectangle().fill(Theme.line).frame(height: 0.5).padding(.leading, showsArtwork ? 80 : 56)
                     }
                 }
@@ -161,6 +162,7 @@ struct DetailTrackRows: View {
 /// A short confirmation ("Added to queue") that fades by itself.
 struct ActionToast: ViewModifier {
     @Binding var message: String?
+    var bottomPadding: CGFloat = 16
 
     /// Long enough to read. UI tests (the DEBUG preview shell) keep it longer: they only look once the app is idle, and
     /// a 2 s message can be gone by then.
@@ -180,7 +182,7 @@ struct ActionToast: ViewModifier {
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .background(Theme.ink3, in: Capsule())
                         .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }
-                        .padding(.bottom, 16)
+                        .padding(.bottom, bottomPadding)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .accessibilityIdentifier("detail.toast")
                 }
@@ -196,7 +198,9 @@ struct ActionToast: ViewModifier {
 }
 
 extension View {
-    func actionToast(_ message: Binding<String?>) -> some View { modifier(ActionToast(message: message)) }
+    func actionToast(_ message: Binding<String?>, bottomPadding: CGFloat = 16) -> some View {
+        modifier(ActionToast(message: message, bottomPadding: bottomPadding))
+    }
 }
 
 /// "43 min" or "1 hr 5 min".

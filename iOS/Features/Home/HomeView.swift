@@ -15,6 +15,8 @@ enum PlaybackRequest {
     case tracks([Track], startingAt: Int?, shuffled: Bool)
     case playNext([Track])
     case addToQueue([Track])
+    /// Queue a collection (loaded first) right after the current song, or at the end.
+    case enqueue(EnqueueSource, next: Bool)
 }
 
 struct HomeView: View {
@@ -94,6 +96,7 @@ struct HomeView: View {
                     Button { play(.track(track)) } label: { trackCard(track) }
                         .accessibilityLabel("Play \(track.title) by \(track.artistName)")
                         .accessibilityIdentifier("home.recent.\(track.id)")
+                        .trackMenu(track)
                 }
             }
             .buttonStyle(.plain).disabled(isStartingPlayback)
@@ -104,6 +107,7 @@ struct HomeView: View {
                     NavigationLink(value: album) { AlbumCard(album: album) }
                         .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
                         .accessibilityIdentifier("home.new.\(album.id)")
+                        .albumMenu(album)
                 }
             }
             .buttonStyle(.plain).disabled(isStartingPlayback)
@@ -135,6 +139,7 @@ struct HomeView: View {
             SectionCarousel("Explore your albums") {
                 ForEach(snapshot.randomAlbums) { album in
                     NavigationLink(value: album) { AlbumCard(album: album) }
+                        .albumMenu(album)
                         .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
                         .accessibilityIdentifier("home.random.\(album.id)")
                 }
@@ -163,9 +168,9 @@ struct HomeView: View {
     @ViewBuilder
     private func favoriteCard(_ favorite: HomeFavorite) -> some View {
         switch favorite {
-        case .track(let track): Button { play(.track(track)) } label: { trackCard(track) }
-        case .album(let album): NavigationLink(value: album) { AlbumCard(album: album) }
-        case .artist(let artist): NavigationLink(value: artist) { ArtistCircle(artist: artist) }
+        case .track(let track): Button { play(.track(track)) } label: { trackCard(track) }.trackMenu(track)
+        case .album(let album): NavigationLink(value: album) { AlbumCard(album: album) }.albumMenu(album)
+        case .artist(let artist): NavigationLink(value: artist) { ArtistCircle(artist: artist) }.artistMenu(artist)
         }
     }
 }

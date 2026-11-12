@@ -14,7 +14,8 @@ struct RootView: View {
                          library: AppEnvironment.shared.libraryModel(for: session),
                          search: AppEnvironment.shared.searchModel(for: session),
                          details: AppEnvironment.shared.detailsProvider(for: session),
-                         favorite: { track, wanted in await AppEnvironment.shared.setFavorite(track, wanted: wanted) }, play: { request in
+                         editor: AppEnvironment.shared.playlistEditor(for: session),
+                         favorite: { id, wanted in await AppEnvironment.shared.setFavorite(id: id, wanted: wanted) }, play: { request in
                     let environment = AppEnvironment.shared
                     guard !environment.isSigningOut else { throw CancellationError() }
                     let library = LibraryClient(session: session, client: environment.client)
@@ -27,6 +28,13 @@ struct RootView: View {
                         // The server's mix is "similar music" and may open with another artist; open with theirs.
                         tracks = [first] + (try await library.instantMix(itemID: artist.id)).filter { $0.id != first.id }
                     case .tracks(let songs, _, _), .playNext(let songs), .addToQueue(let songs): tracks = songs
+                    case .enqueue(let source, _):
+                        switch source {
+                        case .tracks(let songs): tracks = songs
+                        case .album(let album): tracks = try await library.albumTracks(albumID: album.id)
+                        case .playlist(let playlist): tracks = try await library.playlistTracks(playlistID: playlist.id)
+                        case .artist(let artist): tracks = try await library.artistTopTracks(artistID: artist.id, limit: 20)
+                        }
                     case .libraryTrack(let list, let index):
                         // The tapped song and the ones after it, in the list's own order (a long list is not queued whole).
                         tracks = try await list.items(from: index, count: 100).compactMap(\.track)
@@ -41,6 +49,7 @@ struct RootView: View {
                         environment.player.play(tracks, startingAt: shuffled ? nil : index, shuffled: shuffled)
                     case .playNext: environment.player.playNext(tracks)
                     case .addToQueue: environment.player.addToQueue(tracks)
+                    case .enqueue(_, let next): next ? environment.player.playNext(tracks) : environment.player.addToQueue(tracks)
                     case .track, .artistMix, .artistRadio, .libraryTrack: environment.player.play(tracks)
                     }
                     return true
