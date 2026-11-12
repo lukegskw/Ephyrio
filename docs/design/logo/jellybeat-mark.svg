@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 130 684 810" width="684" height="810" role="img" aria-label="JellyBeat mark">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 130 684 610" width="684" height="610" role="img" aria-label="JellyBeat mark">
   <defs>
     <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fe09a"/><stop offset="1" stop-color="#0f7a45"/></linearGradient>
     <linearGradient id="tent" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2bb673"/><stop offset="1" stop-color="#2bb673" stop-opacity=".35"/></linearGradient>
   </defs>
   <g id="glyph">
     <g stroke="url(#tent)" stroke-width="34" stroke-linecap="round" fill="none">
-      <path d="M392 565 C348 650 436 710 392 790 C372 828 394 850 384 880"/>
-      <path d="M472 575 C436 660 508 720 472 800 C456 836 476 858 468 905"/>
-      <path d="M552 575 C588 660 516 720 552 800 C568 836 548 858 556 905"/>
-      <path d="M632 565 C676 650 588 710 632 790 C652 828 630 850 640 880"/>
+      <path d="M 392 565.0 C 348 600.7 436 625.9 392 659.5 C 372 675.5 394 684.7 384 697.3"/>
+      <path d="M 472 569.2 C 436 604.9 508 630.1 472 663.7 C 456 678.8 476 688.1 468 707.8"/>
+      <path d="M 552 569.2 C 588 604.9 516 630.1 552 663.7 C 568 678.8 548 688.1 556 707.8"/>
+      <path d="M 632 565.0 C 676 600.7 588 625.9 632 659.5 C 652 675.5 630 684.7 640 697.3"/>
     </g>
     <path d="M252 520 C252 320 372 205 512 205 C652 205 772 320 772 520 Q740 578 700 542 Q660 594 620 548 Q580 598 540 550 Q512 584 484 550 Q444 598 404 548 Q364 594 324 542 Q284 578 252 520 Z" fill="url(#bell)"/>
     <path d="M338 400 C362 330 420 290 480 276" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="22" stroke-linecap="round"/>

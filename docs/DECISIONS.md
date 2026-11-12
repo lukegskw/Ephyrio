@@ -93,7 +93,7 @@ Running on a device, using CarPlay and distributing the app need a paid Apple De
 
 ### Decision
 - Apple Developer **Team ID: `Q2U989KS97`** (not a secret). Set as `DEVELOPMENT_TEAM` in `project.yml`.
-- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10. **Status (owner report, 2026-11-11): approved, and the request was submitted with the correct bundle ID `com.gigliodev.jellybeat`.** (An earlier version of this ADR wrongly said it cited the old Biolume ID.) Still to do: enable the capability on the App ID, regenerate the profile, add the entitlement in `project.yml` (P4.7).
+- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10. **The owner enabled the CarPlay Audio App capability for `com.gigliodev.jellybeat` in the developer portal on 2026-11-12** (the entitlement is still not in `project.yml`: P4.7 adds it). **Status (owner report, 2026-11-11): approved, and the request was submitted with the correct bundle ID `com.gigliodev.jellybeat`.** (An earlier version of this ADR wrongly said it cited the old Biolume ID.) Still to do: enable the capability on the App ID, regenerate the profile, add the entitlement in `project.yml` (P4.7).
 
 ### Consequences
 - Until approval, CarPlay is developed and tested only in the CarPlay Simulator (P4.1-P4.6). Do not add the entitlement to a build that is signed for a real device before approval: signing fails without it in the provisioning profile.
@@ -306,6 +306,7 @@ The first logo (a glowing bell with equalizer-bar tentacles) was drawn for the o
 ### Decision
 - The owner chose **A**, with the gold dots at the tentacle ends removed. The mark is a green jellyfish with closed happy eyes, a smile and gold cheeks, wearing gold headphones; four wavy tentacles fade out downwards. Colours stay within ADR-001 (accent greens, gold, graphite).
 - Files: `docs/design/logo/jellybeat-icon.svg` (opaque 1024 master, no pre-rounded corners), `jellybeat-icon-macos.svg` (transparent canvas, rounded square with margin), `jellybeat-mark.svg` (the character only, transparent) and `jellybeat-lockup.svg` (mark and the word JellyBeat; the text is still live type, outline it before shipping).
+- **Proportions (2026-11-12):** after seeing the icon on a phone the owner found the tentacles too long, which made the head small. The tentacles were shortened to 42% of their first length and the character scaled up (proposal P2 in `docs/design/logo-options/icon-proportions.html`; P1 was a milder alternative). The mark's viewBox is now `170 130 684 610`.
 - Installed: the iOS `AppIcon` (1024, plain RGB with no alpha channel, as the App Store requires), the macOS icon set (16 to 1024), and the in-app `LogoMark` image for iOS and tvOS (the onboarding screen). The PNGs are rendered from the SVGs.
 - C was the weakest (the bars read as teeth) and B is a good alternative; both stay in `docs/design/logo-options/` as history.
 

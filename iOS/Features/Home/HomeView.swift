@@ -20,6 +20,9 @@ enum PlaybackRequest {
 }
 
 struct HomeView: View {
+    /// Width of an artist card (and of its round picture).
+    private static let artistWidth: CGFloat = 132
+
     let model: HomeModel
     let player: PlayerEngine
     let isStartingPlayback: Bool
@@ -121,27 +124,29 @@ struct HomeView: View {
             .buttonStyle(.plain).disabled(isStartingPlayback)
         }
         if !snapshot.mixes.isEmpty {
-            SectionCarousel("Your artists", itemWidth: 132) {
+            // One shelf for both: the card opens the artist, the small play button on the picture starts a mix of them.
+            SectionCarousel("Your artists", itemWidth: Self.artistWidth) {
                 ForEach(snapshot.mixes) { artist in
                     NavigationLink(value: artist) { ArtistCircle(artist: artist) }
                         .accessibilityLabel("Open artist \(artist.name)")
                         .accessibilityIdentifier("home.artist.\(artist.id)")
                         .artistMenu(artist)
-                }
-            }
-            .buttonStyle(.plain).disabled(isStartingPlayback)
-        }
-        if !snapshot.mixes.isEmpty {
-            SectionCarousel("Made for you", itemWidth: 132) {
-                ForEach(snapshot.mixes) { artist in
-                    Button { play(.artistMix(artist)) } label: {
-                        VStack(spacing: 6) {
-                            ArtistCircle(artist: artist)
-                            Text("Artist mix").font(.caption).foregroundStyle(Theme.muted)
+                        .overlay(alignment: .topTrailing) {
+                            Button { play(.artistMix(artist)) } label: {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(Theme.ink)
+                                    .frame(width: 40, height: 40)
+                                    .background(Theme.accent, in: Circle())
+                                    .overlay { Circle().strokeBorder(Theme.ink, lineWidth: 3) }
+                                    .frame(width: 48, height: 48)
+                                    .contentShape(Rectangle())
+                            }
+                            // The picture is as wide as the card, so its bottom right corner is this far down.
+                            .padding(.top, Self.artistWidth - 48)
+                            .accessibilityLabel("Play a mix inspired by \(artist.name)")
+                            .accessibilityIdentifier("home.mix.\(artist.id)")
                         }
-                    }
-                    .accessibilityLabel("Play a mix inspired by \(artist.name)")
-                    .accessibilityIdentifier("home.mix.\(artist.id)")
                 }
             }
             .buttonStyle(.plain).disabled(isStartingPlayback)
