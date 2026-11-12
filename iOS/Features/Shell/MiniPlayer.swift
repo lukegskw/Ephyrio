@@ -5,6 +5,10 @@ import JellyCore
 struct MiniPlayer: View {
     let player: PlayerEngine
     var onOpen: () -> Void = {}
+    /// Called after the user swiped the player away to the left or the right.
+    var onDismiss: () -> Void = {}
+
+    @State private var dragX: CGFloat = 0
 
     var body: some View {
         if let track = player.currentTrack {
@@ -63,9 +67,37 @@ struct MiniPlayer: View {
             }
             .background(Theme.ink3, in: RoundedRectangle(cornerRadius: 14))
             .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, lineWidth: 1) }
+            .offset(x: dragX)
+            .opacity(1 - min(abs(dragX) / 320, 0.6))
+            // High priority: a swipe that starts on the play or next button must dismiss the player, not press the
+            // button. A plain tap has no movement, so it still reaches the buttons and the tap that opens the player.
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 24)
+                    .onChanged { value in
+                        if abs(value.translation.width) > abs(value.translation.height) { dragX = value.translation.width }
+                    }
+                    .onEnded { value in
+                        if SwipeDismiss.shouldDismiss(translation: value.translation, predictedEnd: value.predictedEndTranslation) {
+                            dismiss(toward: value.translation.width < 0 ? -1 : 1)
+                        } else {
+                            withAnimation(.snappy) { dragX = 0 }
+                        }
+                    }
+            )
             .accessibilityElement(children: .contain)
             .accessibilityAction(named: "Open Now Playing", onOpen)
+            .accessibilityAction(named: "Hide player") { onDismiss() }
             .accessibilityIdentifier("miniPlayer")
+        }
+    }
+
+    /// Slides the player off the side it was swiped to, then tells the shell to take it away.
+    private func dismiss(toward direction: CGFloat) {
+        withAnimation(.easeIn(duration: 0.18)) { dragX = direction * 500 }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(180))
+            onDismiss()
+            dragX = 0
         }
     }
 

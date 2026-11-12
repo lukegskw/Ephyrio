@@ -135,6 +135,63 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["nowPlaying.queue.row.0"].label.contains("Glass Tides"), "the others moved up; saw \(app.buttons["nowPlaying.queue.row.0"].label)")
     }
 
+    /// The menu actions that need a sheet or a message must work from inside the player too.
+    func testAddingTheCurrentSongToAPlaylistFromTheNowPlayingMenu() {
+        let app = openPlayer()
+        app.buttons["nowPlaying.more"].tap()
+        app.buttons["Add to playlist…"].tap()
+        let nova = app.buttons["playlistPicker.row.pl-nova"]
+        XCTAssertTrue(nova.waitForExistence(timeout: 5), "the playlist sheet must open over the player")
+        nova.tap()
+        XCTAssertTrue(app.staticTexts["detail.toast"].waitForExistence(timeout: 5), "and the confirmation must be visible on the player")
+        XCTAssertEqual(app.staticTexts["detail.toast"].label, "Added to Nova Favorites")
+    }
+
+    /// Dragging the player down, like other apps, closes it.
+    func testDraggingTheNowPlayingSheetDownClosesIt() {
+        let app = openPlayer()
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92))
+        top.press(forDuration: 0.1, thenDragTo: bottom, withVelocity: .fast, thenHoldForDuration: 0.1)
+        XCTAssertTrue(app.staticTexts["nowPlaying.title"].waitForNonExistence(timeout: 5), "dragging down must close the player")
+        XCTAssertTrue(app.staticTexts["miniPlayer.title"].waitForExistence(timeout: 5), "and show the mini-player again")
+    }
+
+    /// Swiping the mini-player sideways puts it away; music goes on; starting something brings it back.
+    func testSwipingTheMiniPlayerAwayHidesItAndStartingMusicBringsItBack() {
+        let app = launch()
+        XCTAssertEqual(app.buttons["miniPlayer.playPause"].label, "Pause")
+        app.otherElements["miniPlayer"].swipeLeft()
+        XCTAssertTrue(app.otherElements["miniPlayer"].waitForNonExistence(timeout: 5), "swiping left puts the player away")
+
+        // The account menu offers it back, and it is still playing (the button says Pause).
+        app.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["Show player"].waitForExistence(timeout: 3))
+        app.buttons["Show player"].tap()
+        XCTAssertTrue(app.otherElements["miniPlayer"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["miniPlayer.playPause"].label, "Pause", "hiding the player does not stop the music")
+
+        app.otherElements["miniPlayer"].swipeRight()
+        XCTAssertTrue(app.otherElements["miniPlayer"].waitForNonExistence(timeout: 5), "swiping right works too")
+        // Starting a song from the library brings the player back by itself.
+        app.buttons["library.segment.tracks"].tap()
+        let song = app.buttons["library.row.track-t3"]
+        XCTAssertTrue(song.waitForExistence(timeout: 8))
+        song.tap()
+        XCTAssertTrue(app.otherElements["miniPlayer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["miniPlayer.title"].wait(for: \.label, toEqual: "3 Song 3", timeout: 5))
+    }
+
+    func testASmallSwipeOnTheMiniPlayerSpringsBackAndATapStillOpensThePlayer() {
+        let app = launch()
+        let mini = app.otherElements["miniPlayer"]
+        let start = mini.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+        start.press(forDuration: 0.05, thenDragTo: mini.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.4)))
+        XCTAssertTrue(mini.exists, "a short drag leaves the player where it is")
+        app.staticTexts["miniPlayer.title"].tap()
+        XCTAssertTrue(app.staticTexts["nowPlaying.title"].waitForExistence(timeout: 5), "tapping still opens the player")
+    }
+
     // MARK: Helpers
 
     private func clockSeconds(_ text: String) -> Double {

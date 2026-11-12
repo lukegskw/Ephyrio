@@ -24,6 +24,10 @@ struct AppShell: View {
     @State private var isSigningOut = false
     @State private var showsNowPlaying = false
     @State private var showsSettings = false
+    /// The user swiped the mini-player away to see more of the screen; music goes on. It comes back by itself when
+    /// something new is started, and from the account menu.
+    @State private var miniPlayerHidden = false
+    @State private var coverPlaylistSource: PlaylistSource?
     @State private var homePath = NavigationPath()
     @State private var searchPath = NavigationPath()
     @State private var libraryPath = NavigationPath()
@@ -59,13 +63,27 @@ struct AppShell: View {
         .tabViewStyle(.tabBarOnly)
         .jellyBeatTheme()
         .disabled(isSigningOut)
-        .fullScreenCover(isPresented: $showsNowPlaying) {
-            // "Go to album" from the full-screen player closes it first, then navigates in the tab underneath.
+        // A sheet, not a full-screen cover: dragging it down closes it, like the players of other music apps.
+        .sheet(isPresented: $showsNowPlaying) {
+            // "Go to album" from the player closes it first, then navigates in the tab underneath. The playlist sheet and
+            // the confirmation message live inside the player: the ones of the shell are hidden behind it.
             var actions = itemActions
             let open = itemActions.open
             actions.open = { destination in showsNowPlaying = false; open(destination) }
+            actions.addToPlaylist = { coverPlaylistSource = $0 }
             return NowPlayingView(player: player) { showsNowPlaying = false }
                 .environment(\.itemActions, actions)
+                .sheet(item: $coverPlaylistSource) { source in
+                    PlaylistPickerView(source: source, editor: editor, details: details, done: { name in
+                        coverPlaylistSource = nil
+                        toast = "Added to \(name)"
+                    }, cancel: { coverPlaylistSource = nil })
+                    .jellyBeatTheme()
+                }
+                .actionToast($toast, bottomPadding: 96)
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.ink)
+                .presentationSizing(.page)
                 .jellyBeatTheme()
         }
         .sheet(item: $playlistSource) { source in
@@ -79,10 +97,13 @@ struct AppShell: View {
             SettingsView(context: settingsContext, signOut: beginSignOut, close: { showsSettings = false })
                 .jellyBeatTheme()
         }
-        .actionToast($toast, bottomPadding: 150)
+        // While the player is up it shows the message itself (below); two copies would confuse people and tests.
+        .actionToast(showsNowPlaying ? .constant(nil) : $toast, bottomPadding: 150)
         .environment(\.itemActions, itemActions)
         .environment(\.favoriteStore, favorites)
         .onDisappear { loadTask?.cancel() }
+        .onChange(of: player.currentTrack == nil) { _, empty in if empty { miniPlayerHidden = false } }
+        .animation(.snappy, value: miniPlayerHidden)
     }
 
     /// DEBUG only: `--start-tab library` opens the preview shell on that tab (for screenshots and UI tests).
@@ -123,6 +144,9 @@ struct AppShell: View {
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             Menu {
+                                if miniPlayerHidden && player.currentTrack != nil {
+                                    Button("Show player", systemImage: "music.note") { miniPlayerHidden = false }
+                                }
                                 Button("Settings", systemImage: "gearshape") { showsSettings = true }
                                 Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { beginSignOut() }
                             } label: {
@@ -134,8 +158,9 @@ struct AppShell: View {
                         }
                     }
             }
-            if player.currentTrack != nil {
-                MiniPlayer(player: player) { showsNowPlaying = true }
+            if player.currentTrack != nil && !miniPlayerHidden {
+                MiniPlayer(player: player, onOpen: { showsNowPlaying = true }, onDismiss: { miniPlayerHidden = true })
+                    .transition(.opacity)
                     .padding(.horizontal, 8)
                     .padding(.bottom, 6)
                     .background(Theme.ink)
@@ -204,6 +229,7 @@ struct AppShell: View {
 
     /// Not gated by `isLoading`: adding to the queue should work while something else is loading.
     private func enqueue(_ source: EnqueueSource, next: Bool) {
+        if player.currentTrack == nil { miniPlayerHidden = false }       // with nothing playing, queueing starts the music
         Task { @MainActor in
             do {
                 let added = try await play(.enqueue(source, next: next))
@@ -218,6 +244,7 @@ struct AppShell: View {
 
     private func startPlayback(_ request: PlaybackRequest) {
         guard !isLoading else { return }
+        miniPlayerHidden = false          // starting something new brings the player back
         isLoading = true
         loadError = nil
         loadTask = Task { @MainActor in
