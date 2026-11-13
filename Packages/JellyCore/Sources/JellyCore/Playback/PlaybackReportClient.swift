@@ -6,8 +6,9 @@ import JellyfinAPI
 public struct PlaybackReportClient: PlaybackReportSending {
     private let requester: AuthenticatedRequester
 
-    public init(session: UserSession, client: ClientInfo, urlSession: URLSession = .shared) {
-        requester = AuthenticatedRequester(session: session, client: client, urlSession: urlSession)
+    public init(session: UserSession, client: ClientInfo, urlSession: URLSession = .shared,
+                onUnauthorized: (@Sendable (UserSession) -> Void)? = nil) {
+        requester = AuthenticatedRequester(session: session, client: client, urlSession: urlSession, onUnauthorized: onUnauthorized)
     }
 
     public func send(_ report: PlaybackReport) async throws {

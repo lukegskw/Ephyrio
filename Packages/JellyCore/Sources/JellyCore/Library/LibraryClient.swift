@@ -14,8 +14,10 @@ public enum LibraryError: Error, Equatable, Sendable {
 public struct LibraryClient: Sendable {
     private let requester: AuthenticatedRequester
 
-    public init(session: UserSession, client: ClientInfo, urlSession: URLSession = .shared) {
-        requester = AuthenticatedRequester(session: session, client: client, urlSession: urlSession)
+    /// - Parameter onUnauthorized: called when the server rejects the session's token (an expired or revoked sign-in).
+    public init(session: UserSession, client: ClientInfo, urlSession: URLSession = .shared,
+                onUnauthorized: (@Sendable (UserSession) -> Void)? = nil) {
+        requester = AuthenticatedRequester(session: session, client: client, urlSession: urlSession, onUnauthorized: onUnauthorized)
     }
 
     /// Random tracks from the whole library (`/Items?SortBy=Random`).

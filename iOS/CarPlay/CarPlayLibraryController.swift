@@ -39,6 +39,7 @@ final class CarPlayLibraryController {
 
     private let root: CPListTemplate
     private let session: @MainActor () -> UserSession?
+    private let sessionExpired: @MainActor () -> Bool
     private let makeLibrary: @MainActor (UserSession) -> CarPlayLibrary
     private let artwork: @MainActor (UserSession, ImageRef, Int) async -> UIImage?
     private let play: Play
@@ -65,7 +66,9 @@ final class CarPlayLibraryController {
          push: @escaping @MainActor (CPTemplate) -> Void = { _ in },
          popToRoot: @escaping @MainActor () -> Void = {},
          playbackError: @escaping @MainActor (String) -> Void = { _ in },
-         nowPlaying: @escaping @MainActor () -> Void = {}) {
+         nowPlaying: @escaping @MainActor () -> Void = {},
+         sessionExpired: @escaping @MainActor () -> Bool = { false }) {
+        self.sessionExpired = sessionExpired
         root = template
         self.session = session
         makeLibrary = library
@@ -84,7 +87,7 @@ final class CarPlayLibraryController {
         let environment = AppEnvironment.shared
         return Self(template: template, scale: interfaceController.carTraitCollection.displayScale,
                     session: { environment.auth.session },
-                    library: { CarPlayLibrary.live(LibraryClient(session: $0, client: environment.client)) },
+                    library: { CarPlayLibrary.live(environment.libraryClient(for: $0)) },
                     artwork: { session, image, width in
                         await environment.artworkStore(for: session).uiImage(for: image, width: width)
                     }, play: { request, session, isCurrent in
@@ -99,7 +102,8 @@ final class CarPlayLibraryController {
                         }
                         interfaceController?.presentTemplate(CPAlertTemplate(titleVariants: [message], actions: [action]),
                                                              animated: true, completion: nil)
-                    }, nowPlaying: nowPlaying)
+                    }, nowPlaying: nowPlaying,
+                    sessionExpired: { environment.auth.sessionExpired })
     }
 
     // MARK: Lifetime
@@ -154,8 +158,8 @@ final class CarPlayLibraryController {
     private func renderRoot() {
         guard let session = observedSession else {
             root.updateSections([])
-            root.emptyViewTitleVariants = ["Sign in to JellyBeat"]
-            root.emptyViewSubtitleVariants = ["Open JellyBeat on your iPhone to connect your server."]
+            root.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to JellyBeat"]
+            root.emptyViewSubtitleVariants = [sessionExpired() ? "Open JellyBeat on your iPhone to sign in again." : "Open JellyBeat on your iPhone to connect your server."]
             return
         }
         let lifetime = generation

@@ -6,6 +6,8 @@ struct AuthenticatedRequester: Sendable {
     let session: UserSession
     let client: ClientInfo
     let urlSession: URLSession
+    /// Told when the server rejects this session's token (HTTP 401), once per rejected request. The app signs out.
+    var onUnauthorized: (@Sendable (UserSession) -> Void)?
 
     /// `path` is relative to the server URL (a server under a sub-path keeps it); `query` values are percent-encoded.
     func url(path: String, query: [(String, String)] = []) -> URL? {
@@ -47,7 +49,9 @@ struct AuthenticatedRequester: Sendable {
         guard let http = response as? HTTPURLResponse else { throw LibraryError.invalidResponse }
         switch http.statusCode {
         case 200..<300: return data
-        case 401: throw LibraryError.unauthorized
+        case 401:
+            onUnauthorized?(session)
+            throw LibraryError.unauthorized
         default: throw LibraryError.httpStatus(http.statusCode)
         }
     }

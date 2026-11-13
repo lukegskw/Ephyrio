@@ -62,6 +62,8 @@ private final class SelectionCounter: @unchecked Sendable {
         """.utf8))
     }
 
+    var expired = false
+
     func controller(maximumRows: Int = CPListTemplate.maximumItemCount,
                     artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage? = { _, _, _ in nil },
                     play: CarPlayHomeController.Play? = nil) -> CarPlayHomeController {
@@ -71,7 +73,8 @@ private final class SelectionCounter: @unchecked Sendable {
                                   guard isCurrent() else { throw CancellationError() }
                                   self.selections.append(request)
                                   return true
-                              }, playbackError: { self.errors.append($0) }, nowPlaying: { self.nowPlayingShown += 1 })
+                              }, playbackError: { self.errors.append($0) }, nowPlaying: { self.nowPlayingShown += 1 },
+                              sessionExpired: { self.expired })
     }
 
     func row(_ section: Int = 0) throws -> CPListImageRowItem {
@@ -199,6 +202,18 @@ private final class SelectionCounter: @unchecked Sendable {
         handler(try fixture.row(), 0) { completed.increment() }
         #expect(await carEventually { completed.value == 1 })
         #expect(fixture.selections.count == 1)
+    }
+
+    @Test func anExpiredSignInSaysSoInsteadOfAskingToConnectAServer() async throws {
+        let fixture = try CarHomeFixture()
+        let controller = fixture.controller()
+        controller.start()
+        defer { controller.stop() }
+        fixture.expired = true
+        fixture.account.session = nil
+        #expect(await carEventually { fixture.template.sections.isEmpty })
+        #expect(fixture.template.emptyViewTitleVariants == ["Your sign-in expired"])
+        #expect(fixture.template.emptyViewSubtitleVariants == ["Open JellyBeat on your iPhone to sign in again."])
     }
 
     @Test func signOutClearsContentAndRejectsOldSelectionHandlersBeforeObservationCatchesUp() async throws {

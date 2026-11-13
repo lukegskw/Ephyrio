@@ -42,6 +42,9 @@ public final class AuthService {
 
     public private(set) var session: UserSession?
     public var isSignedIn: Bool { session != nil }
+    /// True after the server rejected the stored token: the user did not sign out, the sign-in simply stopped working. The
+    /// sign-in screens (phone and car) say so until the next successful sign-in.
+    public private(set) var sessionExpired = false
 
     @ObservationIgnored private let store: SecretStore
     @ObservationIgnored private let urlSession: URLSession
@@ -102,6 +105,7 @@ public final class AuthService {
             throw AuthError.storageFailed
         }
         session = newSession
+        sessionExpired = false
         return newSession
     }
 
@@ -230,6 +234,15 @@ public final class AuthService {
         request.timeoutInterval = 5
         request.setValue(client.authorizationHeader(token: current.accessToken), forHTTPHeaderField: "Authorization")
         _ = try? await send(request)
+    }
+
+    /// The server rejected the token: end the session locally and remember why. No request is made, the token is no
+    /// good. (A manual sign-out is `signOut()`.)
+    public func expireSession() {
+        guard session != nil else { return }
+        sessionExpired = true       // before the session goes, so whoever observes the sign-out already sees the reason
+        session = nil
+        try? store.remove(Self.sessionKey)
     }
 
     // MARK: Networking

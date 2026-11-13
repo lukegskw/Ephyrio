@@ -14,8 +14,10 @@ private let logoSize: CGFloat = 96
 
 struct OnboardingView: View {
     @State private var model: OnboardingModel
+    private let auth: AuthService
 
     init(auth: AuthService) {
+        self.auth = auth
         _model = State(initialValue: OnboardingModel(auth: auth, addressStore: UserDefaultsServerAddressStore()))
     }
 
@@ -25,6 +27,13 @@ struct OnboardingView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     header
+                    if auth.sessionExpired {
+                        Text("Your sign-in expired. Please sign in again.")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(Theme.gold)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("onboarding.sessionExpired")
+                    }
                     if model.server == nil {
                         ServerStep(model: model)
                     } else {

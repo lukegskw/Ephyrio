@@ -527,3 +527,21 @@ publishes to `MPNowPlayingInfoCenter`.
 - Image buttons are recoloured by the system (the SDK asks for dark glyphs); how a selected one looks, and the timing of
   the automatic opening, are for the owner to see on the display.
 
+
+## ADR-020: A rejected token ends the sign-in (P4.6)
+
+### Context
+A token the server revokes (device deleted in the dashboard, password change) made every request fail with 401 and the
+apps only showed generic errors, on the phone and in the car, where nobody can sign in.
+
+### Decision
+- `AuthenticatedRequester` reports a 401 through `onUnauthorized(session)` (only 401; 403, 404, 5xx and offline are not
+  expiry). `AppEnvironment` makes every client through `libraryClient(for:)` / the same handler so any screen notices.
+- `sessionWasRejected` ignores a session that is no longer the current one; otherwise `endSession(expired: true)` does what
+  a sign-out does but calls `AuthService.expireSession()` instead of asking the server (the token is dead), which keeps the
+  reason in `sessionExpired` until the next sign-in.
+- The phone's onboarding and CarPlay's Home/Library empty states say the sign-in expired and send the user to the iPhone.
+
+### Consequences
+- Reconnect auto-retry in CarPlay is not built; the Retry rows stay manual.
+- A server that answers 401 for a reason other than a dead token would sign the user out.

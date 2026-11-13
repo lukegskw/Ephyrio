@@ -122,6 +122,8 @@ private final class FakeCarLibrary: @unchecked Sendable {
         account = LibAccount(signedIn ? session : nil)
     }
 
+    var expired = false
+
     func controller(maximumItems: Int = 6, play: CarPlayLibraryController.Play? = nil) -> CarPlayLibraryController {
         CarPlayLibraryController(template: root, maximumItems: maximumItems, session: { self.account.session },
                                  library: { _ in self.server.library }, artwork: { _, _, _ in nil },
@@ -131,7 +133,8 @@ private final class FakeCarLibrary: @unchecked Sendable {
                                      return true
                                  },
                                  push: { self.pushed.append($0) }, popToRoot: { self.poppedToRoot += 1 },
-                                 playbackError: { self.errors.append($0) }, nowPlaying: { self.nowPlayingShown += 1 })
+                                 playbackError: { self.errors.append($0) }, nowPlaying: { self.nowPlayingShown += 1 },
+                                 sessionExpired: { self.expired })
     }
 
     func items(of template: CPListTemplate) -> [CPListItem] {
@@ -163,6 +166,17 @@ private final class FakeCarLibrary: @unchecked Sendable {
         other.start()
         defer { other.stop() }
         #expect(signedOut.root.sections.isEmpty && signedOut.root.emptyViewTitleVariants == ["Sign in to JellyBeat"])
+    }
+
+    @Test func anExpiredSignInSaysSoOnTheRoot() async throws {
+        let fixture = try CarLibraryFixture()
+        let controller = fixture.controller()
+        controller.start()
+        defer { controller.stop() }
+        fixture.expired = true
+        fixture.account.session = nil
+        #expect(await libEventually { fixture.root.sections.isEmpty })
+        #expect(fixture.root.emptyViewTitleVariants == ["Your sign-in expired"])
     }
 
     @Test(arguments: [3, 6, 12]) func aLongListIsPagedAndNoPageEverHoldsMoreRowsThanTheLimit(maximum: Int) async throws {

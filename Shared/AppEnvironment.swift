@@ -31,6 +31,25 @@ final class AppEnvironment {
     private(set) var isSigningOut = false
     private var playbackRequestGeneration = 0
 
+    /// What every authenticated client does when the server rejects its token: the sign-in expired or was revoked.
+    nonisolated static let rejectionHandler: @Sendable (UserSession) -> Void = { session in
+        Task { @MainActor in AppEnvironment.shared.sessionWasRejected(session) }
+    }
+
+    /// A reader of the library for this account. Every one that talks to the server is made here, so a rejected token is
+    /// noticed whichever screen (phone, car, widget of the future) made the request.
+    func libraryClient(for session: UserSession) -> LibraryClient {
+        LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
+    }
+
+    /// The server answered 401 to `session`'s token. If it is still the signed-in account, end the sign-in the way a
+    /// sign-out does (the music stops, the queue and the caches go) but without asking the server, and remember why: the
+    /// phone shows the sign-in screen with a message, and the car shows the same message instead of its lists.
+    func sessionWasRejected(_ session: UserSession) {
+        guard auth.session == session, !isSigningOut else { return }
+        Task { await endSession(expired: true) }
+    }
+
     #if os(iOS)
     /// Shared by the phone and CarPlay: a newer play request supersedes a collection still loading elsewhere.
     func play(_ request: PlaybackRequest, for session: UserSession,
@@ -38,7 +57,7 @@ final class AppEnvironment {
         guard auth.session == session, !isSigningOut, isCurrent() else { throw CancellationError() }
         if request.replacesQueue { playbackRequestGeneration += 1 }
         let generation = playbackRequestGeneration
-        let library = LibraryClient(session: session, client: client)
+        let library = libraryClient(for: session)
         return try await request.perform(on: player, using: library) {
             self.auth.session == session && !self.isSigningOut && isCurrent()
                 && (!request.replacesQueue || self.playbackRequestGeneration == generation)
@@ -49,7 +68,7 @@ final class AppEnvironment {
     func homeModel(for session: UserSession) -> HomeModel {
         if homeSession == session, let home { return home }
         home?.invalidate()
-        let library = LibraryClient(session: session, client: client)
+        let library = libraryClient(for: session)
         let model = HomeModel(store: FileHomeSnapshotStore.standard(session: session)) { try await library.home() }
         home = model
         homeSession = session
@@ -60,7 +79,7 @@ final class AppEnvironment {
     func libraryModel(for session: UserSession) -> LibraryModel {
         if librarySession == session, let library { return library }
         library?.invalidate()
-        let reader = LibraryClient(session: session, client: client)
+        let reader = libraryClient(for: session)
         let model = LibraryModel(
             loadPage: { content, start, limit in try await reader.libraryPage(content, startIndex: start, limit: limit) },
             loadOffset: { content, letter in try await reader.libraryOffset(content, before: letter) })
@@ -73,7 +92,7 @@ final class AppEnvironment {
     func searchModel(for session: UserSession) -> SearchModel {
         if searchSession == session, let search { return search }
         search?.invalidate()
-        let reader = LibraryClient(session: session, client: client)
+        let reader = libraryClient(for: session)
         let model = SearchModel(store: UserDefaultsRecentSearches(session: session)) { try await reader.search($0) }
         search = model
         searchSession = session
@@ -85,7 +104,7 @@ final class AppEnvironment {
     func setFavorite(id: String, wanted: Bool) async -> Bool {
         guard let session = auth.session else { return false }
         do {
-            try await LibraryClient(session: session, client: client).setFavorite(trackID: id, isFavorite: wanted)
+            try await libraryClient(for: session).setFavorite(trackID: id, isFavorite: wanted)
             player.setFavorite(wanted, forTrackID: id)        // a no-op for anything that is not a queued song
             return true
         } catch {
@@ -104,12 +123,12 @@ final class AppEnvironment {
 
     /// What the "Add to playlist" sheet reads and writes.
     func playlistEditor(for session: UserSession) -> PlaylistEditor {
-        .live(LibraryClient(session: session, client: client))
+        .live(libraryClient(for: session))
     }
 
     /// What the album, artist and playlist screens read, for the signed-in account.
     func detailsProvider(for session: UserSession) -> DetailsProvider {
-        .live(LibraryClient(session: session, client: client))
+        .live(libraryClient(for: session))
     }
 
     /// Shared by every library component, scoped to the current server and account.
@@ -123,10 +142,14 @@ final class AppEnvironment {
     }
 
     /// Signs out cleanly: playback stops and the server is told, and only then does the session (token) go away.
-    func signOut() async {
+    func signOut() async { await endSession(expired: false) }
+
+    private func endSession(expired: Bool) async {
         guard !isSigningOut else { return }
         isSigningOut = true
         defer { isSigningOut = false }
+        // An expired token is of no use to the server: end it at once, so the screens change without waiting for the rest.
+        if expired { auth.expireSession() }
         let endingSession = homeSession
         home?.invalidate()
         library?.invalidate()
@@ -137,7 +160,7 @@ final class AppEnvironment {
         artwork?.clear()
         artwork = nil
         artworkSession = nil
-        await auth.signOut()
+        if !expired { await auth.signOut() }
         if homeSession == endingSession {
             home = nil
             homeSession = nil
@@ -154,7 +177,7 @@ final class AppEnvironment {
 
     /// A library reader for the signed-in user, or nil when signed out.
     func libraryClient() -> LibraryClient? {
-        auth.session.map { LibraryClient(session: $0, client: client) }
+        auth.session.map { libraryClient(for: $0) }
     }
 
     private init() {
@@ -201,7 +224,7 @@ final class AppEnvironment {
                 StreamURLBuilder.playMethod(for: track, quality: streaming.quality(for: network.kind))
             },
             sender: { [auth, client] in
-                auth.session.map { PlaybackReportClient(session: $0, client: client) }
+                auth.session.map { PlaybackReportClient(session: $0, client: client, onUnauthorized: AppEnvironment.rejectionHandler) }
             }
         )
         let playbackStore = FilePlaybackStateStore.standard()
@@ -210,7 +233,8 @@ final class AppEnvironment {
             guard let session = auth.session else { return }
             // Only mirror the change locally once the server accepted it.
             do {
-                try await LibraryClient(session: session, client: client).setFavorite(trackID: track.id, isFavorite: wanted)
+                try await LibraryClient(session: session, client: client, onUnauthorized: AppEnvironment.rejectionHandler)
+                    .setFavorite(trackID: track.id, isFavorite: wanted)
                 player.setFavorite(wanted, forTrackID: track.id)
             } catch {}
         }

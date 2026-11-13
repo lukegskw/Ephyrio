@@ -10,6 +10,7 @@ final class CarPlayHomeController {
 
     private let template: CPListTemplate
     private let session: @MainActor () -> UserSession?
+    private let sessionExpired: @MainActor () -> Bool
     private let model: @MainActor (UserSession) -> HomeModel
     private let artwork: @MainActor (UserSession, ImageRef, Int) async -> UIImage?
     private let play: Play
@@ -36,7 +37,9 @@ final class CarPlayHomeController {
          model: @escaping @MainActor (UserSession) -> HomeModel,
          artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage?,
          play: @escaping Play, playbackError: @escaping @MainActor (String) -> Void = { _ in },
-         nowPlaying: @escaping @MainActor () -> Void = {}) {
+         nowPlaying: @escaping @MainActor () -> Void = {},
+         sessionExpired: @escaping @MainActor () -> Bool = { false }) {
+        self.sessionExpired = sessionExpired
         self.template = template
         self.session = session
         self.model = model
@@ -69,7 +72,8 @@ final class CarPlayHomeController {
                         }
                         interfaceController?.presentTemplate(CPAlertTemplate(titleVariants: [message], actions: [action]),
                                                              animated: true, completion: nil)
-                    }, nowPlaying: nowPlaying)
+                    }, nowPlaying: nowPlaying,
+                    sessionExpired: { environment.auth.sessionExpired })
     }
 
     func start() {
@@ -143,8 +147,8 @@ final class CarPlayHomeController {
         artworkTasks.removeAll()
         guard let session = observedSession else {
             template.updateSections([])
-            template.emptyViewTitleVariants = ["Sign in to JellyBeat"]
-            template.emptyViewSubtitleVariants = ["Open JellyBeat on your iPhone to connect your server."]
+            template.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to JellyBeat"]
+            template.emptyViewSubtitleVariants = [sessionExpired() ? "Open JellyBeat on your iPhone to sign in again." : "Open JellyBeat on your iPhone to connect your server."]
             template.trailingNavigationBarButtons = []
             if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
             return
