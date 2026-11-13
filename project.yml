@@ -29,6 +29,7 @@ targets:
     sources: [Shared, iOS]
     dependencies:
       - package: JellyCore
+      - sdk: CarPlay.framework
     info:
       path: iOS/Info.plist
       properties:
@@ -37,16 +38,26 @@ targets:
         NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            CPTemplateApplicationSceneSessionRoleApplication:
+              - UISceneConfigurationName: CarPlay
+                UISceneClassName: CPTemplateApplicationScene
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlaySceneDelegate
         # The picture the system shows while the app starts: the jellyfish at rest on graphite. The launch animation
         # begins with exactly this picture (scripts/render-launch-image.swift draws both from the same code).
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark
           UIImageRespectsSafeAreaInsets: false
+    entitlements:
+      path: iOS/App/JellyBeat.entitlements
+      properties:
+        com.apple.developer.carplay-audio: true
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
   JellyBeat-tvOS:

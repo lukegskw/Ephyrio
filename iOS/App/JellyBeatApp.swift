@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct JellyBeatApp: App {
+    @UIApplicationDelegateAdaptor(JellyBeatAppDelegate.self) private var appDelegate
+
     init() {
         #if DEBUG
         StartupTrace.log("App init (first line of our code)")

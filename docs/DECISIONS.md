@@ -93,7 +93,7 @@ Running on a device, using CarPlay and distributing the app need a paid Apple De
 
 ### Decision
 - Apple Developer **Team ID: `Q2U989KS97`** (not a secret). Set as `DEVELOPMENT_TEAM` in `project.yml`.
-- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10 and **approved on 2026-11-11 for the correct bundle ID `com.gigliodev.jellybeat`**. The owner **enabled the capability for that App ID on 2026-11-12**. (An earlier version of this ADR wrongly said the request cited the old Biolume ID.) Still to do at **P4.1**: add the entitlement in `project.yml` so the simulator can discover the app, and refresh the provisioning profile for device signing. P4.7 is the real-car verification.
+- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10 and **approved on 2026-11-11 for the correct bundle ID `com.gigliodev.jellybeat`**. The owner **enabled the capability for that App ID on 2026-11-12**. (An earlier version of this ADR wrongly said the request cited the old Biolume ID.) **Added at P4.1 (2026-11-13)** via `project.yml` → `iOS/App/JellyBeat.entitlements`. The existing provisioning profile and signed device app were checked: both contain CarPlay Audio. No profile refresh was needed. P4.7 is the real-car verification.
 
 ### Consequences
 - **Update 2026-11-12:** the entitlement is approved and the capability is enabled for the App ID, so the entitlement can go into `project.yml` at P4.1 (the CarPlay Simulator needs it in the built app). A build for a real device needs a provisioning profile that contains the capability: with automatic signing Xcode should refresh it; if signing fails, open Signing & Capabilities once.
@@ -337,3 +337,47 @@ P3.10: a launch animation shared by iOS, tvOS and macOS. The owner chose, out of
 - The simulator caches a launch screen per app: after changing it, uninstall the app to see the new one.
 - Measure device launch timing with the separate `JellyBeat-iOS-Startup` scheme (same Debug build, no LLDB or injected diagnostics), keeping the normal debugger and SwiftUI previews available. LLDB reproduced multi-second gaps on the owner's iPhone. Disabling the Debug dylib did not remove them and was not retained. An update over an existing installation does not prove a fresh install is fast; the owner closed that gap by deleting/reinstalling/opening twice and accepting the result (2026-11-13).
 - The owner confirmed the appearance and first-install timing on the real iPhone. Not verified: a standalone Release first install, a real Apple TV, the macOS window's visual feel, iPad, and haptics as an isolated check.
+
+## ADR-016: CarPlay scene registration alongside the SwiftUI phone app
+
+**Date:** 2026-11-13
+**Status:** Accepted
+
+### Context
+P4.1 adds CarPlay to the existing iOS app. The phone uses the SwiftUI `App` lifecycle; CarPlay needs its own scene role
+and system templates in the same process. The phone must still launch normally.
+
+### Decision
+- Declare `UIApplicationSceneManifest` explicitly in `project.yml`, with multiple scenes enabled and the
+  `CPTemplateApplicationSceneSessionRoleApplication` role pointing to `CPTemplateApplicationScene` and
+  `$(PRODUCT_MODULE_NAME).CarPlaySceneDelegate`. Remove the generated-manifest setting. Add the audio entitlement
+  only to the iOS target; JellyCore, tvOS and macOS do not import CarPlay.
+- Use `UIApplicationDelegateAdaptor(JellyBeatAppDelegate.self)`. For `.carTemplateApplication`, return the named
+  CarPlay configuration with its scene/delegate classes. For the phone, return a **new, unnamed configuration with
+  no delegate class**, letting SwiftUI install its own delegate. **Do not return `connectingSceneSession.configuration`:**
+  it can already contain SwiftUI's `AppSceneDelegate`, which SwiftUI wraps again. That first implementation crashed
+  the real hosted app with recursive `AppSceneDelegate.responds(to:)`/scene connection calls before any test could run.
+- The CarPlay delegate installs an initial `CPListTemplate` before its connection callback returns, as required by
+  [Apple's scene integration guide](https://developer.apple.com/documentation/carplay/displaying-content-in-carplay).
+  It retains the interface controller while connected and releases it on disconnection. It creates no second player
+  and does not stop playback or clear the phone queue when the display disconnects. No SwiftUI launch overlay is used
+  on the car display. Browsing and playback handlers remain P4.2–P4.6 and will use `AppEnvironment.shared`.
+
+### Consequences
+- **Xcode 27.2:** Device Hub's CarPlay Simulator requires a **physical iPhone over USB**; the virtual iPhone and network
+  connection are unsupported. Select the phone in Device Hub and choose **Device > CarPlay Simulator**. This replaces
+  the plan's old Simulator > I/O > External Displays instructions. See the
+  [Xcode 27.2 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_2-release-notes).
+- The agent installed the signed app over the existing phone app, saw its icon and opened the initial template in
+  CarPlay Simulator; the owner also confirmed that it appeared and opened. This verifies registration, not browsing,
+  CarPlay playback, cold playback while locked, or a real car/head unit.
+- Hosted tests verify the built manifest's role and runtime delegate class, the CarPlay configuration and the phone's
+  delegate-free configuration. Clearing the CarPlay delegate in a mutation made its test fail (40 tests ran, 39 passed,
+  1 failed); the implementation was restored. Phone UI regression tests also exercise the real SwiftUI scene wiring.
+
+- Startup verification: the real phone's cold reopen without the debugger starts the phone animation at **287 ms**
+  and ends at **1843 ms**, while CarPlay remains connected. Simulator fresh installs showed a **1.3 s additional
+  wait before the first frame** (animation begins at 1699–1823 ms; no animation-frame gap above 100 ms). The location
+  of that simulator-only cost remains unknown: temporary probes removing the adaptor, simulated entitlement, or
+  CarPlay manifest entry did not remove it. None of those probes or build overrides was retained. Do not confuse this
+  measurement with a device freeze or claim it was fixed; a fresh physical reinstall after P4.1 was not measured.
