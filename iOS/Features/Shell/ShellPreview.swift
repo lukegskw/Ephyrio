@@ -39,6 +39,7 @@ struct ShellPreview: View {
                      favorite: { id, wanted in player.setFavorite(wanted, forTrackID: id); return true }, play: { request in
                 switch request {
                 case .track(let track): player.play([track])
+                case .album(let album): player.play(try await DetailPreviewData.provider.albumTracks(album))
                 case .artistMix(let artist):
                     // Like the real one: the artist's own song first, then the mix.
                     let own = try await DetailPreviewData.provider.artistContent(artist).topTracks.first

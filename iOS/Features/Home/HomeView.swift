@@ -1,23 +1,6 @@
 import SwiftUI
 import JellyCore
 
-/// Everything a screen can ask the shell to start playing. The shell loads what is needed (it may be a network
-/// request) and checks that the session is still the same before touching the player.
-enum PlaybackRequest {
-    case track(Track)
-    case artistMix(Artist)
-    /// An artist radio that begins with one of the artist's own songs and goes on with the server's mix.
-    case artistRadio(Artist, firstSong: Track)
-    /// The track at `index` of a library list, followed by the rows after it (the list's own order).
-    case libraryTrack(PagedList, index: Int)
-    /// Songs a screen already has (an album, a playlist, an artist's top songs). `startingAt` nil with `shuffled` starts anywhere.
-    case tracks([Track], startingAt: Int?, shuffled: Bool)
-    case playNext([Track])
-    case addToQueue([Track])
-    /// Queue a collection (loaded first) right after the current song, or at the end.
-    case enqueue(EnqueueSource, next: Bool)
-}
-
 struct HomeView: View {
     let model: HomeModel
     let player: PlayerEngine

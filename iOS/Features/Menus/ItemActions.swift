@@ -1,15 +1,6 @@
 import SwiftUI
 import JellyCore
 
-/// What a menu can queue: songs it already has, or a collection the shell loads first.
-enum EnqueueSource {
-    case tracks([Track])
-    case album(Album)
-    case playlist(Playlist)
-    /// The artist's most played songs.
-    case artist(Artist)
-}
-
 /// Where "Go to album" and "Go to artist" lead.
 enum Destination {
     case album(Album)

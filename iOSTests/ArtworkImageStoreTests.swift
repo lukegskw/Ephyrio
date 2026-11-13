@@ -38,6 +38,21 @@ private func eventually(_ condition: () -> Bool) async -> Bool {
 
 @Suite @MainActor
 struct ArtworkImageStoreTests {
+    @Test func carPlayAndSwiftUICoversShareTheDecodedCache() async {
+        var calls = 0
+        let data = coverData()
+        let store = ArtworkImageStore { _, _ in calls += 1; return data }
+        let image = ImageRef(itemID: "carplay-shared")
+        let phone = await store.image(for: image, width: 128)
+        let car = await store.uiImage(for: image, width: 128)
+        #expect(phone != nil && car != nil)
+        #expect(car?.cgImage?.width == UIImage(data: data)?.cgImage?.width)
+        #expect(calls == 1)
+        store.clear()
+        _ = await store.uiImage(for: image, width: 128)
+        #expect(calls == 2)
+    }
+
     @Test func aDecodedCoverIsReusedAndTagsAndSizesHaveSeparateEntries() async {
         var calls: [ImageRef] = []
         let data = coverData()

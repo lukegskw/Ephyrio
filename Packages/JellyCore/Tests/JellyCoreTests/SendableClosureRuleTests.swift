@@ -14,6 +14,9 @@ enum SendableClosureRule {
         "addPeriodicTimeObserver(",     // AVPlayer clock
         "MPMediaItemArtwork(boundsSize", // artwork image requests, made from the lock screen's queue
         "pathUpdateHandler =",          // NWPathMonitor
+        "listImageRowHandler =",        // CarPlay cover selections
+        "CPBarButton(",                 // CarPlay navigation actions
+        "CPAlertAction(",               // CarPlay alert actions
     ]
     /// KVO: `.observe(\.something) { ... }`
     static let kvoMarker = ".observe(\\."
@@ -44,14 +47,16 @@ enum SendableClosureRule {
         let token = command.addTarget { [weak self] _ in .success }
         let art = MPMediaItemArtwork(boundsSize: size) { _ in image }
         player.observe(\\.currentItem) { _, _ in }
+        row.listImageRowHandler = { _, _, completion in completion() }
         """
-        #expect(SendableClosureRule.violations(in: bad).count == 3)
+        #expect(SendableClosureRule.violations(in: bad).count == 4)
     }
 
     @Test func theScannerAcceptsSendableClosures() {
         let good = """
         let token = command.addTarget { @Sendable [weak self] _ in .success }
         let art = MPMediaItemArtwork(boundsSize: size) { @Sendable _ in image }
+        row.listImageRowHandler = { @Sendable _, _, completion in completion() }
         player.observe(\\.currentItem) { @Sendable [weak self] _, _ in }
         center.addObserver(
             forName: name, object: nil, queue: .main
@@ -64,7 +69,8 @@ enum SendableClosureRule {
         // …/Packages/JellyCore/Tests/JellyCoreTests/<this file> → project root is five levels up.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folders = [root.appendingPathComponent("Packages/JellyCore/Sources"), root.appendingPathComponent("Shared")]
+        let folders = [root.appendingPathComponent("Packages/JellyCore/Sources"), root.appendingPathComponent("Shared"),
+                       root.appendingPathComponent("iOS/CarPlay")]
         guard folders.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else { return }   // sources not reachable here
 
         var problems: [String] = []

@@ -58,8 +58,19 @@ final class ArtworkImageStore {
     }
 
     func image(for image: ImageRef, width: Int) async -> Image? {
+        await decodedImage(for: image, width: width).map(Self.viewImage)
+    }
+
+    #if canImport(UIKit)
+    /// CarPlay uses the same decoded covers and in-flight downloads as the phone's SwiftUI views.
+    func uiImage(for image: ImageRef, width: Int) async -> UIImage? {
+        await decodedImage(for: image, width: width)
+    }
+    #endif
+
+    private func decodedImage(for image: ImageRef, width: Int) async -> PlatformArtwork? {
         let key = Key(image: image, width: min(max(width, 1), 1_600))
-        if let cached = cache.object(forKey: CacheKey(key)) { return Self.viewImage(cached) }
+        if let cached = cache.object(forKey: CacheKey(key)) { return cached }
 
         let request: Task<PlatformArtwork?, Never>
         if let existing = requests[key] {
@@ -90,7 +101,7 @@ final class ArtworkImageStore {
         let result = await request.value
         // clear() may have cancelled this request and a new request may now occupy the same key.
         if requests[key] == request { requests[key] = nil }
-        return result.map(Self.viewImage)
+        return result
     }
 
     /// The wash colour of a cover (see `DominantColor`), computed once per cover from the already decoded image, so it

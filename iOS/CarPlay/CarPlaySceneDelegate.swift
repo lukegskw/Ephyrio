@@ -4,14 +4,21 @@ import CarPlay
 @MainActor
 final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
     private(set) var interfaceController: CPInterfaceController?
+    private var home: CarPlayHomeController?
 
     func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
         didConnect interfaceController: CPInterfaceController
     ) {
+        home?.stop()
         self.interfaceController = interfaceController
         // CarPlay requires a root template before this callback returns. The system manages each tab's navigation.
-        interfaceController.setRootTemplate(CarPlayTemplates.root(), animated: false, completion: nil)
+        let root = CarPlayTemplates.root()
+        interfaceController.setRootTemplate(root, animated: false, completion: nil)
+        if let template = CarPlayTemplates.home(in: root) {
+            home = CarPlayHomeController.live(template: template, interfaceController: interfaceController)
+            home?.start()
+        }
     }
 
     func templateApplicationScene(
@@ -19,6 +26,8 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
         didDisconnectInterfaceController interfaceController: CPInterfaceController
     ) {
         guard self.interfaceController === interfaceController else { return }
+        home?.stop()
+        home = nil
         self.interfaceController = nil
         // Disconnecting the display must not stop audio or empty the shared player's queue on the phone.
     }

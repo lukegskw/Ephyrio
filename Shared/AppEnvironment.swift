@@ -29,6 +29,22 @@ final class AppEnvironment {
     private var searchSession: UserSession?
     private var search: SearchModel?
     private(set) var isSigningOut = false
+    private var playbackRequestGeneration = 0
+
+    #if os(iOS)
+    /// Shared by the phone and CarPlay: a newer play request supersedes a collection still loading elsewhere.
+    func play(_ request: PlaybackRequest, for session: UserSession,
+              isCurrent: @escaping @MainActor () -> Bool = { true }) async throws -> Bool {
+        guard auth.session == session, !isSigningOut, isCurrent() else { throw CancellationError() }
+        if request.replacesQueue { playbackRequestGeneration += 1 }
+        let generation = playbackRequestGeneration
+        let library = LibraryClient(session: session, client: client)
+        return try await request.perform(on: player, using: library) {
+            self.auth.session == session && !self.isSigningOut && isCurrent()
+                && (!request.replacesQueue || self.playbackRequestGeneration == generation)
+        }
+    }
+    #endif
 
     func homeModel(for session: UserSession) -> HomeModel {
         if homeSession == session, let home { return home }

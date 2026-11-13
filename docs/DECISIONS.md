@@ -398,3 +398,42 @@ and system templates in the same process. The phone must still launch normally.
 - The agent selected all four tabs and returned to Home on the USB-connected iPhone; the owner confirmed that all four
   switch correctly (2026-11-13). The full iOS app suite passed 101/101 cases; the capacity mutation failed its package
   test and 2 hosted tests before restoration. Populated navigation stacks and server-backed content remain future work.
+
+## ADR-017: CarPlay Home shares account data, covers and playback dispatch
+
+**Date:** 2026-11-13
+**Status:** Accepted
+
+### Context
+P4.3 fills the Home tab without creating another music player or duplicating the phone's request resolution.
+A connected car display can outlive a phone view or an account, and its callbacks can arrive after disconnect.
+
+### Decision
+- Move `PlaybackRequest`/`EnqueueSource` to JellyCore. `PlaybackRequest.perform` resolves collection reads and then
+  rechecks cancellation and account ownership before touching the supplied engine. The phone and CarPlay call
+  `AppEnvironment.play`, which uses the process's one engine and rejects a slow replacing request superseded by a
+  newer play request on either surface. Album selections load every album page and start it; queue actions retain
+  their existing append/play-next semantics. Artist mixes retain the artist's own opening song and deduplicate it.
+- Reuse `AppEnvironment.homeModel(for:)`, including its per-account cached snapshot, stale refresh and partial-error
+  preservation. JellyCore's pure `CarPlayHomeShelf` projects recent songs, mixes and favorites in that priority order,
+  removes empty shelves before clipping to the runtime section, row and image limits.
+- Own one `CarPlayHomeController` per connection. Observation follows auth and Home changes, updating only the
+  existing Home list's sections. Disconnect cancels presentation/selection tasks, without invalidating the shared
+  Home model or stopping the player. Session/lifetime guards reject old handlers and late results. Each image handler
+  captures its displayed entries, never an index into a newer feed; its completion is consumed exactly once.
+- Use native [`CPListImageRowItem`](https://developer.apple.com/documentation/carplay/cplistimagerowitem) cover rows.
+  iOS 26+ uses [`CPListImageRowItemCardElement`](https://developer.apple.com/documentation/carplay/cplistimagerowitemcardelement)
+  with titles; iOS 18–25 uses the legacy images/titles API, which is deprecated and no longer supported on 26+.
+  Covers load at the car display's scale and are updated asynchronously, using the phone's existing bounded decoded
+  cache through `ArtworkImageStore.uiImage`. Placeholder covers remain usable when an image is unavailable.
+- All system-facing CarPlay handlers are explicitly `@Sendable` and hop to the main actor. Extend the source-rule
+  test to `iOS/CarPlay`. The imported completion block lacks Sendable annotation; a locked, single-use wrapper
+  transfers its invocation to the selection task, including rejection, cancellation, empty and failure paths.
+
+### Consequences
+- Home has signed-out, loading, empty and retry states. Cached shelves remain playable during a failed refresh;
+  failed selections show a generic alert without disclosing server URLs or tokens. Opening Home never starts audio.
+- No custom Now Playing page or automatic push is added here (P4.5). Library/Playlists/Search content and resilience
+  testing of locked cold launches, network transitions and expired tokens remain P4.4–P4.6.
+- Hosted tests inspect actual list/card templates and invoke image handlers; package tests cover clipping and request
+  dispatch. Final device/server acceptance still needs the owner's CarPlay check, recorded in `PLAN.md`.

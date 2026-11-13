@@ -1,0 +1,254 @@
+import CarPlay
+import Foundation
+import JellyCore
+import Observation
+import Testing
+import UIKit
+@testable import JellyBeat
+
+private struct CarHomeStore: HomeSnapshotStore {
+    let value: HomeSnapshot?
+    func load() -> HomeSnapshot? { value }
+    func save(_ snapshot: HomeSnapshot) {}
+    func clear() {}
+}
+
+@MainActor @Observable private final class CarHomeAccount {
+    var session: UserSession?
+    init(_ session: UserSession?) { self.session = session }
+}
+
+@MainActor private final class CarHomeGate {
+    var pending: [CheckedContinuation<HomeLoadResult, any Error>] = []
+    func load() async throws -> HomeLoadResult {
+        if pending.count > 2 { return HomeLoadResult(snapshot: HomeSnapshot()) }
+        return try await withCheckedThrowingContinuation { pending.append($0) }
+    }
+}
+
+private final class SelectionCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func increment() { lock.withLock { count += 1 } }
+    var value: Int { lock.withLock { count } }
+}
+
+@MainActor private func carEventually(_ condition: () -> Bool) async -> Bool {
+    let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+    while !condition(), ContinuousClock.now < deadline { await Task.yield() }
+    return condition()
+}
+
+@MainActor private final class CarHomeFixture {
+    let account: CarHomeAccount
+    let template = CPListTemplate(title: "Home", sections: [])
+    let gate = CarHomeGate()
+    var models: [String: HomeModel] = [:]
+    var selections: [PlaybackRequest] = []
+    var errors: [String] = []
+    let track = Track(id: "song", title: "Song", artistName: "Artist", image: ImageRef(itemID: "cover"))
+
+    init(cached: Bool = true) throws {
+        account = CarHomeAccount(try Self.session("first"))
+        let snapshot = cached ? HomeSnapshot(recentlyPlayed: [track], favorites: [.track(track)],
+                                             mixes: [Artist(id: "artist", name: "Artist")], fetchedAt: Date()) : nil
+        models["first"] = HomeModel(store: CarHomeStore(value: snapshot), load: gate.load)
+    }
+
+    static func session(_ user: String) throws -> UserSession {
+        try JSONDecoder().decode(UserSession.self, from: Data("""
+        {"serverURL":"https://carplay.invalid","serverID":"fixture","userID":"\(user)","userName":"Fixture","accessToken":"fixture"}
+        """.utf8))
+    }
+
+    func controller(maximumRows: Int = CPListTemplate.maximumItemCount,
+                    artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage? = { _, _, _ in nil },
+                    play: CarPlayHomeController.Play? = nil) -> CarPlayHomeController {
+        CarPlayHomeController(template: template, maximumRows: maximumRows, session: { self.account.session },
+                              model: { self.models[$0.userID]! }, artwork: artwork,
+                              play: play ?? { request, _, isCurrent in
+                                  guard isCurrent() else { throw CancellationError() }
+                                  self.selections.append(request)
+                                  return true
+                              }, playbackError: { self.errors.append($0) })
+    }
+
+    func row(_ section: Int = 0) throws -> CPListImageRowItem {
+        try #require(template.sections[section].items.first as? CPListImageRowItem)
+    }
+}
+
+@MainActor @Suite struct CarPlayHomeControllerTests {
+    @Test func cachedShelvesAppearImmediatelyAndTapsPlayOnlyTheSelectedItem() async throws {
+        let fixture = try CarHomeFixture()
+        let controller = fixture.controller()
+        controller.start()
+        defer { controller.stop() }
+        #expect(fixture.template.sections.count == 3)
+        #expect(try fixture.row().text == "Recently Played")
+        #expect(try fixture.row(1).text == "Made for You")
+        #expect(try fixture.row(2).text == "Favorites")
+        #expect(fixture.selections.isEmpty, "displaying cached music must never start playback")
+        let row = try fixture.row()
+        let handler = try #require(row.listImageRowHandler)
+        let completed = SelectionCounter()
+        handler(row, 0) { completed.increment() }
+        #expect(await carEventually { completed.value == 1 })
+        guard case .track(let selected) = fixture.selections.first else { Issue.record("expected a song selection"); return }
+        #expect(selected == fixture.track)
+        handler(row, -1) { completed.increment() }
+        handler(row, 100) { completed.increment() }
+        #expect(await carEventually { completed.value == 3 })
+        #expect(fixture.selections.count == 1 && fixture.errors.isEmpty)
+    }
+
+    @Test func loadingFailureRetryAndSuccessfulEmptyHomeHaveDifferentStates() async throws {
+        let fixture = try CarHomeFixture(cached: false)
+        let controller = fixture.controller()
+        controller.start()
+        defer { controller.stop() }
+        #expect(fixture.template.emptyViewTitleVariants == ["Loading Home…"])
+        #expect(await carEventually { fixture.gate.pending.count == 1 })
+        fixture.gate.pending[0].resume(throwing: URLError(.notConnectedToInternet))
+        #expect(await carEventually {
+            fixture.template.trailingNavigationBarButtons.first?.title == "Retry" &&
+                fixture.template.emptyViewTitleVariants == ["Couldn't load Home"]
+        })
+        #expect(fixture.template.emptyViewTitleVariants == ["Couldn't load Home"])
+        controller.refresh()
+        #expect(await carEventually { fixture.gate.pending.count == 2 })
+        fixture.gate.pending[1].resume(returning: HomeLoadResult(snapshot: HomeSnapshot()))
+        #expect(await carEventually { fixture.template.emptyViewTitleVariants == ["Your music will appear here"] })
+        #expect(fixture.template.sections.isEmpty && fixture.template.trailingNavigationBarButtons.first?.title == "Refresh")
+        #expect(fixture.selections.isEmpty)
+    }
+
+    @Test func partialRefreshKeepsCachedMusicAndOffersRetryWithoutReplacingTheRoot() async throws {
+        let fixture = try CarHomeFixture()
+        let controller = fixture.controller(maximumRows: 2)
+        controller.start()
+        defer { controller.stop() }
+        #expect(fixture.template.sections.count == min(2, CPListTemplate.maximumItemCount))
+        controller.refresh()
+        #expect(await carEventually { fixture.gate.pending.count == 1 })
+        fixture.gate.pending[0].resume(returning: HomeLoadResult(snapshot: HomeSnapshot(), failedSections: [.recentlyPlayed, .mixes]))
+        #expect(await carEventually { fixture.template.trailingNavigationBarButtons.first?.title == "Retry" })
+        #expect(try fixture.row().text == "Recently Played")
+        let handler = try #require(fixture.row().listImageRowHandler)
+        let completed = SelectionCounter()
+        handler(try fixture.row(), 0) { completed.increment() }
+        #expect(await carEventually { completed.value == 1 })
+        #expect(fixture.selections.count == 1)
+    }
+
+    @Test func signOutClearsContentAndRejectsOldSelectionHandlersBeforeObservationCatchesUp() async throws {
+        let fixture = try CarHomeFixture()
+        let controller = fixture.controller()
+        controller.start()
+        defer { controller.stop() }
+        let row = try fixture.row()
+        let handler = try #require(row.listImageRowHandler)
+        fixture.account.session = nil
+        let completed = SelectionCounter()
+        handler(row, 0) { completed.increment() }
+        #expect(await carEventually { completed.value == 1 && fixture.template.sections.isEmpty })
+        #expect(fixture.selections.isEmpty)
+        #expect(fixture.template.emptyViewTitleVariants == ["Sign in to JellyBeat"])
+        #expect(fixture.template.trailingNavigationBarButtons.isEmpty)
+        fixture.models["second"] = HomeModel(store: CarHomeStore(value: HomeSnapshot(mixes: [Artist(id: "new", name: "New")], fetchedAt: Date()))) {
+            HomeLoadResult(snapshot: HomeSnapshot())
+        }
+        fixture.account.session = try CarHomeFixture.session("second")
+        #expect(await carEventually { fixture.template.sections.count == 1 })
+        #expect(try fixture.row().text == "Made for You")
+        handler(row, 0) { completed.increment() }
+        #expect(await carEventually { completed.value == 2 })
+        #expect(fixture.selections.isEmpty)
+    }
+
+    @Test func aDisconnectedSelectionFinishesButCannotPlayAfterItsLoadReturns() async throws {
+        let fixture = try CarHomeFixture()
+        var pending: CheckedContinuation<Void, Never>?
+        var played = false
+        let controller = fixture.controller(play: { _, _, isCurrent in
+            await withCheckedContinuation { pending = $0 }
+            guard isCurrent() else { throw CancellationError() }
+            played = true
+            return true
+        })
+        controller.start()
+        let row = try fixture.row()
+        let handler = try #require(row.listImageRowHandler)
+        let completed = SelectionCounter()
+        handler(row, 0) { completed.increment() }
+        #expect(await carEventually { pending != nil })
+        controller.stop()
+        pending?.resume()
+        #expect(await carEventually { completed.value == 1 })
+        #expect(!played && fixture.errors.isEmpty && fixture.template.sections.isEmpty)
+    }
+
+    @Test func failedPlaybackCompletesAndShowsAnActionableError() async throws {
+        let fixture = try CarHomeFixture()
+        let controller = fixture.controller(play: { _, _, _ in throw URLError(.notConnectedToInternet) })
+        controller.start()
+        defer { controller.stop() }
+        let row = try fixture.row()
+        let handler = try #require(row.listImageRowHandler)
+        let completed = SelectionCounter()
+        handler(row, 0) { completed.increment() }
+        #expect(await carEventually { completed.value == 1 })
+        #expect(fixture.errors == ["Couldn't play this selection. Check your connection and try again."])
+    }
+
+    @Test func aLateCoverCannotRepopulateADisconnectedOrChangedDisplay() async throws {
+        guard #available(iOS 26.0, *) else { return }
+        let fixture = try CarHomeFixture()
+        var pending: [CheckedContinuation<UIImage?, Never>] = []
+        let controller = fixture.controller(artwork: { _, _, _ in
+            await withCheckedContinuation { pending.append($0) }
+        })
+        controller.start()
+        let row = try fixture.row()
+        let placeholder = row.elements[0].image.pngData()
+        #expect(await carEventually { pending.count == 2 })
+        let requests = controller.artworkTasks
+        fixture.account.session = nil
+        #expect(await carEventually { fixture.template.sections.isEmpty })
+        let cover = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { context in
+            UIColor.red.setFill(); context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+        }
+        pending.forEach { $0.resume(returning: cover) }
+        for request in requests { await request.value }
+        controller.stop()
+        #expect(row.elements[0].image.pngData() == placeholder)
+        #expect(fixture.template.sections.isEmpty)
+    }
+
+    @Test func aLoadedCoverUpdatesTheCardAndAnOldRowKeepsItsOriginalSelectionAfterRefresh() async throws {
+        guard #available(iOS 26.0, *) else { return }
+        let fixture = try CarHomeFixture()
+        let cover = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { context in
+            UIColor.blue.setFill(); context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+        }
+        var widths: [Int] = []
+        let controller = fixture.controller(artwork: { _, _, width in widths.append(width); return cover })
+        controller.start()
+        defer { controller.stop() }
+        let row = try fixture.row()
+        for request in controller.artworkTasks { await request.value }
+        #expect(row.elements[0].image.pngData() == cover.pngData())
+        #expect(widths.count == 2 && widths.allSatisfy { $0 > 0 && $0 <= 1_600 })
+        let handler = try #require(row.listImageRowHandler)
+        controller.refresh()
+        #expect(await carEventually { fixture.gate.pending.count == 1 })
+        fixture.gate.pending[0].resume(returning: HomeLoadResult(snapshot: HomeSnapshot(
+            recentlyPlayed: [Track(id: "replacement", title: "New Song", artistName: "Artist")])))
+        #expect(await carEventually { (try? fixture.row().elements.first as? CPListImageRowItemCardElement)?.title == "New Song" })
+        let completed = SelectionCounter()
+        handler(row, 0) { completed.increment() }
+        #expect(await carEventually { completed.value == 1 })
+        guard case .track(let selected) = fixture.selections.first else { Issue.record("expected original song"); return }
+        #expect(selected.id == "song", "an old row must never use an index into the replacement snapshot")
+    }
+}

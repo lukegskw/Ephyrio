@@ -5,6 +5,11 @@ import UIKit
 /// Native CarPlay templates only. Each tab is a separate root, so CarPlay keeps its navigation stack when switching.
 @MainActor
 enum CarPlayTemplates {
+    static func home(in root: CPTemplate) -> CPListTemplate? {
+        if let bar = root as? CPTabBarTemplate { return bar.templates.first as? CPListTemplate }
+        return root as? CPListTemplate
+    }
+
     static func root(maximumTabCount: Int = CPTabBarTemplate.maximumTabCount) -> CPTemplate {
         let tabs = CarPlayTab.available(maximumCount: min(maximumTabCount, CPTabBarTemplate.maximumTabCount))
         // A system that offers no tabs still needs an immediate, valid root template.
