@@ -6,7 +6,7 @@ struct LaunchAnimationView: View {
     let finished: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @State private var started = Date()
+    @State private var clock = LaunchClock()
     @State private var isFinished = false
 
     private var reduceMotion: Bool {
@@ -30,7 +30,7 @@ struct LaunchAnimationView: View {
     var body: some View {
         let duration = LaunchChoreography.duration(reduceMotion: reduceMotion)
         TimelineView(.animation(paused: isFinished)) { context in
-            let time = frozenTime ?? context.date.timeIntervalSince(started)
+            let time = frozenTime ?? clock.advance(to: context.date)
             let pose = LaunchChoreography.pose(at: time, reduceMotion: reduceMotion)
             let beats = reduceMotion ? 0 : LaunchChoreography.beatsPassed(at: time)
             ZStack {
@@ -41,15 +41,17 @@ struct LaunchAnimationView: View {
             .ignoresSafeArea()
             .opacity(pose.opacity)
             .modifier(BeatHaptics(beats: beats))
+            .onChange(of: frozenTime == nil && time >= duration) { _, over in if over { finish() } }
         }
         .contentShape(Rectangle())
         .onTapGesture { if frozenTime == nil { finish() } }
         .task {
+            // The animation ends when its own time is up (see `LaunchClock`); this only guards against frames that never
+            // come, so the overlay cannot stay on top of the app for ever.
             guard frozenTime == nil else { return }
-            try? await Task.sleep(for: .seconds(duration))
+            try? await Task.sleep(for: .seconds(duration * 3 + 2))
             finish()
         }
-        .onAppear { started = Date() }
         // One element for assistive technology: the app name, so nothing reads the drawing piece by piece.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("JellyBeat")
