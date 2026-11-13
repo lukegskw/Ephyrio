@@ -126,6 +126,19 @@ schemes:
       targets:
         - JellyBeatTests-iOS
         - JellyBeatUITests-iOS
+  # Measure a first launch without LLDB or injected diagnostics. Keep Debug so StartupTrace still records the frames;
+  # the regular scheme keeps its debugger and diagnostics. No build-setting override: SwiftUI previews still work.
+  JellyBeat-iOS-Startup:
+    build:
+      targets:
+        JellyBeat-iOS: all
+    run:
+      config: Debug
+      debugEnabled: false
+      disableMainThreadChecker: true
+      disableThreadPerformanceChecker: true
+      enableGPUFrameCaptureMode: disabled
+      enableGPUValidationMode: false
   # Declared explicitly so the schemes are shared files: Xcode's automatic schemes are per-user and can disappear
   # (or stay hidden) after the project is regenerated on another machine.
   JellyBeat-tvOS:

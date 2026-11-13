@@ -21,6 +21,7 @@ Native Jellyfin music player for iOS, CarPlay, tvOS and macOS.
 - Progress notes say what was **not** verified, and are corrected when they turn out wrong.
 - Live tests against a real server are opt-in through environment variables (`JELLYBEAT_LIVE_URL`, and `JELLYBEAT_LIVE_COUNT_PLAYS=1` for the one that changes data) and need the owner to approve a Quick Connect code. Never put the URL, a username, a password or a token in a file or commit.
 - Do not use SwiftUI `Canvas` on the launch path: its first drawing after an installation stalls the main thread (ADR-015). Before and after changing anything drawn at start-up, time the frames of a fresh install (uninstall, install, launch; `Shared/StartupTrace.swift` is the DEBUG tool for it).
+- Measure device launch timing with `JellyBeat-iOS-Startup` (Debug, no debugger or injected diagnostics), or from the home screen. Record debugger-attached measurements separately: LLDB itself reproduced multi-second frame gaps on the owner's iPhone. Keep the normal scheme's debugger and SwiftUI previews enabled.
 - Do not log or print stream URLs: the access token is in the query (`StreamURLBuilder.redacted` hides it).
 
 ## Instruction files

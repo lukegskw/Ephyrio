@@ -2,7 +2,7 @@
 import Foundation
 import os
 
-/// DEBUG only. Prints, and appends to `Caches/startup-trace.log` in the app's container, how many milliseconds after the
+/// DEBUG only. Logs, and appends to `Caches/startup-trace.log` in the app's container, how many milliseconds after the
 /// **process started** each step of the launch happened, and every animation frame that came more than 100 ms late.
 ///
 /// It exists to find out what holds the launch animation back on the first launch after an installation (the owner saw
@@ -29,7 +29,6 @@ enum StartupTrace {
     static func log(_ event: String) {
         let since = processStart.map { Int((Date().timeIntervalSince1970 - $0) * 1000) } ?? -1
         let line = "[startup] \(since) ms since process start: \(event)"
-        print(line)
         logger.notice("\(line, privacy: .public)")
         append(line + "\n")
     }

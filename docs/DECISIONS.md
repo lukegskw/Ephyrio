@@ -93,7 +93,7 @@ Running on a device, using CarPlay and distributing the app need a paid Apple De
 
 ### Decision
 - Apple Developer **Team ID: `Q2U989KS97`** (not a secret). Set as `DEVELOPMENT_TEAM` in `project.yml`.
-- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10. **The owner enabled the CarPlay Audio App capability for `com.gigliodev.jellybeat` in the developer portal on 2026-11-12** (the entitlement is still not in `project.yml`: P4.7 adds it). **Status (owner report, 2026-11-11): approved, and the request was submitted with the correct bundle ID `com.gigliodev.jellybeat`.** (An earlier version of this ADR wrongly said it cited the old Biolume ID.) Still to do: enable the capability on the App ID, regenerate the profile, add the entitlement in `project.yml` (P4.7).
+- **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10 and **approved on 2026-11-11 for the correct bundle ID `com.gigliodev.jellybeat`**. The owner **enabled the capability for that App ID on 2026-11-12**. (An earlier version of this ADR wrongly said the request cited the old Biolume ID.) Still to do at **P4.1**: add the entitlement in `project.yml` so the simulator can discover the app, and refresh the provisioning profile for device signing. P4.7 is the real-car verification.
 
 ### Consequences
 - **Update 2026-11-12:** the entitlement is approved and the capability is enabled for the App ID, so the entitlement can go into `project.yml` at P4.1 (the CarPlay Simulator needs it in the built app). A build for a real device needs a provisioning profile that contains the capability: with automatic signing Xcode should refresh it; if signing fails, open Signing & Capabilities once.
@@ -312,14 +312,14 @@ The first logo (a glowing bell with equalizer-bar tentacles) was drawn for the o
 - C was the weakest (the bars read as teeth) and B is a good alternative; both stay in `docs/design/logo-options/` as history.
 
 ### Consequences
-- The launch animation (P3.10) draws this character, so it comes after this decision; it was not started.
+- The launch animation (P3.10, ADR-015) draws this character and follows this decision.
 - Not done: the tvOS layered icon (still missing, as before), checking legibility at 29 pt on a device, outlining the lockup text, and the trademark checks of ADR-006.
 - The PNGs were made with macOS QuickLook (`qlmanage -t -s <size>`) and a small CoreGraphics script that removes the alpha channel; there is no icon build script in the repo yet.
 
 ## ADR-015: The launch animation "in rhythm"
 
 **Date:** 2026-11-13
-**Status:** Accepted. **Open bug (2026-11-13):** on a real iPhone the first launch after an installation keeps the logo frozen for about 14 seconds before the animation starts (the second launch is fine). Not the `Canvas` stall described below (fixed). Diagnosis plan: `PLAN.md` 0.1, "What to do next", 1(A); the DEBUG tool is `Shared/StartupTrace.swift`.
+**Status:** Accepted. **Launch freeze closed by the owner (2026-11-13):** two fresh installs using `JellyBeat-iOS-Startup` worked and were accepted. The last fresh-install trace starts the animation at 481 ms and finishes at 1972 ms. The earlier multi-second freeze was reproduced with LLDB; standalone launch is smooth. Evidence and repeat steps: `PLAN.md` 0.1, "Launch timing"; the DEBUG tool is `Shared/StartupTrace.swift`.
 
 ### Context
 P3.10: a launch animation shared by iOS, tvOS and macOS. The owner chose, out of four ideas, "in rhythm" (a beat that fits the name JellyBeat), with no sound and with a light haptic on the phone.
@@ -335,4 +335,5 @@ P3.10: a launch animation shared by iOS, tvOS and macOS. The owner chose, out of
 ### Consequences
 - Changing the logo's drawing means running `swiftc scripts/render-launch-image.swift Shared/Launch/JellyfishMark.swift -o /tmp/render-launch-image && /tmp/render-launch-image` and committing the new PNGs.
 - The simulator caches a launch screen per app: after changing it, uninstall the app to see the new one.
-- Not verified: how it feels on a real iPhone and Apple TV, the macOS window (screenshots are not allowed in the agent's environment), iPad.
+- Measure device launch timing with the separate `JellyBeat-iOS-Startup` scheme (same Debug build, no LLDB or injected diagnostics), keeping the normal debugger and SwiftUI previews available. LLDB reproduced multi-second gaps on the owner's iPhone. Disabling the Debug dylib did not remove them and was not retained. An update over an existing installation does not prove a fresh install is fast; the owner closed that gap by deleting/reinstalling/opening twice and accepting the result (2026-11-13).
+- The owner confirmed the appearance and first-install timing on the real iPhone. Not verified: a standalone Release first install, a real Apple TV, the macOS window's visual feel, iPad, and haptics as an isolated check.
