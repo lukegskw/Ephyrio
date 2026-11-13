@@ -15,6 +15,7 @@ enum SendableClosureRule {
         "MPMediaItemArtwork(boundsSize", // artwork image requests, made from the lock screen's queue
         "pathUpdateHandler =",          // NWPathMonitor
         "listImageRowHandler =",        // CarPlay cover selections
+        ".handler =",                   // CarPlay list item selections
         "CPBarButton(",                 // CarPlay navigation actions
         "CPAlertAction(",               // CarPlay alert actions
     ]

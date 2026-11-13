@@ -453,3 +453,41 @@ A connected car display can outlive a phone view or an account, and its callback
 - Sections are clipped to the runtime limits in priority order, so on a display that allows fewer sections the last
   shelves are the ones dropped.
 
+## ADR-018: The CarPlay Library is read one page at a time and never exceeds the platform's row limit
+
+**Date:** 2026-11-13
+**Status:** Accepted
+
+### Context
+P4.4 shows the Library in the car. The owner's library has 108 artists, 619 albums and 7 752 songs; a car list may hold
+only `CPListTemplate.maximumItemCount` rows (it depends on the display), has no scrolling index we can drive, and must
+stay usable with a thumb or a knob.
+
+### Decision
+- **What is there:** the Library tab's root offers *Artists* and *Albums*. There is no Songs list (thousands of rows are not
+  usable while driving) and no A to Z index (the phone has it). An artist's page offers *Most Played* (their top songs,
+  `PlaybackRequest.artist`), *Start a Mix* (opens with their own song) and their albums; an album offers *Play Album*,
+  *Shuffle* and its songs, and a tap on a song starts the **whole album from that song** (`.tracks` with the album's
+  songs and the start index), not one song alone.
+- **Paging is a pure rule in JellyCore** (`CarPlayPaging`), tested without CarPlay: a list that fits the limit is one page
+  with no navigation rows; a longer one keeps two rows of the limit for *Previous Page* and *Next Page*, so a page and its
+  navigation rows never exceed the limit. A request for a page that does not exist falls on the nearest one that does.
+  Artists and Albums are server-paged (only the rows of the wanted page are requested; the first page is read with the
+  whole limit so a short list is one request and is trimmed when the list turns out to need pages); an artist's page and an
+  album's songs are small and are read whole and sliced.
+- **Reading is one closure** (`CarPlayLibrary.page(list, page, maximumItems)`), so the CarPlay controller is tested with a
+  fake server that answers in pages and that ignores cancellation like a real one.
+- **One controller per connection** (`CarPlayLibraryController`), as for Home: injected session/library/play/push closures,
+  a generation counter and a per-list revision so an old answer, an old cover or an old tap is dropped; an account change or
+  sign-out on the phone empties the pushed lists and returns to the root; a disconnect cancels the presentation work and
+  never touches the player; every handler is `@Sendable` and the imported completion block is called exactly once.
+  Playback goes through `AppEnvironment.play`, the phone's path.
+- **Covers** load after the rows are shown and are set on the item (`CPListItem.setImage`); rows without a cover (Play,
+  Shuffle, Mix, page rows) use a symbol.
+
+### Consequences
+- The Playlists and Search tabs remain empty roots; they are proposed as P4.8 and P4.9.
+- With a small `maximumItemCount` the 108 artists need many pages; an index by letter would help and is not built.
+- The artist drill-down the Home deliberately lacks exists here.
+- Not verified on a real display: how many rows it allows, and how the paging feels.
+

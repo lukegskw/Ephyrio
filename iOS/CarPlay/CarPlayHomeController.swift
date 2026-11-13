@@ -246,19 +246,3 @@ final class CarPlayHomeController {
         }
     }
 }
-
-/// CarPlay's imported completion is not Sendable. Transfer its sole invocation to the main-actor selection task;
-/// the lock consumes the block exactly once, including rejection/cancellation paths.
-private final class CarPlaySelectionCompletion: @unchecked Sendable {
-    private let lock = NSLock()
-    private var action: (() -> Void)?
-    init(_ action: @escaping () -> Void) { self.action = action }
-    func finish() {
-        let callback = lock.withLock {
-            let callback = action
-            action = nil
-            return callback
-        }
-        callback?()
-    }
-}

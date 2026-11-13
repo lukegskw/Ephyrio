@@ -10,6 +10,14 @@ enum CarPlayTemplates {
         return root as? CPListTemplate
     }
 
+    /// The root of one tab, whichever position the system's tab limit left it in.
+    static func tab(_ tab: CarPlayTab, in root: CPTemplate) -> CPListTemplate? {
+        guard let bar = root as? CPTabBarTemplate else { return nil }
+        return bar.templates.first { ($0.userInfo as? String) == tab.rawValue } as? CPListTemplate
+    }
+
+    static func library(in root: CPTemplate) -> CPListTemplate? { tab(.library, in: root) }
+
     static func root(maximumTabCount: Int = CPTabBarTemplate.maximumTabCount) -> CPTemplate {
         let tabs = CarPlayTab.available(maximumCount: min(maximumTabCount, CPTabBarTemplate.maximumTabCount))
         // A system that offers no tabs still needs an immediate, valid root template.
@@ -28,6 +36,7 @@ enum CarPlayTemplates {
         }
         let template = list(title: title)
         template.tabTitle = title
+        template.userInfo = tab.rawValue
         template.tabImage = UIImage(systemName: symbol)
         return template
     }

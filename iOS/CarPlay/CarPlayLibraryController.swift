@@ -1,0 +1,320 @@
+import CarPlay
+import JellyCore
+import Observation
+import UIKit
+
+/// The Library tab of one connected display: a root with Artists and Albums, and the lists pushed from it (an artist's page,
+/// an album's songs). Every list is read one page at a time (`CarPlayLibrary`), shows "Previous page" and "Next page" rows
+/// when it does not fit, and loads its covers afterwards. Disconnecting releases presentation work only: it never touches
+/// the player.
+@MainActor
+final class CarPlayLibraryController {
+    typealias Play = CarPlayHomeController.Play
+
+    /// One pushed list: its template and the work that fills it. A new request for the same list replaces the old one.
+    @MainActor private final class Presenter {
+        let list: CarPlayList
+        let template: CPListTemplate
+        let session: UserSession
+        let lifetime: Int
+        var revision = 0
+        var page = 0
+        var task: Task<Void, Never>?
+        var artworkTasks: [Task<Void, Never>] = []
+
+        init(list: CarPlayList, session: UserSession, lifetime: Int) {
+            self.list = list
+            self.session = session
+            self.lifetime = lifetime
+            template = CPListTemplate(title: list.title, sections: [])
+        }
+
+        func cancel() {
+            task?.cancel()
+            task = nil
+            artworkTasks.forEach { $0.cancel() }
+            artworkTasks.removeAll()
+        }
+    }
+
+    private let root: CPListTemplate
+    private let session: @MainActor () -> UserSession?
+    private let makeLibrary: @MainActor (UserSession) -> CarPlayLibrary
+    private let artwork: @MainActor (UserSession, ImageRef, Int) async -> UIImage?
+    private let play: Play
+    private let push: @MainActor (CPTemplate) -> Void
+    private let popToRoot: @MainActor () -> Void
+    private let playbackError: @MainActor (String) -> Void
+    private let maximumItems: Int
+    private let imageWidth: Int
+    private var active = false
+    private var generation = 0
+    private var observedSession: UserSession?
+    private var presenters: [Presenter] = []
+    private var playTask: Task<Void, Never>?
+    /// For tests: the lists pushed so far, in order.
+    private(set) var pushedTemplates: [CPListTemplate] = []
+
+    init(template: CPListTemplate, scale: CGFloat = 1,
+         maximumItems: Int = CPListTemplate.maximumItemCount,
+         session: @escaping @MainActor () -> UserSession?,
+         library: @escaping @MainActor (UserSession) -> CarPlayLibrary,
+         artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage?,
+         play: @escaping Play,
+         push: @escaping @MainActor (CPTemplate) -> Void = { _ in },
+         popToRoot: @escaping @MainActor () -> Void = {},
+         playbackError: @escaping @MainActor (String) -> Void = { _ in }) {
+        root = template
+        self.session = session
+        makeLibrary = library
+        self.artwork = artwork
+        self.play = play
+        self.push = push
+        self.popToRoot = popToRoot
+        self.playbackError = playbackError
+        self.maximumItems = max(1, min(maximumItems, CPListTemplate.maximumItemCount))
+        imageWidth = min(1_600, max(1, Int(ceil(CPListItem.maximumImageSize.width * max(scale, 1)))))
+    }
+
+    static func live(template: CPListTemplate, interfaceController: CPInterfaceController) -> CarPlayLibraryController {
+        let environment = AppEnvironment.shared
+        return Self(template: template, scale: interfaceController.carTraitCollection.displayScale,
+                    session: { environment.auth.session },
+                    library: { CarPlayLibrary.live(LibraryClient(session: $0, client: environment.client)) },
+                    artwork: { session, image, width in
+                        await environment.artworkStore(for: session).uiImage(for: image, width: width)
+                    }, play: { request, session, isCurrent in
+                        try await environment.play(request, for: session, isCurrent: isCurrent)
+                    }, push: { [weak interfaceController] template in
+                        interfaceController?.pushTemplate(template, animated: true, completion: nil)
+                    }, popToRoot: { [weak interfaceController] in
+                        interfaceController?.popToRootTemplate(animated: false, completion: nil)
+                    }, playbackError: { [weak interfaceController] message in
+                        let action = CPAlertAction(title: "OK", style: .default) { @Sendable [weak interfaceController] _ in
+                            Task { @MainActor in interfaceController?.dismissTemplate(animated: true, completion: nil) }
+                        }
+                        interfaceController?.presentTemplate(CPAlertTemplate(titleVariants: [message], actions: [action]),
+                                                             animated: true, completion: nil)
+                    })
+    }
+
+    // MARK: Lifetime
+
+    func start() {
+        guard !active else { return }
+        active = true
+        observeSession(force: true)
+    }
+
+    func stop() {
+        active = false
+        generation += 1
+        cancelAll()
+        observedSession = nil
+        root.updateSections([])
+    }
+
+    private func cancelAll() {
+        playTask?.cancel()
+        playTask = nil
+        presenters.forEach { $0.cancel() }
+        presenters.removeAll()
+    }
+
+    /// Follows the signed-in account: a new or ended account empties the lists that were pushed and returns to the root.
+    private func observeSession(force: Bool = false) {
+        guard active else { return }
+        let lifetime = generation
+        let current = withObservationTracking { session() } onChange: { @Sendable [weak self] in
+            Task { @MainActor in
+                guard let self, self.active, self.generation == lifetime else { return }
+                self.observeSession()
+            }
+        }
+        guard force || current != observedSession else { return }
+        let hadPushed = !presenters.isEmpty
+        generation += 1
+        cancelAll()
+        observedSession = current
+        if hadPushed { popToRoot() }
+        renderRoot()
+        observeSession()
+    }
+
+    private func isCurrent(_ expected: UserSession, lifetime: Int) -> Bool {
+        active && generation == lifetime && observedSession == expected && session() == expected
+    }
+
+    // MARK: Root
+
+    private func renderRoot() {
+        guard let session = observedSession else {
+            root.updateSections([])
+            root.emptyViewTitleVariants = ["Sign in to JellyBeat"]
+            root.emptyViewSubtitleVariants = ["Open JellyBeat on your iPhone to connect your server."]
+            return
+        }
+        let lifetime = generation
+        let entries: [(CarPlayList, String)] = [(.artists, "music.mic"), (.albums, "square.stack.fill")]
+        let items = entries.map { list, symbol in
+            let item = CPListItem(text: list.title, detailText: nil, image: CarPlayArtwork.placeholder(symbol: symbol),
+                                  accessoryImage: nil, accessoryType: .disclosureIndicator)
+            item.handler = { @Sendable [weak self] _, completion in
+                let completion = CarPlaySelectionCompletion(completion)
+                Task { @MainActor in
+                    self?.open(list, session: session, lifetime: lifetime)
+                    completion.finish()
+                }
+            }
+            return item
+        }
+        root.updateSections([CPListSection(items: items)])
+    }
+
+    // MARK: Pushed lists
+
+    private func open(_ list: CarPlayList, session: UserSession, lifetime: Int) {
+        guard isCurrent(session, lifetime: lifetime) else { return }
+        let presenter = Presenter(list: list, session: session, lifetime: lifetime)
+        presenters.append(presenter)
+        pushedTemplates.append(presenter.template)
+        push(presenter.template)
+        show(presenter, page: 0)
+    }
+
+    private func show(_ presenter: Presenter, page: Int) {
+        presenter.cancel()
+        presenter.revision += 1
+        presenter.page = page
+        let revision = presenter.revision
+        let template = presenter.template
+        template.updateSections([])
+        template.trailingNavigationBarButtons = []
+        template.emptyViewTitleVariants = ["Loading \(presenter.list.title)…"]
+        template.emptyViewSubtitleVariants = [""]
+        if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = true }
+        presenter.task = Task { [weak self, weak presenter] in
+            guard let self, let presenter else { return }
+            do {
+                let result = try await self.makeLibrary(presenter.session).page(presenter.list, page, self.maximumItems)
+                guard !Task.isCancelled, presenter.revision == revision,
+                      self.isCurrent(presenter.session, lifetime: presenter.lifetime) else { return }
+                self.render(result, in: presenter)
+            } catch is CancellationError {
+                // Another page, the account or a disconnected display owns this list now.
+            } catch {
+                guard !Task.isCancelled, presenter.revision == revision,
+                      self.isCurrent(presenter.session, lifetime: presenter.lifetime) else { return }
+                template.updateSections([])
+                template.emptyViewTitleVariants = ["Couldn't load \(presenter.list.title)"]
+                template.emptyViewSubtitleVariants = ["Check your connection and choose Retry."]
+                if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
+                let retry = CPBarButton(title: "Retry") { @Sendable [weak self, weak template] _ in
+                    Task { @MainActor in
+                        guard let self, let template else { return }
+                        self.retry(template)
+                    }
+                }
+                template.trailingNavigationBarButtons = [retry]
+            }
+        }
+    }
+
+    /// Loads the page that failed again (the "Retry" button of a list that could not be read).
+    func retry(_ template: CPListTemplate) {
+        guard active, let presenter = presenters.first(where: { $0.template === template }),
+              isCurrent(presenter.session, lifetime: presenter.lifetime) else { return }
+        show(presenter, page: presenter.page)
+    }
+
+    private func render(_ result: CarPlayListPage, in presenter: Presenter) {
+        let template = presenter.template
+        let revision = presenter.revision
+        presenter.artworkTasks.forEach { $0.cancel() }
+        presenter.artworkTasks.removeAll()
+        template.trailingNavigationBarButtons = []
+        if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
+        template.emptyViewTitleVariants = ["Nothing here yet"]
+        template.emptyViewSubtitleVariants = [""]
+        var items: [CPListItem] = []
+        if result.hasPrevious {
+            items.append(pageItem("Previous Page", result, symbol: "chevron.left", target: result.page - 1, presenter: presenter))
+        }
+        for row in result.rows { items.append(item(for: row, presenter: presenter, revision: revision)) }
+        if result.hasNext {
+            items.append(pageItem("Next Page", result, symbol: "chevron.right", target: result.page + 1, presenter: presenter))
+        }
+        template.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
+    }
+
+    private func pageItem(_ title: String, _ result: CarPlayListPage, symbol: String, target: Int, presenter: Presenter) -> CPListItem {
+        let item = CPListItem(text: title, detailText: "Page \(result.page + 1) of \(result.pageCount)",
+                              image: CarPlayArtwork.placeholder(symbol: symbol))
+        item.handler = { @Sendable [weak self, weak presenter] _, completion in
+            let completion = CarPlaySelectionCompletion(completion)
+            Task { @MainActor in
+                if let self, let presenter, self.isCurrent(presenter.session, lifetime: presenter.lifetime) {
+                    self.show(presenter, page: target)
+                }
+                completion.finish()
+            }
+        }
+        return item
+    }
+
+    private func item(for row: CarPlayRow, presenter: Presenter, revision: Int) -> CPListItem {
+        let opens: Bool
+        if case .open = row.action { opens = true } else { opens = false }
+        let item = CPListItem(text: row.title, detailText: row.subtitle,
+                              image: CarPlayArtwork.placeholder(symbol: row.symbol ?? "music.note"),
+                              accessoryImage: nil, accessoryType: opens ? .disclosureIndicator : .none)
+        let session = presenter.session
+        let lifetime = presenter.lifetime
+        let action = row.action
+        item.handler = { @Sendable [weak self] _, completion in
+            let completion = CarPlaySelectionCompletion(completion)
+            Task { @MainActor in
+                guard let self, self.isCurrent(session, lifetime: lifetime) else {
+                    completion.finish()
+                    return
+                }
+                switch action {
+                case .open(let list):
+                    self.open(list, session: session, lifetime: lifetime)
+                    completion.finish()
+                case .play(let request):
+                    self.select(request, session: session, lifetime: lifetime, completion: completion)
+                }
+            }
+        }
+        if let image = row.image {
+            presenter.artworkTasks.append(Task { [weak self, weak presenter, weak item, artwork, imageWidth] in
+                guard let cover = await artwork(session, image, imageWidth), !Task.isCancelled,
+                      let self, let presenter, let item,
+                      presenter.revision == revision, self.isCurrent(session, lifetime: lifetime) else { return }
+                item.setImage(cover)
+            })
+        }
+        return item
+    }
+
+    private func select(_ request: PlaybackRequest, session: UserSession, lifetime: Int, completion: CarPlaySelectionCompletion) {
+        playTask?.cancel()
+        let play = self.play
+        playTask = Task { [weak self] in
+            defer { completion.finish() }
+            do {
+                let played = try await play(request, session) { [weak self] in
+                    self?.isCurrent(session, lifetime: lifetime) == true && !Task.isCancelled
+                }
+                guard let self, self.isCurrent(session, lifetime: lifetime), !Task.isCancelled else { return }
+                if !played { self.playbackError("No songs available for this selection.") }
+            } catch is CancellationError {
+                // A newer selection, an account change or a disconnected display owns the player now.
+            } catch {
+                guard let self, self.isCurrent(session, lifetime: lifetime), !Task.isCancelled else { return }
+                self.playbackError("Couldn't play this selection. Check your connection and try again.")
+            }
+        }
+    }
+}
