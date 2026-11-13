@@ -26,6 +26,8 @@ import JellyCore
     for image in HomePreviewData.snapshot.recentlyPlayed.compactMap(\.image) {
         _ = await artwork.image(for: image, width: 600)
     }
+    // The host app may not have connected its window scene yet (a freshly cloned simulator): wait for it, outside the timing.
+    let scene = try await connectedWindowScene()
     var requestedNetwork = false
     let start = ContinuousClock.now
     let model = HomeModel(store: store) {
@@ -35,7 +37,6 @@ import JellyCore
     let controller = UIHostingController(rootView: HomeView(model: model, player: ShellPreview.player(queued: false),
                                                            isStartingPlayback: false, playbackError: nil, play: { _ in })
         .environment(\.artworkStore, artwork).jellyBeatTheme())
-    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
     let window = UIWindow(windowScene: scene)
     defer { window.isHidden = true }
     window.rootViewController = controller
@@ -52,3 +53,14 @@ import JellyCore
     print("Warm Home disk cache + first frame: \(elapsed)")
 }
 #endif
+
+/// Polls (no fixed sleep) until the host app has a window scene; fails after 10 seconds.
+@MainActor private func connectedWindowScene() async throws -> UIWindowScene {
+    let deadline = ContinuousClock.now + .seconds(10)
+    while ContinuousClock.now < deadline {
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first { return scene }
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
+                        "the host app never connected a window scene")
+}

@@ -437,3 +437,7 @@ A connected car display can outlive a phone view or an account, and its callback
   testing of locked cold launches, network transitions and expired tokens remain P4.4–P4.6.
 - Hosted tests inspect actual list/card templates and invoke image handlers; package tests cover clipping and request
   dispatch. Final device/server acceptance still needs the owner's CarPlay check, recorded in `PLAN.md`.
+- Owner check 2026-11-13: screenshots of the CarPlay Simulator show the tab bar and the three shelves with their covers
+  (Recently Played, Made for You, Favorites). The phone's Recently Added, Your artists and Explore your albums shelves are
+  intentionally absent from CarPlay Home (the plan lists recent, mixes and favorites); adding two of them is an open
+  question for the owner. Tapping to play and the failure alert are not yet confirmed on the device.
