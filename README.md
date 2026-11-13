@@ -7,7 +7,7 @@ Swift 6, SwiftUI, one shared Swift package (`Packages/JellyCore`).
 iOS has four tabs, a persistent mini-player, and Home carousels for listening history, new albums, favorites, artist mixes
 and random albums, with a cached snapshot for fast opening. Library browsing, detail screens, Search, Now Playing,
 context menus, Settings and the launch animation are implemented and owner-confirmed. CarPlay has a registered scene
-and an initial system template; its browsing/playback interface and the tvOS and Mac interfaces are next.
+and a native Home/Library/Playlists/Search tab bar; its content/playback interface and the tvOS and Mac interfaces are next.
 See `PLAN.md` ("0.1 Current state") for exactly
 where things stand and what to do next.
 
@@ -41,8 +41,8 @@ LLDB or injecting diagnostics, and keeps `Library/Caches/startup-trace.log` in t
 does not test that case. The owner confirmed two fresh installs with this scheme; see `PLAN.md` for the measurements.
 
 CarPlay on Xcode 27.2 uses a **physical iPhone connected by USB**. Build/run `JellyBeat-iOS-Startup` on the phone,
-select it in Device Hub, then choose **Device > CarPlay Simulator**. The initial JellyBeat screen is present;
-the tabs, browsing and playback actions follow in P4.2–P4.6. The virtual iPhone is not supported for CarPlay in this
+select it in Device Hub, then choose **Device > CarPlay Simulator**. The four tabs can be selected;
+their content, search and playback actions follow in the browsing/playback tasks. The virtual iPhone is not supported for CarPlay in this
 Xcode version (ADR-016).
 
 The iOS scheme also runs UI tests for navigation and the mini-player using a silent local backend, without a server or

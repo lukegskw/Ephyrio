@@ -357,11 +357,12 @@ and system templates in the same process. The phone must still launch normally.
   no delegate class**, letting SwiftUI install its own delegate. **Do not return `connectingSceneSession.configuration`:**
   it can already contain SwiftUI's `AppSceneDelegate`, which SwiftUI wraps again. That first implementation crashed
   the real hosted app with recursive `AppSceneDelegate.responds(to:)`/scene connection calls before any test could run.
-- The CarPlay delegate installs an initial `CPListTemplate` before its connection callback returns, as required by
+- The CarPlay delegate installs its root template before its connection callback returns, as required by
   [Apple's scene integration guide](https://developer.apple.com/documentation/carplay/displaying-content-in-carplay).
   It retains the interface controller while connected and releases it on disconnection. It creates no second player
   and does not stop playback or clear the phone queue when the display disconnects. No SwiftUI launch overlay is used
-  on the car display. Browsing and playback handlers remain P4.2–P4.6 and will use `AppEnvironment.shared`.
+  on the car display. P4.1 used an initial `CPListTemplate`; P4.2 replaces it with the native tab bar described below.
+  Browsing and playback handlers will use `AppEnvironment.shared`.
 
 ### Consequences
 - **Xcode 27.2:** Device Hub's CarPlay Simulator requires a **physical iPhone over USB**; the virtual iPhone and network
@@ -381,3 +382,19 @@ and system templates in the same process. The phone must still launch normally.
   of that simulator-only cost remains unknown: temporary probes removing the adaptor, simulated entitlement, or
   CarPlay manifest entry did not remove it. None of those probes or build overrides was retained. Do not confuse this
   measurement with a device freeze or claim it was fixed; a fresh physical reinstall after P4.1 was not measured.
+
+### P4.2: Tab bar and platform limits
+- The root is a `CPTabBarTemplate` with Home, Library, Playlists and Search in that priority order. Each is a distinct
+  `CPListTemplate`, created once per connection with its title and SF Symbol. The system manages each tab's navigation
+  hierarchy, as described in [Apple's tab-bar documentation](https://developer.apple.com/documentation/carplay/cptabbartemplate).
+  Selecting a tab does not rebuild the app's template graph.
+- `CarPlayTab` in JellyCore is a plain, UI-free destination policy. The iOS factory supplies the runtime
+  `CPTabBarTemplate.maximumTabCount`; a smaller capacity keeps the highest-priority destinations. A zero/invalid
+  capacity falls back to a single list root instead of constructing an empty tab bar. Titles, icons and framework
+  types remain in `iOS/CarPlay/CarPlayTemplates.swift`.
+- P4.2 provides navigation between the empty roots only. Home content is P4.3; library, playlist/search content and
+  playback follow in the browsing/playback tasks. The shell does not create services or another player.
+
+- The agent selected all four tabs and returned to Home on the USB-connected iPhone; the owner confirmed that all four
+  switch correctly (2026-11-13). The full iOS app suite passed 101/101 cases; the capacity mutation failed its package
+  test and 2 hosted tests before restoration. Populated navigation stacks and server-backed content remain future work.
