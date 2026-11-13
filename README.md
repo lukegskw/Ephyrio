@@ -8,7 +8,7 @@ iOS has four tabs, a persistent mini-player, and Home carousels for listening hi
 and random albums, with a cached snapshot for fast opening. Library browsing, detail screens, Search, Now Playing,
 context menus, Settings and the launch animation are implemented and owner-confirmed. CarPlay has a registered scene
 and a native Home/Library/Playlists/Search tab bar. CarPlay Home has the same six shelves as the phone's Home (recent music, recently added albums, favorites, your artists, mixes and random albums) with covers
-and shared playback; its Library/Playlists/Search content, Now Playing controls and the tvOS and Mac interfaces are next.
+and shared playback. Library, Now Playing and resilience are owner-confirmed. Playlists and Search are implemented, pending the owner's display checks; the real-car test follows. The tvOS and Mac interfaces are next.
 See `PLAN.md` ("0.1 Current state") for exactly
 where things stand and what to do next.
 
@@ -30,7 +30,7 @@ Quick Connect). Both `http://` and `https://` servers work.
 |---|---|
 | `PLAN.md` | Source of truth: scope, architecture, tasks, progress, current state and traps |
 | `CLAUDE.md` | Rules and the verification commands for agents |
-| `docs/DECISIONS.md` | Architecture decision records (ADR-001 to ADR-017) |
+| `docs/DECISIONS.md` | Architecture decision records (ADR-001 to ADR-022) |
 | `docs/design/` | HTML mockups for every platform and the logo (open `index-green.html`) |
 
 Tests against a real server are opt-in and need you to approve a Quick Connect code; see `PLAN.md` ("Live tests").
@@ -44,7 +44,9 @@ does not test that case. The owner confirmed two fresh installs with this scheme
 CarPlay on Xcode 27.2 uses a **physical iPhone connected by USB**. Build/run `JellyBeat-iOS-Startup` on the phone,
 select it in Device Hub, then choose **Device > CarPlay Simulator**. Home uses the signed-in account's cached feed,
 refreshes it when stale and starts songs, albums and artist mixes through the same player as the phone.
-The other three tabs remain placeholders. The virtual iPhone is not supported for CarPlay in this
+Library and Playlists use paged lists; Now Playing shares Shuffle/Repeat/Favorite and Up Next with the phone.
+Search > Search Music opens the native keyboard on **iOS 27+**, with results grouped by type after pressing Search.
+Apple permits search templates for audio apps starting at iOS 27; earlier releases direct search to the iPhone (ADR-022). The virtual iPhone is not supported for CarPlay in this
 Xcode version (ADR-016).
 
 The iOS scheme also runs UI tests for navigation and the mini-player using a silent local backend, without a server or

@@ -40,6 +40,7 @@ struct ShellPreview: View {
                 switch request {
                 case .track(let track): player.play([track])
                 case .album(let album): player.play(try await DetailPreviewData.provider.albumTracks(album))
+                case .playlist(let playlist): player.play(try await DetailPreviewData.provider.playlistTracks(playlist))
                 case .artist(let artist): player.play(try await DetailPreviewData.provider.artistContent(artist).topTracks)
                 case .artistMix(let artist):
                     // Like the real one: the artist's own song first, then the mix.

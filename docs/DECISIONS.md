@@ -568,3 +568,39 @@ page limits, Retry, artwork and the shared player.
 - Opening Playlists reads the first page but never starts audio. Songs are read in full before a playlist plays;
   offline playlist playback and playlist editing in the car remain outside this task.
 - Physical display/server acceptance remains the owner's check; the real-car test stays deferred to P4.7.
+
+## ADR-022: CarPlay Search opens a native keyboard on iOS 27, with bounded grouped results (P4.9)
+
+**Date:** 2026-11-13
+**Status:** Accepted
+
+### Context
+The owner approved filling Search before P4.7. The app supports iOS 18+, but search templates are governed by the app's
+entitlement, not just the SDK availability of the class. The current [CarPlay Developer Guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf)
+(2026-10-13, p. 15) permits the Search template for **audio apps only on iOS 27+**; using unsupported templates throws
+at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and Point of Interest roots, not Search.
+
+### Decision
+- Keep the Search tab's `CPListTemplate` root. Its Search Music row pushes `CPSearchTemplate` on iOS 27+.
+  On earlier systems the tab explains that search is available on the iPhone; no unsupported template is pushed.
+  CarPlay owns the keyboard and any vehicle restrictions on its availability.
+- Reuse `LibraryClient.search` (the same four concurrent queries as the phone, partial failures retained). The car owns
+  its query state so typing does not change the phone's search. Debounce text updates by 300 ms; the Search key asks
+  immediately and pushes a grouped results list. Inline keyboard results are flat, labelled by kind.
+- `CarPlaySearch.sections` in JellyCore projects Songs, Albums, Artists and Playlists. Empty groups are removed first,
+  then the section limit applies; distribute the total row allowance across the remaining groups before filling more
+  rows, so a small display can still offer different kinds. Read both list limits at runtime. Covers load asynchronously.
+- Every result starts the shared `AppEnvironment.play` path: one song, a whole album, an artist's most played songs,
+  or the whole playlist. Add `PlaybackRequest.playlist` to resolve playlists without a second dispatcher. Successful
+  starts open Now Playing; empty/failed starts show the existing generic alerts.
+- One controller per connection observes the session. A query revision and connection/account generation reject late
+  results, artwork and stale selections; all pending text and selection completions are consumed exactly once, including
+  superseding, sign-out and disconnect. Delegate methods are main-actor isolated by the SDK; closure handlers are
+  explicitly `@Sendable` and transfer only Sendable selection values to the main actor.
+
+### Consequences
+- Empty, failed and partial results have different states; failure and partial results offer Retry. No error displays
+  server URLs or tokens. Search does not create a player, alter the phone search, or clear it on disconnect.
+- Recent terms and dictation/Siri integration are not part of this task. The keyboard may be unavailable while driving.
+- Template unit tests cannot verify the actual keyboard/presentation on a car display. Device Hub acceptance and the
+  real-car test remain with the owner; P4.7 is deferred as requested.

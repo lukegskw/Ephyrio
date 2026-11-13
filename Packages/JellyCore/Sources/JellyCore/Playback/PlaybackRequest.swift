@@ -14,6 +14,7 @@ public enum EnqueueSource: Sendable {
 public enum PlaybackRequest: Sendable {
     case track(Track)
     case album(Album)
+    case playlist(Playlist)
     /// Plays the artist's most played songs (a car list has no artist page to open).
     case artist(Artist)
     case artistMix(Artist)
@@ -39,6 +40,7 @@ extension PlaybackRequest {
         switch self {
         case .track(let track): tracks = [track]
         case .album(let album): tracks = try await library.albumTracks(albumID: album.id)
+        case .playlist(let playlist): tracks = try await library.playlistTracks(playlistID: playlist.id)
         case .artist(let artist): tracks = try await library.artistTopTracks(artistID: artist.id, limit: 20)
         case .artistMix(let artist):
             async let mix = library.instantMix(itemID: artist.id)
@@ -68,7 +70,7 @@ extension PlaybackRequest {
         case .playNext: player.playNext(tracks)
         case .addToQueue: player.addToQueue(tracks)
         case .enqueue(_, let next): next ? player.playNext(tracks) : player.addToQueue(tracks)
-        case .track, .album, .artist, .artistMix, .artistRadio, .libraryTrack: player.play(tracks)
+        case .track, .album, .playlist, .artist, .artistMix, .artistRadio, .libraryTrack: player.play(tracks)
         }
         return true
     }

@@ -7,6 +7,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
     private var home: CarPlayHomeController?
     private var library: CarPlayLibraryController?
     private var playlists: CarPlayLibraryController?
+    private var search: CarPlaySearchController?
     private var nowPlaying: CarPlayNowPlayingController?
 
     func templateApplicationScene(
@@ -16,6 +17,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
         home?.stop()
         library?.stop()
         playlists?.stop()
+        search?.stop()
         nowPlaying?.stop()
         self.interfaceController = interfaceController
         // CarPlay requires a root template before this callback returns. The system manages each tab's navigation.
@@ -39,6 +41,10 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
                                                      interfaceController: interfaceController, nowPlaying: showNowPlaying)
             playlists?.start()
         }
+        if let template = CarPlayTemplates.tab(.search, in: root) {
+            search = CarPlaySearchController.live(template: template, interfaceController: interfaceController, nowPlaying: showNowPlaying)
+            search?.start()
+        }
     }
 
     func templateApplicationScene(
@@ -50,8 +56,10 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
         home = nil
         library?.stop()
         playlists?.stop()
+        search?.stop()
         library = nil
         playlists = nil
+        search = nil
         nowPlaying?.stop()
         nowPlaying = nil
         self.interfaceController = nil
