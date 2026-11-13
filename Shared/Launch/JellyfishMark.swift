@@ -48,23 +48,65 @@ struct LaunchPose: Equatable {
     static let rest = LaunchPose()
 }
 
-/// The happy jellyfish with headphones (ADR-014), drawn in code so it can move. Colours are the logo's own.
+/// The happy jellyfish with headphones (ADR-014), drawn with plain SwiftUI shapes so it can move. It is not a `Canvas`:
+/// the first use of a `Canvas` after an installation stalled the main thread for a third of a second or more in the
+/// simulator (any drawing at all, even one flat ellipse; found by timing the frames of a fresh install, see ADR-015), which froze the launch picture before
+/// the animation began. Plain shapes with gradients, strokes and blur do not. Colours are the logo's own.
 struct JellyfishMark: View {
     var pose: LaunchPose = .rest
 
+    /// Every shape is laid out in a 1024 by 1024 design space (the logo's), so the paths below use the logo's numbers.
+    private static let space: CGFloat = 1024
+    private static let pivot = UnitPoint(x: 512 / 1024, y: 540 / 1024)
+
     var body: some View {
-        Canvas { context, size in
-            let scale = size.width / LaunchLayout.canvasUnits.width
-            context.scaleBy(x: scale, y: scale)
-            // Design units: the mark starts at (170, 130); the padding is around it.
-            context.translateBy(x: LaunchLayout.paddingUnits - 170, y: LaunchLayout.paddingUnits - 130 - pose.lift)
-            Self.draw(pose, in: &context)
+        ZStack {
+            tentacles
+            Group {
+                BellShape().fill(Self.color(0x2bb673, 0.30 + 0.35 * pose.glow)).blur(radius: 26)
+                BellShape().fill(LinearGradient(colors: [Self.color(0x4fe09a), Self.color(0x0f7a45)],
+                                                startPoint: Self.unit(y: 205), endPoint: Self.unit(y: 598)))
+                HighlightShape().stroke(Color.white.opacity(0.4), style: StrokeStyle(lineWidth: 22, lineCap: .round))
+                FaceShape().stroke(Self.faceInk, style: StrokeStyle(lineWidth: 20, lineCap: .round))
+                CheeksShape().fill(Self.gold.opacity(0.5))
+            }
+            .scaleEffect(1 + pose.bell, anchor: Self.pivot)
+            headphones.scaleEffect(1 + pose.bell / 2, anchor: Self.pivot)
         }
-        .frame(width: LaunchLayout.canvasSize.width, height: LaunchLayout.canvasSize.height)
+        .frame(width: Self.space, height: Self.space)
+        // Design units -> the picture: the mark starts at (170, 130) and the padding surrounds it.
+        .offset(x: LaunchLayout.paddingUnits - 170, y: LaunchLayout.paddingUnits - 130 - pose.lift)
+        .frame(width: LaunchLayout.canvasUnits.width, height: LaunchLayout.canvasUnits.height, alignment: .topLeading)
+        .scaleEffect(LaunchLayout.scale, anchor: .topLeading)
+        .frame(width: LaunchLayout.canvasSize.width, height: LaunchLayout.canvasSize.height, alignment: .topLeading)
         .accessibilityHidden(true)
     }
 
-    // MARK: Colours (the logo's)
+    private var tentacles: some View {
+        ZStack {
+            ForEach(0..<4, id: \.self) { index in
+                TentacleShape(index: index, wave: pose.wave, phase: pose.phase)
+                    .stroke(LinearGradient(colors: [Self.color(0x2bb673), Self.color(0x2bb673, 0.35)],
+                                           startPoint: Self.unit(y: 565), endPoint: Self.unit(y: 725)),
+                            style: StrokeStyle(lineWidth: 34, lineCap: .round))
+            }
+        }
+    }
+
+    /// The headphones glow gold on the beat.
+    private var headphones: some View {
+        ZStack {
+            if pose.glow > 0 {
+                BandShape().stroke(Self.gold.opacity(0.9 * pose.glow), style: StrokeStyle(lineWidth: 40, lineCap: .round)).blur(radius: 18)
+                CupsShape().stroke(Self.gold.opacity(0.9 * pose.glow), lineWidth: 30).blur(radius: 18)
+            }
+            BandShape().stroke(Self.gold, style: StrokeStyle(lineWidth: 30, lineCap: .round))
+            CupsShape().fill(Self.cup)
+            CupsShape().stroke(Self.gold, lineWidth: 16)
+        }
+    }
+
+    private static func unit(y: CGFloat) -> UnitPoint { UnitPoint(x: 0.5, y: y / space) }
 
     private static func color(_ hex: UInt32, _ opacity: Double = 1) -> Color {
         Color(.sRGB, red: Double((hex >> 16) & 0xff) / 255, green: Double((hex >> 8) & 0xff) / 255,
@@ -73,10 +115,12 @@ struct JellyfishMark: View {
     private static let gold = color(0xe9c46a)
     private static let faceInk = color(0x0a3d23)
     private static let cup = color(0x1c211e)
+}
 
-    // MARK: Shapes (design units)
+// MARK: Shapes (the logo's design units; the rectangle they are given is not used)
 
-    private static var bellPath: Path {
+private struct BellShape: Shape {
+    func path(in rect: CGRect) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: 252, y: 520))
         path.addCurve(to: CGPoint(x: 512, y: 205), control1: CGPoint(x: 252, y: 320), control2: CGPoint(x: 372, y: 205))
@@ -90,96 +134,79 @@ struct JellyfishMark: View {
         path.closeSubpath()
         return path
     }
+}
 
-    private static var bandPath: Path {
+private struct HighlightShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 338, y: 400))
+        path.addCurve(to: CGPoint(x: 480, y: 276), control1: CGPoint(x: 362, y: 330), control2: CGPoint(x: 420, y: 290))
+        return path
+    }
+}
+
+private struct FaceShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 392, y: 430)); path.addQuadCurve(to: CGPoint(x: 452, y: 430), control: CGPoint(x: 422, y: 392))
+        path.move(to: CGPoint(x: 572, y: 430)); path.addQuadCurve(to: CGPoint(x: 632, y: 430), control: CGPoint(x: 602, y: 392))
+        path.move(to: CGPoint(x: 446, y: 478)); path.addQuadCurve(to: CGPoint(x: 578, y: 478), control: CGPoint(x: 512, y: 548))
+        return path
+    }
+}
+
+private struct CheeksShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for x in [372.0, 652.0] { path.addEllipse(in: CGRect(x: x - 28, y: 486 - 28, width: 56, height: 56)) }
+        return path
+    }
+}
+
+private struct BandShape: Shape {
+    func path(in rect: CGRect) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: 230, y: 480))
         path.addCurve(to: CGPoint(x: 794, y: 480), control1: CGPoint(x: 205, y: 62), control2: CGPoint(x: 819, y: 62))
         return path
     }
+}
 
-    /// The four tentacles, 42 % of their first length (ADR-014). `wave` bends them; 0 leaves them still.
-    private static func tentacle(_ index: Int, wave: Double, phase: Double) -> Path {
-        // start, then (control 1, control 2, end) per segment, as first drawn at full length.
-        let shapes: [[(Double, Double)]] = [
-            [(392, 565), (348, 650), (436, 710), (392, 790), (372, 828), (394, 850), (384, 880)],
-            [(472, 575), (436, 660), (508, 720), (472, 800), (456, 836), (476, 858), (468, 905)],
-            [(552, 575), (588, 660), (516, 720), (552, 800), (568, 836), (548, 858), (556, 905)],
-            [(632, 565), (676, 650), (588, 710), (632, 790), (652, 828), (630, 850), (640, 880)],
-        ]
+private struct CupsShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for x in [190.0, 748.0] { path.addRoundedRect(in: CGRect(x: x, y: 425, width: 86, height: 150), cornerSize: CGSize(width: 40, height: 40)) }
+        return path
+    }
+}
+
+/// One of the four tentacles, 42 % of their first length (ADR-014). `wave` bends it; 0 leaves it still.
+private struct TentacleShape: Shape {
+    let index: Int
+    let wave: Double
+    let phase: Double
+
+    // start, then (control 1, control 2, end) per segment, as first drawn at full length.
+    private static let shapes: [[(Double, Double)]] = [
+        [(392, 565), (348, 650), (436, 710), (392, 790), (372, 828), (394, 850), (384, 880)],
+        [(472, 575), (436, 660), (508, 720), (472, 800), (456, 836), (476, 858), (468, 905)],
+        [(552, 575), (588, 660), (516, 720), (552, 800), (568, 836), (548, 858), (556, 905)],
+        [(632, 565), (676, 650), (588, 710), (632, 790), (652, 828), (630, 850), (640, 880)],
+    ]
+
+    func path(in rect: CGRect) -> Path {
         func point(_ p: (Double, Double)) -> CGPoint {
             let y = 565 + (p.1 - 565) * 0.42
             let reach = (y - 565) / 143                     // 0 at the bell, 1 at the tip
             let x = p.0 + wave * 15 * sin(phase + y / 28 + Double(index) * 0.9) * reach
             return CGPoint(x: x, y: y)
         }
-        let points = shapes[index].map(point)
+        let points = Self.shapes[index].map(point)
         var path = Path()
         path.move(to: points[0])
         path.addCurve(to: points[3], control1: points[1], control2: points[2])
         path.addCurve(to: points[6], control1: points[4], control2: points[5])
         return path
-    }
-
-    private static func draw(_ pose: LaunchPose, in context: inout GraphicsContext) {
-        let pivot = CGPoint(x: 512, y: 540)
-        func scaled(_ factor: Double) -> CGAffineTransform {
-            CGAffineTransform(translationX: pivot.x, y: pivot.y).scaledBy(x: factor, y: factor).translatedBy(x: -pivot.x, y: -pivot.y)
-        }
-        let bellTransform = scaled(1 + pose.bell)
-        let phonesTransform = scaled(1 + pose.bell / 2)
-
-        // Tentacles first, so the bell covers where they start.
-        let tentacleShading = GraphicsContext.Shading.linearGradient(
-            Gradient(colors: [color(0x2bb673), color(0x2bb673, 0.35)]), startPoint: CGPoint(x: 0, y: 565), endPoint: CGPoint(x: 0, y: 725))
-        for index in 0..<4 {
-            context.stroke(tentacle(index, wave: pose.wave, phase: pose.phase), with: tentacleShading,
-                           style: StrokeStyle(lineWidth: 34, lineCap: .round))
-        }
-
-        // The glow behind the bell: always a little, more on the beat.
-        context.drawLayer { layer in
-            layer.addFilter(.blur(radius: 26))
-            layer.fill(bellPath.applying(bellTransform), with: .color(color(0x2bb673, 0.30 + 0.35 * pose.glow)))
-        }
-
-        let bell = bellPath.applying(bellTransform)
-        context.fill(bell, with: .linearGradient(Gradient(colors: [color(0x4fe09a), color(0x0f7a45)]),
-                                                  startPoint: CGPoint(x: 512, y: 205), endPoint: CGPoint(x: 512, y: 598)))
-
-        var highlight = Path()
-        highlight.move(to: CGPoint(x: 338, y: 400))
-        highlight.addCurve(to: CGPoint(x: 480, y: 276), control1: CGPoint(x: 362, y: 330), control2: CGPoint(x: 420, y: 290))
-        context.stroke(highlight.applying(bellTransform), with: .color(.white.opacity(0.4)),
-                       style: StrokeStyle(lineWidth: 22, lineCap: .round))
-
-        // The face.
-        var face = Path()
-        face.move(to: CGPoint(x: 392, y: 430)); face.addQuadCurve(to: CGPoint(x: 452, y: 430), control: CGPoint(x: 422, y: 392))
-        face.move(to: CGPoint(x: 572, y: 430)); face.addQuadCurve(to: CGPoint(x: 632, y: 430), control: CGPoint(x: 602, y: 392))
-        face.move(to: CGPoint(x: 446, y: 478)); face.addQuadCurve(to: CGPoint(x: 578, y: 478), control: CGPoint(x: 512, y: 548))
-        context.stroke(face.applying(bellTransform), with: .color(faceInk), style: StrokeStyle(lineWidth: 20, lineCap: .round))
-        for x in [372.0, 652.0] {
-            let cheek = Path(ellipseIn: CGRect(x: x - 28, y: 486 - 28, width: 56, height: 56)).applying(bellTransform)
-            context.fill(cheek, with: .color(gold.opacity(0.5)))
-        }
-
-        // Headphones: they glow gold on the beat.
-        let band = bandPath.applying(phonesTransform)
-        let cups = [CGRect(x: 190, y: 425, width: 86, height: 150), CGRect(x: 748, y: 425, width: 86, height: 150)]
-            .map { Path(roundedRect: $0, cornerRadius: 40).applying(phonesTransform) }
-        if pose.glow > 0 {
-            context.drawLayer { layer in
-                layer.addFilter(.blur(radius: 18))
-                layer.stroke(band, with: .color(gold.opacity(0.9 * pose.glow)), style: StrokeStyle(lineWidth: 40, lineCap: .round))
-                for path in cups { layer.stroke(path, with: .color(gold.opacity(0.9 * pose.glow)), style: StrokeStyle(lineWidth: 30)) }
-            }
-        }
-        context.stroke(band, with: .color(gold), style: StrokeStyle(lineWidth: 30, lineCap: .round))
-        for path in cups {
-            context.fill(path, with: .color(cup))
-            context.stroke(path, with: .color(gold), style: StrokeStyle(lineWidth: 16))
-        }
     }
 }
 
