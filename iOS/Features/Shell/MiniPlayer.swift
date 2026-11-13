@@ -5,7 +5,7 @@ import JellyCore
 struct MiniPlayer: View {
     let player: PlayerEngine
     var onOpen: () -> Void = {}
-    /// Called after the user swiped the player away to the left or the right.
+    /// Called after the user swiped the player away to the left or the right (the shell stops the music).
     var onDismiss: () -> Void = {}
 
     @State private var dragX: CGFloat = 0
@@ -86,7 +86,7 @@ struct MiniPlayer: View {
             )
             .accessibilityElement(children: .contain)
             .accessibilityAction(named: "Open Now Playing", onOpen)
-            .accessibilityAction(named: "Hide player") { onDismiss() }
+            .accessibilityAction(named: "Stop and close player") { onDismiss() }
             .accessibilityIdentifier("miniPlayer")
         }
     }

@@ -24,9 +24,6 @@ struct AppShell: View {
     @State private var isSigningOut = false
     @State private var showsNowPlaying = false
     @State private var showsSettings = false
-    /// The user swiped the mini-player away to see more of the screen; music goes on. It comes back by itself when
-    /// something new is started, and from the account menu.
-    @State private var miniPlayerHidden = false
     @State private var coverPlaylistSource: PlaylistSource?
     @State private var homePath = NavigationPath()
     @State private var searchPath = NavigationPath()
@@ -102,8 +99,7 @@ struct AppShell: View {
         .environment(\.itemActions, itemActions)
         .environment(\.favoriteStore, favorites)
         .onDisappear { loadTask?.cancel() }
-        .onChange(of: player.currentTrack == nil) { _, empty in if empty { miniPlayerHidden = false } }
-        .animation(.snappy, value: miniPlayerHidden)
+        .animation(.snappy, value: player.currentTrack == nil)
     }
 
     /// DEBUG only: `--start-tab library` opens the preview shell on that tab (for screenshots and UI tests).
@@ -144,9 +140,6 @@ struct AppShell: View {
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             Menu {
-                                if miniPlayerHidden && player.currentTrack != nil {
-                                    Button("Show player", systemImage: "music.note") { miniPlayerHidden = false }
-                                }
                                 Button("Settings", systemImage: "gearshape") { showsSettings = true }
                                 Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { beginSignOut() }
                             } label: {
@@ -158,8 +151,9 @@ struct AppShell: View {
                         }
                     }
             }
-            if player.currentTrack != nil && !miniPlayerHidden {
-                MiniPlayer(player: player, onOpen: { showsNowPlaying = true }, onDismiss: { miniPlayerHidden = true })
+            if player.currentTrack != nil {
+                // Swiping the mini-player away stops the music and empties the queue; with nothing queued it is gone.
+                MiniPlayer(player: player, onOpen: { showsNowPlaying = true }, onDismiss: { player.stop() })
                     .transition(.opacity)
                     .padding(.horizontal, 8)
                     .padding(.bottom, 6)
@@ -229,7 +223,6 @@ struct AppShell: View {
 
     /// Not gated by `isLoading`: adding to the queue should work while something else is loading.
     private func enqueue(_ source: EnqueueSource, next: Bool) {
-        if player.currentTrack == nil { miniPlayerHidden = false }       // with nothing playing, queueing starts the music
         Task { @MainActor in
             do {
                 let added = try await play(.enqueue(source, next: next))
@@ -244,7 +237,6 @@ struct AppShell: View {
 
     private func startPlayback(_ request: PlaybackRequest) {
         guard !isLoading else { return }
-        miniPlayerHidden = false          // starting something new brings the player back
         isLoading = true
         loadError = nil
         loadTask = Task { @MainActor in

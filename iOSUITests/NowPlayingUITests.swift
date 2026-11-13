@@ -157,29 +157,27 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["miniPlayer.title"].waitForExistence(timeout: 5), "and show the mini-player again")
     }
 
-    /// Swiping the mini-player sideways puts it away; music goes on; starting something brings it back.
-    func testSwipingTheMiniPlayerAwayHidesItAndStartingMusicBringsItBack() {
+    /// Swiping the mini-player sideways stops the music and closes it; playing something brings a player back.
+    func testSwipingTheMiniPlayerAwayStopsTheMusicAndClosesIt() {
         let app = launch()
-        XCTAssertEqual(app.buttons["miniPlayer.playPause"].label, "Pause")
+        XCTAssertEqual(app.buttons["miniPlayer.playPause"].label, "Pause", "something is playing")
         app.otherElements["miniPlayer"].swipeLeft()
-        XCTAssertTrue(app.otherElements["miniPlayer"].waitForNonExistence(timeout: 5), "swiping left puts the player away")
+        XCTAssertTrue(app.otherElements["miniPlayer"].waitForNonExistence(timeout: 5), "swiping left closes the player")
+        // It only goes away because the queue was emptied: nothing is left to control.
+        XCTAssertFalse(app.buttons["miniPlayer.playPause"].exists)
+        XCTAssertFalse(app.staticTexts["miniPlayer.title"].exists)
 
-        // The account menu offers it back, and it is still playing (the button says Pause).
-        app.buttons["Account"].tap()
-        XCTAssertTrue(app.buttons["Show player"].waitForExistence(timeout: 3))
-        app.buttons["Show player"].tap()
-        XCTAssertTrue(app.otherElements["miniPlayer"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["miniPlayer.playPause"].label, "Pause", "hiding the player does not stop the music")
-
-        app.otherElements["miniPlayer"].swipeRight()
-        XCTAssertTrue(app.otherElements["miniPlayer"].waitForNonExistence(timeout: 5), "swiping right works too")
-        // Starting a song from the library brings the player back by itself.
+        // Starting a song brings a player back, playing the new song.
         app.buttons["library.segment.tracks"].tap()
         let song = app.buttons["library.row.track-t3"]
         XCTAssertTrue(song.waitForExistence(timeout: 8))
         song.tap()
         XCTAssertTrue(app.otherElements["miniPlayer"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["miniPlayer.title"].wait(for: \.label, toEqual: "3 Song 3", timeout: 5))
+        XCTAssertEqual(app.buttons["miniPlayer.playPause"].label, "Pause")
+
+        app.otherElements["miniPlayer"].swipeRight()
+        XCTAssertTrue(app.otherElements["miniPlayer"].waitForNonExistence(timeout: 5), "swiping right works too")
     }
 
     func testASmallSwipeOnTheMiniPlayerSpringsBackAndATapStillOpensThePlayer() {
