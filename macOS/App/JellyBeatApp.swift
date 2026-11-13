@@ -6,6 +6,7 @@ struct JellyBeatApp: App {
         WindowGroup {
             HelloView()
                 .frame(minWidth: 480, minHeight: 320)
+                .launchAnimation()
         }
     }
 }

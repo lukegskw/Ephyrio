@@ -20,7 +20,15 @@ struct ShellPreview: View {
         _search = State(initialValue: SearchPreviewData.model())
     }
 
+    /// The launch animation is off in the preview shell (UI tests would wait for it) unless a test asks for it.
+    private static var showsLaunchAnimation: Bool { ProcessInfo.processInfo.arguments.contains("--show-launch-animation") }
+
     var body: some View {
+        content.launchAnimation(enabled: Self.showsLaunchAnimation)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if signedOut {
             Text("Signed out").jellyBeatTheme()
         } else {

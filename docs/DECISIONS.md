@@ -315,3 +315,24 @@ The first logo (a glowing bell with equalizer-bar tentacles) was drawn for the o
 - The launch animation (P3.10) draws this character, so it comes after this decision; it was not started.
 - Not done: the tvOS layered icon (still missing, as before), checking legibility at 29 pt on a device, outlining the lockup text, and the trademark checks of ADR-006.
 - The PNGs were made with macOS QuickLook (`qlmanage -t -s <size>`) and a small CoreGraphics script that removes the alpha channel; there is no icon build script in the repo yet.
+
+## ADR-015: The launch animation "in rhythm"
+
+**Date:** 2026-11-13
+**Status:** Accepted
+
+### Context
+P3.10: a launch animation shared by iOS, tvOS and macOS. The owner chose, out of four ideas, "in rhythm" (a beat that fits the name JellyBeat), with no sound and with a light haptic on the phone.
+
+### Decision
+- **What it shows (1.4 s):** the jellyfish pulses three times on the beat (0.20, 0.60 and 1.00 s): the bell swells, the headphones glow gold and a small music note rises from an earcup each time; the tentacles sway; on the third beat the overlay fades and the app shows through. No sound. On iOS a light tap on the first two beats and a medium one on the third (`sensoryFeedback`, which follows the system's haptics setting); tvOS and macOS have none.
+- **The first frame is the launch screen.** The system shows `UILaunchScreen` (iOS and tvOS): the jellyfish at rest, centred on graphite (`LaunchMark` image + `LaunchBackground` colour in the asset catalogs). The picture is **rendered from the same drawing code** the animation uses (`Shared/Launch/JellyfishMark.swift`, `scripts/render-launch-image.swift`), and a hosted test compares the file with a live render, so a change to the drawing that forgets to render the file again fails a test. Measured in the simulators with the app paused at launch: the launch screen and the first frame differ by 0.26 of 255 on iPhone and 0.14 on Apple TV (a frame mid-animation differs by 7.6).
+- **A pure function of time.** `LaunchChoreography.pose(at:reduceMotion:)` returns what the character is doing; the view only draws it. Tested: the first frame equals the rest pose, at most 1.5 s (0.8 s without motion), the app stays hidden until the third beat, opacity never rises again, pulses sit on the beats, at most three haptic taps.
+- **Behaviour:** drawn over the whole app while it loads (nothing waits for it); a tap skips it; once per process (`LaunchAnimation.hasPlayed`), so coming back from the background never replays it; Reduce Motion shows the still picture and fades it in 0.6 s with no notes and no haptics; assistive technology gets one element, "JellyBeat". The macOS app has no system launch screen, so there it only appears in the window.
+- **DEBUG switches** for tests and screenshots: `--show-launch-animation` (the preview shell hides it otherwise), `--force-reduce-motion`, `--freeze-launch-animation <seconds>` (holds one moment for a screenshot).
+- No animation library: plain SwiftUI (`Canvas`, `TimelineView`).
+
+### Consequences
+- Changing the logo's drawing means running `swiftc scripts/render-launch-image.swift Shared/Launch/JellyfishMark.swift -o /tmp/render-launch-image && /tmp/render-launch-image` and committing the new PNGs.
+- The simulator caches a launch screen per app: after changing it, uninstall the app to see the new one.
+- Not verified: how it feels on a real iPhone and Apple TV, the macOS window (screenshots are not allowed in the agent's environment), iPad.
