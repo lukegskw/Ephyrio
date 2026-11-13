@@ -604,3 +604,33 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
 - Recent terms and dictation/Siri integration are not part of this task. The keyboard may be unavailable while driving.
 - Template unit tests cannot verify the actual keyboard/presentation on a car display. Device Hub acceptance and the
   real-car test remain with the owner; P4.7 is deferred as requested.
+
+### P4.9 follow-up: vehicle keyboard restrictions (2026-11-13)
+- The same [Apple guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf), p. 51, explains that
+  cars may restrict the keyboard and shorten lists while driving; iOS enforces these restrictions automatically.
+  Restrictions come from the vehicle and are not a universal speed threshold. Observe `CPSessionConfiguration`,
+  not GPS or an inferred moving/stationary state.
+- `CarPlaySceneDelegate` retains a configuration per connection, reads the initial limits and forwards changes to
+  Search. It removes the delegate on disconnect and rejects callbacks from an old configuration.
+- While `.keyboard` is restricted, Search hides Search Music, says Keyboard unavailable, and rejects old keyboard
+  entry taps/text/submit callbacks. If the native keyboard is on top, return to the Search root. Complete its pending
+  callback once with no inline rows; a query already started can still fill the grouped results.
+- Search Results remains accessible after a query, including during restrictions. Existing result selections, an
+  authorized playback start and audio already playing are not cancelled by a restriction change. Removing the limit
+  restores Search Music without clearing results. iOS handles any additional list shortening itself.
+- No Siri/voice search fallback exists yet (Phase 7). Thus a vehicle that blocks its keyboard prevents new typed
+  searches; Home, Library, Playlists and already found Search Results remain the available browsing routes.
+- **Agent check on the signed physical iPhone (iPhone 16 Pro Max, iOS 27.2, USB, Device Hub):** installed the updated
+  Debug build over the existing app, without LLDB. In Full mode, Search Music opened the native keyboard and a typed
+  query returned real server results. Changing User Interface to Limited while the keyboard was open returned to
+  Search with Keyboard unavailable and Search Results. Results opened with covers; tapping a song opened Now Playing
+  and its timer advanced. Returning to Full preserved playback (timer advanced from 0:03 to 0:24); the entry Search Music
+  reappeared alongside Search Results. The test song was paused at that point. The Playlists tab also loaded real
+  playlists with covers/counts and a 35-song playlist's Play Playlist, Shuffle and songs. Further playlist visual tests
+  were left to the owner at their request.
+- This used the simulator's **Limited/Full** signal through a real iPhone; no actual moving car or head unit was tested.
+  P4.7 remains deferred. The exact restriction timing and list truncation on the owner's vehicle remain unverified.
+- Final checks for this follow-up: iOS app **145/145** (87 hosted + 58 UI), macOS package **479/479**, signed-device,
+  tvOS and macOS builds passed. The full iOS package run encountered CoreAudio output startup error 35 in two existing
+  real-audio tests; after restarting that simulator, the isolated RealPlaybackTests run passed **3/3** in 13.9 s.
+  The full package was not repeated; no assertions or audio implementation were changed.

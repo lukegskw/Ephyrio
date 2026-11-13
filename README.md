@@ -46,7 +46,9 @@ select it in Device Hub, then choose **Device > CarPlay Simulator**. Home uses t
 refreshes it when stale and starts songs, albums and artist mixes through the same player as the phone.
 Library and Playlists use paged lists; Now Playing shares Shuffle/Repeat/Favorite and Up Next with the phone.
 Search > Search Music opens the native keyboard on **iOS 27+**, with results grouped by type after pressing Search.
-Apple permits search templates for audio apps starting at iOS 27; earlier releases direct search to the iPhone (ADR-022). The virtual iPhone is not supported for CarPlay in this
+Apple permits search templates for audio apps starting at iOS 27; earlier releases direct search to the iPhone (ADR-022).
+When the vehicle restricts the keyboard, new text entry is unavailable; existing Search Results remain playable.
+The app observes these changes and restores text entry when permitted. Voice/Siri search is not implemented yet. The virtual iPhone is not supported for CarPlay in this
 Xcode version (ADR-016).
 
 The iOS scheme also runs UI tests for navigation and the mini-player using a silent local backend, without a server or

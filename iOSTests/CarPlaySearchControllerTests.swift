@@ -68,7 +68,7 @@ private actor SearchProbe {
                                 play: play ?? { request, _, isCurrent in
                                     guard isCurrent() else { throw CancellationError() }
                                     self.requests.append(request); return true
-                                }, push: { self.pushed.append($0) }, popToRoot: { self.popped += 1 },
+                                }, push: { self.pushed.append($0) }, popToRoot: { self.popped += 1; self.pushed.removeAll() },
                                 isTop: { self.pushed.last === $0 }, nowPlaying: { self.shown += 1 }, playbackError: { self.errors.append($0) })
     }
 
@@ -287,6 +287,90 @@ private actor SearchProbe {
         fixture.type("music", into: controller)
         #expect(await searchEventually { fixture.answers.count == 1 && fixture.answers[0].first?.image === cover })
         #expect(await searchEventually { fixture.items(controller.resultsTemplate).first?.image === cover })
+    }
+
+    @Test func vehicleKeyboardLimitsBlockNewQueriesAndOldEntryTapsUntilTheLimitIsLifted() async throws {
+        let fixture = SearchFixture()
+        let probe = SearchProbe()
+        let controller = fixture.controller(search: { _, term in try await probe.fetch(term) })
+        controller.start()
+        defer { controller.stop() }
+        let oldEntry = try #require(fixture.items(fixture.root).first)
+        controller.updateVehicleLimits([.keyboard, .lists])
+        #expect(fixture.root.sections.isEmpty && fixture.root.emptyViewTitleVariants == ["Keyboard unavailable"])
+        var completed = 0
+        oldEntry.handler?(oldEntry) { completed += 1 }
+        #expect(await searchEventually { completed == 1 })
+        fixture.type("blocked", into: controller)
+        controller.searchTemplateSearchButtonPressed(controller.searchTemplate)
+        #expect(fixture.pushed.isEmpty && fixture.answers.count == 1 && fixture.answers[0].isEmpty)
+        #expect(await probe.terms.isEmpty)
+        controller.updateVehicleLimits(.lists) // a shortened list does not itself prohibit typing
+        #expect(fixture.items(fixture.root).map(\.text) == ["Search Music"])
+        fixture.type("allowed", into: controller)
+        #expect(await searchEventually { fixture.answers.count == 2 && fixture.answers[1].count == 4 })
+        #expect(await probe.terms == ["allowed"])
+        controller.updateVehicleLimits(.keyboard)
+        fixture.account.session = nil
+        #expect(await searchEventually { fixture.root.emptyViewTitleVariants == ["Sign in to JellyBeat"] })
+        controller.stop()
+        controller.updateVehicleLimits([])
+        #expect(fixture.root.sections.isEmpty)
+    }
+
+    @Test func restrictingAnOpenKeyboardFinishesItsCallbackOnceAndKeepsTheSearchResultsPlayable() async throws {
+        let fixture = SearchFixture()
+        let gate = SearchGate()
+        let controller = fixture.controller(search: { _, _ in await gate.wait() })
+        controller.start()
+        defer { controller.stop() }
+        fixture.tap(try #require(fixture.items(fixture.root).first))
+        #expect(await searchEventually { fixture.pushed.last === controller.searchTemplate })
+        fixture.type("parked query", into: controller)
+        #expect(await searchEventuallyAsync { await gate.waiting })
+        controller.updateVehicleLimits([.keyboard, .lists])
+        #expect(fixture.popped == 1 && fixture.answers.count == 1 && fixture.answers[0].isEmpty)
+        #expect(fixture.items(fixture.root).map(\.text) == ["Search Results"])
+        controller.updateVehicleLimits(.keyboard)
+        #expect(fixture.popped == 1, "repeated restricted notifications do not pop other screens")
+        fixture.type("blocked query", into: controller)
+        #expect(fixture.answers.count == 2 && fixture.answers[1].isEmpty)
+        await gate.release(SearchFixture.results)
+        #expect(await searchEventually { fixture.items(controller.resultsTemplate).count == 4 })
+        #expect(fixture.answers.count == 2, "the pending native callback was already completed when restricted")
+        fixture.tap(try #require(fixture.items(fixture.root).first))
+        #expect(await searchEventually { fixture.pushed.last === controller.resultsTemplate })
+        fixture.tap(try #require(fixture.items(controller.resultsTemplate).first))
+        #expect(await searchEventually { fixture.requests.count == 1 && fixture.shown == 1 })
+        #expect(fixture.errors.isEmpty)
+        controller.updateVehicleLimits([])
+        #expect(fixture.items(fixture.root).map(\.text) == ["Search Music", "Search Results"])
+        #expect(fixture.items(controller.resultsTemplate).count == 4, "lifting the restriction keeps the results")
+    }
+
+    @Test func vehicleRestrictionsDoNotCancelAnAuthorizedPlaybackSelectionOrPopItsResults() async throws {
+        let fixture = SearchFixture()
+        let gate = SearchGate()
+        let controller = fixture.controller(play: { request, _, isCurrent in
+            _ = await gate.wait()
+            guard isCurrent() else { throw CancellationError() }
+            fixture.requests.append(request)
+            return true
+        })
+        controller.start()
+        defer { controller.stop() }
+        fixture.type("music", into: controller)
+        #expect(await searchEventually { fixture.answers.count == 1 })
+        fixture.tap(try #require(fixture.items(fixture.root).first { $0.text == "Search Results" }))
+        #expect(await searchEventually { fixture.pushed.last === controller.resultsTemplate })
+        var completed = 0
+        controller.searchTemplate(controller.searchTemplate, selectedResult: fixture.answers[0][0]) { completed += 1 }
+        #expect(await searchEventuallyAsync { await gate.waiting })
+        controller.updateVehicleLimits(.keyboard)
+        #expect(fixture.popped == 0 && fixture.pushed.last === controller.resultsTemplate)
+        await gate.release(SearchResults())
+        #expect(await searchEventually { completed == 1 && fixture.shown == 1 && fixture.requests.count == 1 })
+        #expect(fixture.errors.isEmpty)
     }
 
 }

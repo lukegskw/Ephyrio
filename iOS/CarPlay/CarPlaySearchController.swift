@@ -57,6 +57,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
     private var artworkTasks: [Task<Void, Never>] = []
     private var pending: Completion?
     private var hasPushed = false
+    private var keyboardLimited = false
 
     static var systemSupportsSearch: Bool {
         if #available(iOS 27.0, *) { return true }
@@ -196,22 +197,63 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
             return
         }
         let lifetime = generation
-        let item = CPListItem(text: "Search Music", detailText: "Songs, albums, artists and playlists",
-                              image: CarPlayArtwork.placeholder(symbol: "magnifyingglass"),
-                              accessoryImage: nil, accessoryType: .disclosureIndicator)
-        item.handler = { @Sendable [weak self] _, completion in
-            let completion = CarPlaySelectionCompletion(completion)
-            Task { @MainActor in
-                defer { completion.finish() }
-                guard let self, self.isCurrent(session, lifetime: lifetime) else { return }
-                self.present(self.searchTemplate)
+        var items: [CPListItem] = []
+        if !keyboardLimited {
+            let item = CPListItem(text: "Search Music", detailText: "Songs, albums, artists and playlists",
+                                  image: CarPlayArtwork.placeholder(symbol: "magnifyingglass"),
+                                  accessoryImage: nil, accessoryType: .disclosureIndicator)
+            item.handler = { @Sendable [weak self] _, completion in
+                let completion = CarPlaySelectionCompletion(completion)
+                Task { @MainActor in
+                    defer { completion.finish() }
+                    guard let self, self.isCurrent(session, lifetime: lifetime) else { return }
+                    self.present(self.searchTemplate)
+                }
+            }
+            items.append(item)
+        }
+        if !query.isEmpty {
+            let item = CPListItem(text: "Search Results", detailText: query,
+                                  image: CarPlayArtwork.placeholder(symbol: "music.note.list"),
+                                  accessoryImage: nil, accessoryType: .disclosureIndicator)
+            item.handler = { @Sendable [weak self] _, completion in
+                let completion = CarPlaySelectionCompletion(completion)
+                Task { @MainActor in
+                    defer { completion.finish() }
+                    guard let self, self.isCurrent(session, lifetime: lifetime), !self.query.isEmpty else { return }
+                    self.present(self.resultsTemplate)
+                }
+            }
+            items.append(item)
+        }
+        root.emptyViewTitleVariants = [keyboardLimited ? "Keyboard unavailable" : "Search your music"]
+        root.emptyViewSubtitleVariants = [keyboardLimited
+            ? "New searches are unavailable. Use Home, Library or Playlists."
+            : "Find songs, albums, artists and playlists."]
+        root.updateSections(items.isEmpty ? [] : [CPListSection(items: Array(items.prefix(maximumItems)),
+                                                              header: keyboardLimited ? "Keyboard unavailable" : nil,
+                                                              sectionIndexTitle: nil)])
+    }
+
+    /// Vehicle restrictions, not speed or GPS, decide whether text entry is available. iOS itself enforces keyboard
+    /// and list limits. Keep existing results and playback usable when the keyboard is taken away.
+    func updateVehicleLimits(_ limits: CPLimitableUserInterface) {
+        guard active else { return }
+        let wasLimited = keyboardLimited
+        keyboardLimited = limits.contains(.keyboard)
+        if keyboardLimited {
+            pending?.finish([])
+            pending = nil
+            if !wasLimited, isTop(searchTemplate) {
+                popToRoot()
+                hasPushed = false
             }
         }
-        root.updateSections([CPListSection(items: [item])])
+        renderRoot()
     }
 
     private func present(_ template: CPTemplate) {
-        guard !isTop(template) else { return }
+        guard !(template === searchTemplate && keyboardLimited), !isTop(template) else { return }
         hasPushed = true
         push(template)
     }
@@ -220,7 +262,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
 
     func searchTemplate(_ searchTemplate: CPSearchTemplate, updatedSearchText text: String,
                         completionHandler: @escaping ([CPListItem]) -> Void) {
-        guard searchTemplate === self.searchTemplate, supportsSearch, active,
+        guard searchTemplate === self.searchTemplate, supportsSearch, !keyboardLimited, active,
               let session = observedSession, self.session() == session else { completionHandler([]); return }
         load(text, session: session, after: debounce, completion: Completion(completionHandler))
     }
@@ -233,7 +275,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
     }
 
     func searchTemplateSearchButtonPressed(_ searchTemplate: CPSearchTemplate) {
-        guard searchTemplate === self.searchTemplate, supportsSearch, active,
+        guard searchTemplate === self.searchTemplate, supportsSearch, !keyboardLimited, active,
               let session = observedSession, self.session() == session, !query.isEmpty else { return }
         // Submit immediately, including when the debounce has not elapsed. Keep the pending system completion.
         let completion = pending
@@ -250,6 +292,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
     private func load(_ text: String, session: UserSession, after delay: Duration, completion: Completion?) {
         cancel()
         query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        renderRoot()
         pending = completion
         resultsTemplate.updateSections([])
         resultsTemplate.trailingNavigationBarButtons = []

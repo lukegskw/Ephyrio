@@ -2,8 +2,9 @@ import CarPlay
 
 /// The system owns the CarPlay window. Present only CarPlay templates, never the phone's SwiftUI launch overlay.
 @MainActor
-final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
+final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, CPSessionConfigurationDelegate {
     private(set) var interfaceController: CPInterfaceController?
+    private var sessionConfiguration: CPSessionConfiguration?
     private var home: CarPlayHomeController?
     private var library: CarPlayLibraryController?
     private var playlists: CarPlayLibraryController?
@@ -14,6 +15,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
         _ templateApplicationScene: CPTemplateApplicationScene,
         didConnect interfaceController: CPInterfaceController
     ) {
+        sessionConfiguration?.delegate = nil
         home?.stop()
         library?.stop()
         playlists?.stop()
@@ -23,6 +25,8 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
         // CarPlay requires a root template before this callback returns. The system manages each tab's navigation.
         let root = CarPlayTemplates.root()
         interfaceController.setRootTemplate(root, animated: false, completion: nil)
+        let configuration = CPSessionConfiguration(delegate: self)
+        sessionConfiguration = configuration
         let screen = CarPlayNowPlayingController.live(interfaceController: interfaceController)
         nowPlaying = screen
         screen.start()
@@ -44,6 +48,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
         if let template = CarPlayTemplates.tab(.search, in: root) {
             search = CarPlaySearchController.live(template: template, interfaceController: interfaceController, nowPlaying: showNowPlaying)
             search?.start()
+            search?.updateVehicleLimits(configuration.limitedUserInterfaces)
         }
     }
 
@@ -52,6 +57,8 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
         didDisconnectInterfaceController interfaceController: CPInterfaceController
     ) {
         guard self.interfaceController === interfaceController else { return }
+        sessionConfiguration?.delegate = nil
+        sessionConfiguration = nil
         home?.stop()
         home = nil
         library?.stop()
@@ -64,5 +71,11 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
         nowPlaying = nil
         self.interfaceController = nil
         // Disconnecting the display must not stop audio or empty the shared player's queue on the phone.
+    }
+
+    func sessionConfiguration(_ sessionConfiguration: CPSessionConfiguration,
+                              limitedUserInterfacesChanged limitedUserInterfaces: CPLimitableUserInterface) {
+        guard self.sessionConfiguration === sessionConfiguration else { return }
+        search?.updateVehicleLimits(limitedUserInterfaces)
     }
 }
