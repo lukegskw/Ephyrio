@@ -142,6 +142,10 @@ final class AppEnvironment {
     }
 
     private init() {
+        #if DEBUG
+        StartupTrace.log("AppEnvironment init begins")
+        defer { StartupTrace.log("AppEnvironment init ends") }
+        #endif
         let store = KeychainSecretStore()
         // If the Keychain cannot supply a persisted device id, fall back to a temporary one so the app still runs.
         let client = (try? DeviceIdentity.clientInfo(store: store))

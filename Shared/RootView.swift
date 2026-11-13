@@ -16,6 +16,9 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        #if DEBUG
+        let _ = StartupTrace.rootBody()
+        #endif
         Group {
             if let session = auth.session {
                 #if os(iOS)

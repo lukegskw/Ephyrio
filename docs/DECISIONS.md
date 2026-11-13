@@ -96,8 +96,8 @@ Running on a device, using CarPlay and distributing the app need a paid Apple De
 - **CarPlay Audio** entitlement (`com.apple.developer.carplay-audio`) was requested on 2026-11-10. **The owner enabled the CarPlay Audio App capability for `com.gigliodev.jellybeat` in the developer portal on 2026-11-12** (the entitlement is still not in `project.yml`: P4.7 adds it). **Status (owner report, 2026-11-11): approved, and the request was submitted with the correct bundle ID `com.gigliodev.jellybeat`.** (An earlier version of this ADR wrongly said it cited the old Biolume ID.) Still to do: enable the capability on the App ID, regenerate the profile, add the entitlement in `project.yml` (P4.7).
 
 ### Consequences
-- Until approval, CarPlay is developed and tested only in the CarPlay Simulator (P4.1-P4.6). Do not add the entitlement to a build that is signed for a real device before approval: signing fails without it in the provisioning profile.
-- When approved: enable the CarPlay Audio capability for the App ID, regenerate the provisioning profile, add the entitlement to the iOS target in `project.yml` and unblock P4.7.
+- **Update 2026-11-12:** the entitlement is approved and the capability is enabled for the App ID, so the entitlement can go into `project.yml` at P4.1 (the CarPlay Simulator needs it in the built app). A build for a real device needs a provisioning profile that contains the capability: with automatic signing Xcode should refresh it; if signing fails, open Signing & Capabilities once.
+- (Before approval the rule was: do not add the entitlement to a build signed for a real device, because signing fails without it in the profile; it no longer applies.)
 
 ## ADR-006: Rename the app from Biolume to JellyBeat
 
@@ -319,7 +319,7 @@ The first logo (a glowing bell with equalizer-bar tentacles) was drawn for the o
 ## ADR-015: The launch animation "in rhythm"
 
 **Date:** 2026-11-13
-**Status:** Accepted
+**Status:** Accepted. **Open bug (2026-11-13):** on a real iPhone the first launch after an installation keeps the logo frozen for about 14 seconds before the animation starts (the second launch is fine). Not the `Canvas` stall described below (fixed). Diagnosis plan: `PLAN.md` 0.1, "What to do next", 1(A); the DEBUG tool is `Shared/StartupTrace.swift`.
 
 ### Context
 P3.10: a launch animation shared by iOS, tvOS and macOS. The owner chose, out of four ideas, "in rhythm" (a beat that fits the name JellyBeat), with no sound and with a light haptic on the phone.

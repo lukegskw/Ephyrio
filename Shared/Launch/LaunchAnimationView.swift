@@ -31,6 +31,9 @@ struct LaunchAnimationView: View {
         let duration = LaunchChoreography.duration(reduceMotion: reduceMotion)
         TimelineView(.animation(paused: isFinished)) { context in
             let time = frozenTime ?? clock.advance(to: context.date)
+            #if DEBUG
+            let _ = StartupTrace.frame()
+            #endif
             let pose = LaunchChoreography.pose(at: time, reduceMotion: reduceMotion)
             let beats = reduceMotion ? 0 : LaunchChoreography.beatsPassed(at: time)
             ZStack {
@@ -44,6 +47,9 @@ struct LaunchAnimationView: View {
             .onChange(of: frozenTime == nil && time >= duration) { _, over in if over { finish() } }
         }
         .contentShape(Rectangle())
+        #if DEBUG
+        .onAppear { StartupTrace.log("launch animation appears (first frame being drawn)") }
+        #endif
         .onTapGesture { if frozenTime == nil { finish() } }
         .task {
             // The animation ends when its own time is up (see `LaunchClock`); this only guards against frames that never
@@ -79,6 +85,9 @@ struct LaunchAnimationView: View {
 
     private func finish() {
         guard !isFinished else { return }
+        #if DEBUG
+        StartupTrace.log("launch animation finished")
+        #endif
         isFinished = true
         finished()
     }
