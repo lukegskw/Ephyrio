@@ -46,6 +46,7 @@ private final class SelectionCounter: @unchecked Sendable {
     var models: [String: HomeModel] = [:]
     var selections: [PlaybackRequest] = []
     var errors: [String] = []
+    var nowPlayingShown = 0
     let track = Track(id: "song", title: "Song", artistName: "Artist", image: ImageRef(itemID: "cover"))
 
     init(cached: Bool = true, snapshot custom: HomeSnapshot? = nil) throws {
@@ -70,7 +71,7 @@ private final class SelectionCounter: @unchecked Sendable {
                                   guard isCurrent() else { throw CancellationError() }
                                   self.selections.append(request)
                                   return true
-                              }, playbackError: { self.errors.append($0) })
+                              }, playbackError: { self.errors.append($0) }, nowPlaying: { self.nowPlayingShown += 1 })
     }
 
     func row(_ section: Int = 0) throws -> CPListImageRowItem {
@@ -137,6 +138,28 @@ private final class SelectionCounter: @unchecked Sendable {
         }
         let expected = ["album", "album", "album", "artist", "mix", "track"]
         #expect(kinds.sorted() == expected, "saw \(kinds)")
+    }
+
+    @Test func nowPlayingOpensOnlyWhenTheSelectionReallyStartedMusic() async throws {
+        let fixture = try CarHomeFixture()
+        var started = true
+        let controller = fixture.controller(play: { request, _, isCurrent in
+            guard isCurrent() else { throw CancellationError() }
+            return started
+        })
+        controller.start()
+        defer { controller.stop() }
+        let row = try fixture.row()
+        let handler = try #require(row.listImageRowHandler)
+        let first = SelectionCounter()
+        handler(row, 0) { first.increment() }
+        #expect(await carEventually { first.value == 1 })
+        #expect(fixture.nowPlayingShown == 1, "music started: show Now Playing")
+        started = false
+        let second = SelectionCounter()
+        handler(row, 0) { second.increment() }
+        #expect(await carEventually { second.value == 1 && fixture.errors.count == 1 })
+        #expect(fixture.nowPlayingShown == 1, "nothing started: stay on the list and say so")
     }
 
     @Test func loadingFailureRetryAndSuccessfulEmptyHomeHaveDifferentStates() async throws {

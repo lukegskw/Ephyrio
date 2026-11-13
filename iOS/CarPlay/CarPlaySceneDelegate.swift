@@ -6,6 +6,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
     private(set) var interfaceController: CPInterfaceController?
     private var home: CarPlayHomeController?
     private var library: CarPlayLibraryController?
+    private var nowPlaying: CarPlayNowPlayingController?
 
     func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
@@ -13,16 +14,22 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
     ) {
         home?.stop()
         library?.stop()
+        nowPlaying?.stop()
         self.interfaceController = interfaceController
         // CarPlay requires a root template before this callback returns. The system manages each tab's navigation.
         let root = CarPlayTemplates.root()
         interfaceController.setRootTemplate(root, animated: false, completion: nil)
+        let screen = CarPlayNowPlayingController.live(interfaceController: interfaceController)
+        nowPlaying = screen
+        screen.start()
+        // Music started from the car shows Now Playing.
+        let showNowPlaying: @MainActor () -> Void = { [weak screen] in screen?.present() }
         if let template = CarPlayTemplates.home(in: root) {
-            home = CarPlayHomeController.live(template: template, interfaceController: interfaceController)
+            home = CarPlayHomeController.live(template: template, interfaceController: interfaceController, nowPlaying: showNowPlaying)
             home?.start()
         }
         if let template = CarPlayTemplates.library(in: root) {
-            library = CarPlayLibraryController.live(template: template, interfaceController: interfaceController)
+            library = CarPlayLibraryController.live(template: template, interfaceController: interfaceController, nowPlaying: showNowPlaying)
             library?.start()
         }
     }
@@ -36,6 +43,8 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
         home = nil
         library?.stop()
         library = nil
+        nowPlaying?.stop()
+        nowPlaying = nil
         self.interfaceController = nil
         // Disconnecting the display must not stop audio or empty the shared player's queue on the phone.
     }

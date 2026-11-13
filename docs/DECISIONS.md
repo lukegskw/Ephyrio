@@ -491,3 +491,39 @@ stay usable with a thumb or a knob.
 - The artist drill-down the Home deliberately lacks exists here.
 - Not verified on a real display: how many rows it allows, and how the paging feels.
 
+## ADR-019: CarPlay Now Playing: image buttons, an Up Next list by queue entry, and opening it when music starts
+
+**Date:** 2026-11-13
+**Status:** Accepted
+
+### Context
+P4.5 needs the car's Now Playing screen with shuffle, repeat and favorite, an "Up Next" list bound to the queue, and for it
+to open when music starts from the car. The system already draws Now Playing from the information `NowPlayingService`
+publishes to `MPNowPlayingInfoCenter`.
+
+### Decision
+- **Buttons are `CPNowPlayingImageButton`s, at most three** (the template allows five): Shuffle, Repeat and Favorite. The
+  SDK documents that the system Shuffle and Repeat buttons take their selected state from what the app reports (the
+  remote command center, which `RemoteCommandService` does not use for shuffle or repeat) and that only custom image
+  buttons can show a custom selected state. Image buttons let the state come straight from `PlayerEngine`, where it can be
+  tested: selected when shuffled / repeating, `repeat.1` for repeat-one, a filled heart for a favorite, disabled when
+  nothing plays. The button list is rebuilt from `withObservationTracking` on the player, so the car follows the phone.
+  Repeat cycles through `RepeatMode.cycled` (off, all, one), shared with the phone.
+- **Favorite asks the server first** (`AppEnvironment.setFavorite`); the heart changes when the queue does, as on the phone.
+- **Up Next** is a pushed `CPListTemplate` built by the pure `CarPlayUpNext.rows` (the entries after the current one, at
+  most the display's list limit). A tap jumps to the **entry's queue id**, looked up when the row is tapped, so a queue that
+  changed since the list was built never starts the wrong song; an entry that is gone is ignored. After a jump the list
+  pops back to Now Playing.
+- **Opening:** Home and Library selections call `present()` only when the request really started music; it pushes
+  `CPNowPlayingTemplate.shared` unless it is already on top. A failed or empty selection shows the alert and stays on the
+  list.
+- **Lifetime:** one controller per connection, started and stopped by the scene delegate (the template's observer and
+  buttons are removed on disconnect); it never owns the player or stops it. The observer protocol is Objective-C and its
+  callbacks are not main-actor isolated, so the callback is `nonisolated` and hops to the main actor. Handlers are
+  `@Sendable` and the source-rule scan watches `CPNowPlayingImageButton(`.
+
+### Consequences
+- The album/artist button, a Now Playing mode and Shuffle/Repeat on the lock screen (remote commands) are not built.
+- Image buttons are recoloured by the system (the SDK asks for dark glyphs); how a selected one looks, and the timing of
+  the automatic opening, are for the owner to see on the display.
+

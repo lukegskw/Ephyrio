@@ -111,6 +111,7 @@ private final class FakeCarLibrary: @unchecked Sendable {
     let server = FakeCarLibrary()
     var selections: [PlaybackRequest] = []
     var errors: [String] = []
+    var nowPlayingShown = 0
     var pushed: [CPTemplate] = []
     var poppedToRoot = 0
 
@@ -130,7 +131,7 @@ private final class FakeCarLibrary: @unchecked Sendable {
                                      return true
                                  },
                                  push: { self.pushed.append($0) }, popToRoot: { self.poppedToRoot += 1 },
-                                 playbackError: { self.errors.append($0) })
+                                 playbackError: { self.errors.append($0) }, nowPlaying: { self.nowPlayingShown += 1 })
     }
 
     func items(of template: CPListTemplate) -> [CPListItem] {
@@ -237,6 +238,7 @@ private final class FakeCarLibrary: @unchecked Sendable {
             return
         }
         #expect(queue.count == 3 && start == 2 && !shuffled)
+        #expect(fixture.nowPlayingShown == 1, "starting an album from the car shows Now Playing")
     }
 
     @Test func aPlayRowStartsItsRequestAndAnEmptyOrFailedStartShowsAnAlert() async throws {
@@ -268,6 +270,7 @@ private final class FakeCarLibrary: @unchecked Sendable {
         let second = fixture.tap(mostPlayed)
         #expect(await libEventually { second.value == 1 && fixture.errors.count == 1 })
         #expect(fixture.errors.first == "No songs available for this selection.")
+        #expect(fixture.nowPlayingShown == 1, "only the start that worked opened Now Playing")
         let third = fixture.tap(mostPlayed)
         #expect(await libEventually { third.value == 1 && fixture.errors.count == 2 })
         #expect(fixture.errors.last?.hasPrefix("Couldn't play") == true)

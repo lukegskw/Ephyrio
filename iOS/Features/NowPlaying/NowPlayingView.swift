@@ -127,7 +127,7 @@ struct NowPlayingView: View {
             control("forward.fill", label: "Next track", id: "nowPlaying.next", size: 30,
                     disabled: player.queueState.indexAfterCurrent(automatic: false) == nil) { player.next() }
             control(player.repeatMode == .one ? "repeat.1" : "repeat", label: "Repeat", value: repeatValue, id: "nowPlaying.repeat",
-                    tint: player.repeatMode == .off ? Theme.text : Theme.accent) { player.setRepeat(nextRepeat) }
+                    tint: player.repeatMode == .off ? Theme.text : Theme.accent) { player.setRepeat(player.repeatMode.cycled) }
         }
         .padding(.horizontal, 16)
     }
@@ -168,10 +168,6 @@ struct NowPlayingView: View {
 
     private var repeatValue: String {
         switch player.repeatMode { case .off: "Off"; case .all: "All"; case .one: "One" }
-    }
-    /// Off, then the whole queue, then the current track, then off again.
-    private var nextRepeat: RepeatMode {
-        switch player.repeatMode { case .off: .all; case .all: .one; case .one: .off }
     }
 }
 

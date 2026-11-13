@@ -14,6 +14,7 @@ final class CarPlayHomeController {
     private let artwork: @MainActor (UserSession, ImageRef, Int) async -> UIImage?
     private let play: Play
     private let playbackError: @MainActor (String) -> Void
+    private let nowPlaying: @MainActor () -> Void
     private let maximumSections: Int
     private let maximumRows: Int
     private let maximumImages: Int
@@ -34,13 +35,15 @@ final class CarPlayHomeController {
          session: @escaping @MainActor () -> UserSession?,
          model: @escaping @MainActor (UserSession) -> HomeModel,
          artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage?,
-         play: @escaping Play, playbackError: @escaping @MainActor (String) -> Void = { _ in }) {
+         play: @escaping Play, playbackError: @escaping @MainActor (String) -> Void = { _ in },
+         nowPlaying: @escaping @MainActor () -> Void = {}) {
         self.template = template
         self.session = session
         self.model = model
         self.artwork = artwork
         self.play = play
         self.playbackError = playbackError
+        self.nowPlaying = nowPlaying
         self.maximumSections = min(maximumSections, CPListTemplate.maximumSectionCount)
         self.maximumRows = min(maximumRows, CPListTemplate.maximumItemCount)
         self.maximumImages = min(maximumImages, Int(CPMaximumNumberOfGridImages))
@@ -50,7 +53,8 @@ final class CarPlayHomeController {
         imageWidth = min(1_600, max(1, Int(ceil(size.width * max(scale, 1)))))
     }
 
-    static func live(template: CPListTemplate, interfaceController: CPInterfaceController) -> CarPlayHomeController {
+    static func live(template: CPListTemplate, interfaceController: CPInterfaceController,
+                     nowPlaying: @escaping @MainActor () -> Void = {}) -> CarPlayHomeController {
         let environment = AppEnvironment.shared
         return Self(template: template, scale: interfaceController.carTraitCollection.displayScale,
                     session: { environment.auth.session },
@@ -65,7 +69,7 @@ final class CarPlayHomeController {
                         }
                         interfaceController?.presentTemplate(CPAlertTemplate(titleVariants: [message], actions: [action]),
                                                              animated: true, completion: nil)
-                    })
+                    }, nowPlaying: nowPlaying)
     }
 
     func start() {
@@ -202,7 +206,7 @@ final class CarPlayHomeController {
                             self?.isCurrent(session, lifetime: lifetime) == true && !Task.isCancelled
                         }
                         guard let self, self.isCurrent(session, lifetime: lifetime), !Task.isCancelled else { return }
-                        if !played { self.playbackError("No songs available for this selection.") }
+                        if played { self.nowPlaying() } else { self.playbackError("No songs available for this selection.") }
                     } catch is CancellationError {
                         // A newer selection, account change or disconnected display owns the player now.
                     } catch {

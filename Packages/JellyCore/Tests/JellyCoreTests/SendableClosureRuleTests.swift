@@ -16,6 +16,7 @@ enum SendableClosureRule {
         "pathUpdateHandler =",          // NWPathMonitor
         "listImageRowHandler =",        // CarPlay cover selections
         ".handler =",                   // CarPlay list item selections
+        "CPNowPlayingImageButton(",     // CarPlay Now Playing buttons
         "CPBarButton(",                 // CarPlay navigation actions
         "CPAlertAction(",               // CarPlay alert actions
     ]

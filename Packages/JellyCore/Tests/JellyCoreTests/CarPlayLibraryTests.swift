@@ -142,3 +142,39 @@ import Testing
         await #expect(throws: (any Error).self) { try await library.page(.artists, 0, 12) }
     }
 }
+
+@Suite struct CarPlayNowPlayingTests {
+    private func queue(_ count: Int) -> [QueueItem] {
+        (0..<count).map { QueueItem(track: Track(id: "t\($0)", title: "Song \($0)", artistName: "Artist \($0 % 3)", image: ImageRef(itemID: "c\($0)"))) }
+    }
+
+    @Test func repeatCyclesOffAllOneAndBack() {
+        #expect(RepeatMode.off.cycled == .all && RepeatMode.all.cycled == .one && RepeatMode.one.cycled == .off)
+        #expect(RepeatMode.off.cycled.cycled.cycled == .off, "three presses are a full turn")
+    }
+
+    @Test func upNextIsTheEntriesAfterTheCurrentOneWithinTheLimit() {
+        let items = queue(10)
+        let rows = CarPlayUpNext.rows(queue: items, currentIndex: 2, limit: 4)
+        #expect(rows.map(\.index) == [3, 4, 5, 6] && rows.map(\.title) == ["Song 3", "Song 4", "Song 5", "Song 6"])
+        #expect(rows.first?.subtitle == "Artist 0" && rows.first?.image?.itemID == "c3")
+        #expect(CarPlayUpNext.rows(queue: items, currentIndex: 8, limit: 4).map(\.index) == [9], "only what is left")
+        #expect(CarPlayUpNext.rows(queue: items, currentIndex: 9, limit: 4).isEmpty, "nothing after the last entry")
+    }
+
+    @Test func upNextCopesWithNoCurrentEntryAnEmptyQueueAndBadLimits() {
+        let items = queue(3)
+        #expect(CarPlayUpNext.rows(queue: items, currentIndex: nil, limit: 10).map(\.index) == [0, 1, 2])
+        #expect(CarPlayUpNext.rows(queue: [], currentIndex: nil, limit: 10).isEmpty)
+        #expect(CarPlayUpNext.rows(queue: items, currentIndex: 0, limit: 0).isEmpty)
+        #expect(CarPlayUpNext.rows(queue: items, currentIndex: 0, limit: -5).isEmpty)
+        #expect(CarPlayUpNext.rows(queue: items, currentIndex: 99, limit: 5).isEmpty, "a stale index past the end shows nothing")
+        #expect(CarPlayUpNext.rows(queue: items, currentIndex: -7, limit: 5).map(\.index) == [0, 1, 2])
+    }
+
+    @Test func theSameSongQueuedTwiceKeepsItsOwnPositions() {
+        let song = Track(id: "same", title: "Same", artistName: "Artist")
+        let items = [QueueItem(track: song), QueueItem(track: song), QueueItem(track: song)]
+        #expect(CarPlayUpNext.rows(queue: items, currentIndex: 0, limit: 5).map(\.index) == [1, 2])
+    }
+}

@@ -45,6 +45,7 @@ final class CarPlayLibraryController {
     private let push: @MainActor (CPTemplate) -> Void
     private let popToRoot: @MainActor () -> Void
     private let playbackError: @MainActor (String) -> Void
+    private let nowPlaying: @MainActor () -> Void
     private let maximumItems: Int
     private let imageWidth: Int
     private var active = false
@@ -63,7 +64,8 @@ final class CarPlayLibraryController {
          play: @escaping Play,
          push: @escaping @MainActor (CPTemplate) -> Void = { _ in },
          popToRoot: @escaping @MainActor () -> Void = {},
-         playbackError: @escaping @MainActor (String) -> Void = { _ in }) {
+         playbackError: @escaping @MainActor (String) -> Void = { _ in },
+         nowPlaying: @escaping @MainActor () -> Void = {}) {
         root = template
         self.session = session
         makeLibrary = library
@@ -72,11 +74,13 @@ final class CarPlayLibraryController {
         self.push = push
         self.popToRoot = popToRoot
         self.playbackError = playbackError
+        self.nowPlaying = nowPlaying
         self.maximumItems = max(1, min(maximumItems, CPListTemplate.maximumItemCount))
         imageWidth = min(1_600, max(1, Int(ceil(CPListItem.maximumImageSize.width * max(scale, 1)))))
     }
 
-    static func live(template: CPListTemplate, interfaceController: CPInterfaceController) -> CarPlayLibraryController {
+    static func live(template: CPListTemplate, interfaceController: CPInterfaceController,
+                     nowPlaying: @escaping @MainActor () -> Void = {}) -> CarPlayLibraryController {
         let environment = AppEnvironment.shared
         return Self(template: template, scale: interfaceController.carTraitCollection.displayScale,
                     session: { environment.auth.session },
@@ -95,7 +99,7 @@ final class CarPlayLibraryController {
                         }
                         interfaceController?.presentTemplate(CPAlertTemplate(titleVariants: [message], actions: [action]),
                                                              animated: true, completion: nil)
-                    })
+                    }, nowPlaying: nowPlaying)
     }
 
     // MARK: Lifetime
@@ -308,7 +312,7 @@ final class CarPlayLibraryController {
                     self?.isCurrent(session, lifetime: lifetime) == true && !Task.isCancelled
                 }
                 guard let self, self.isCurrent(session, lifetime: lifetime), !Task.isCancelled else { return }
-                if !played { self.playbackError("No songs available for this selection.") }
+                if played { self.nowPlaying() } else { self.playbackError("No songs available for this selection.") }
             } catch is CancellationError {
                 // A newer selection, an account change or a disconnected display owns the player now.
             } catch {
