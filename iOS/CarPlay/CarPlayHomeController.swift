@@ -145,7 +145,7 @@ final class CarPlayHomeController {
             if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
             return
         }
-        let failed = !failures.isDisjoint(with: [.recentlyPlayed, .mixes, .favorites])
+        let failed = !failures.isDisjoint(with: Set(HomeSection.allCases))
         let loading = refreshing || (snapshot == nil && !failed)
         template.emptyViewTitleVariants = [loading ? "Loading Home…" : failed ? "Couldn't load Home" : "Your music will appear here"]
         template.emptyViewSubtitleVariants = [failed ? "Check your connection and choose Retry." :
@@ -167,8 +167,11 @@ final class CarPlayHomeController {
         let title: String
         switch shelf.kind {
         case .recentlyPlayed: title = "Recently Played"
+        case .recentlyAdded: title = "Recently Added"
+        case .favorites: title = "Favorites"
+        case .artists: title = "Your Artists"
         case .mixes: title = "Made for You"
-        default: title = "Favorites"
+        case .randomAlbums: title = "Explore Your Albums"
         }
         let placeholder = Self.placeholder()
         let row: CPListImageRowItem

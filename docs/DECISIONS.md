@@ -441,3 +441,15 @@ A connected car display can outlive a phone view or an account, and its callback
   (Recently Played, Made for You, Favorites). The phone's Recently Added, Your artists and Explore your albums shelves are
   intentionally absent from CarPlay Home (the plan lists recent, mixes and favorites); adding two of them is an open
   question for the owner. Tapping to play and the failure alert are not yet confirmed on the device.
+
+### Amendment 2026-11-13: all six shelves
+- At the owner's request after seeing the first version, CarPlay Home shows every shelf of the phone's Home, in the
+  phone's order: Recently Played, Recently Added, Favorites, Your Artists, Made for You, Explore Your Albums. The owner
+  had confirmed on the CarPlay Simulator that the first three shelves show and that tapping plays.
+- Tap targets: songs play themselves; albums play the whole album; artists of Favorites and Made for You start a mix that
+  opens with the artist's own song; **Your Artists** plays the artist's most played songs through the new
+  `PlaybackRequest.artist` (20 songs, replaces the queue like every start-playing request). A car list has no artist page
+  to open; the artist drill-down (albums, then tracks) comes with the Library in P4.4.
+- Sections are clipped to the runtime limits in priority order, so on a display that allows fewer sections the last
+  shelves are the ones dropped.
+

@@ -7,7 +7,7 @@ Swift 6, SwiftUI, one shared Swift package (`Packages/JellyCore`).
 iOS has four tabs, a persistent mini-player, and Home carousels for listening history, new albums, favorites, artist mixes
 and random albums, with a cached snapshot for fast opening. Library browsing, detail screens, Search, Now Playing,
 context menus, Settings and the launch animation are implemented and owner-confirmed. CarPlay has a registered scene
-and a native Home/Library/Playlists/Search tab bar. CarPlay Home has recent music, mixes and favorites with covers
+and a native Home/Library/Playlists/Search tab bar. CarPlay Home has the same six shelves as the phone's Home (recent music, recently added albums, favorites, your artists, mixes and random albums) with covers
 and shared playback; its Library/Playlists/Search content, Now Playing controls and the tvOS and Mac interfaces are next.
 See `PLAN.md` ("0.1 Current state") for exactly
 where things stand and what to do next.

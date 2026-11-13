@@ -74,6 +74,24 @@ import Testing
         #expect(player.queue.map(\.id) == ["own", "other", "last"])
     }
 
+    @Test func anArtistTapPlaysTheirMostPlayedSongsAndReplacesTheQueue() async throws {
+        let requests = RequestRecorder()
+        let library = library("dispatch-artist.test") { request in
+            requests.record(request.url)
+            let items = ["hit1", "hit2"].map { ["Id": $0, "Name": $0, "Type": "Audio"] }
+            return (httpResponse(request.url), try JSONSerialization.data(withJSONObject: ["Items": items, "TotalRecordCount": 2]))
+        }
+        let player = player()
+        player.play([first])
+        let played = try await PlaybackRequest.artist(Artist(id: "artist", name: "Artist"))
+            .perform(on: player, using: library, isCurrent: { true })
+        #expect(played && player.queue.map(\.id) == ["hit1", "hit2"] && player.currentTrack?.id == "hit1")
+        let query = URLComponents(url: try #require(requests.recorded.first), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(query.first { $0.name == "ArtistIds" }?.value == "artist")
+        #expect(query.first { $0.name == "SortBy" }?.value?.hasPrefix("PlayCount") == true, "the most played songs")
+        #expect(PlaybackRequest.artist(Artist(id: "artist", name: "Artist")).replacesQueue)
+    }
+
     @Test func aChangedSessionRejectsAResolvedAlbumWithoutTouchingThePlayer() async throws {
         let requests = RequestRecorder()
         let library = library("dispatch-session.test") { request in

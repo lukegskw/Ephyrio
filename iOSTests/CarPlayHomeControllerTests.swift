@@ -48,10 +48,10 @@ private final class SelectionCounter: @unchecked Sendable {
     var errors: [String] = []
     let track = Track(id: "song", title: "Song", artistName: "Artist", image: ImageRef(itemID: "cover"))
 
-    init(cached: Bool = true) throws {
+    init(cached: Bool = true, snapshot custom: HomeSnapshot? = nil) throws {
         account = CarHomeAccount(try Self.session("first"))
-        let snapshot = cached ? HomeSnapshot(recentlyPlayed: [track], favorites: [.track(track)],
-                                             mixes: [Artist(id: "artist", name: "Artist")], fetchedAt: Date()) : nil
+        let snapshot = custom ?? (cached ? HomeSnapshot(recentlyPlayed: [track], favorites: [.track(track)],
+                                                        mixes: [Artist(id: "artist", name: "Artist")], fetchedAt: Date()) : nil)
         models["first"] = HomeModel(store: CarHomeStore(value: snapshot), load: gate.load)
     }
 
@@ -86,8 +86,8 @@ private final class SelectionCounter: @unchecked Sendable {
         defer { controller.stop() }
         #expect(fixture.template.sections.count == 3)
         #expect(try fixture.row().text == "Recently Played")
-        #expect(try fixture.row(1).text == "Made for You")
-        #expect(try fixture.row(2).text == "Favorites")
+        #expect(try fixture.row(1).text == "Favorites")
+        #expect(try fixture.row(2).text == "Made for You")
         #expect(fixture.selections.isEmpty, "displaying cached music must never start playback")
         let row = try fixture.row()
         let handler = try #require(row.listImageRowHandler)
@@ -100,6 +100,43 @@ private final class SelectionCounter: @unchecked Sendable {
         handler(row, 100) { completed.increment() }
         #expect(await carEventually { completed.value == 3 })
         #expect(fixture.selections.count == 1 && fixture.errors.isEmpty)
+    }
+
+    @Test func everyShelfOfThePhoneHomeAppearsAndEachKindOfCardStartsItsOwnRequest() async throws {
+        let album = Album(id: "album", title: "Album", artistName: "Artist", image: ImageRef(itemID: "cover"))
+        let favorite = Artist(id: "top", name: "Top")
+        let mix = Artist(id: "mix", name: "Mix")
+        let snapshot = HomeSnapshot(recentlyPlayed: [Track(id: "song", title: "Song", artistName: "Artist")], recentlyAdded: [album],
+                                    favorites: [.album(album)], artists: [favorite], mixes: [mix], randomAlbums: [album],
+                                    fetchedAt: Date())
+        let fixture = try CarHomeFixture(snapshot: snapshot)
+        let controller = fixture.controller()
+        controller.start()
+        defer { controller.stop() }
+        let titles = try (0..<fixture.template.sections.count).map { try fixture.row($0).text }
+        #expect(titles == ["Recently Played", "Recently Added", "Favorites", "Your Artists", "Made for You", "Explore Your Albums"],
+                "the phone's shelves, in the phone's order")
+        let completed = SelectionCounter()
+        for section in 0..<titles.count {
+            let row = try fixture.row(section)
+            let handler = try #require(row.listImageRowHandler)
+            handler(row, 0) { completed.increment() }
+            // A newer selection supersedes one still running (by design), so the next tap waits for this one to finish.
+            #expect(await carEventually { completed.value == section + 1 })
+        }
+        #expect(fixture.selections.count == titles.count && fixture.errors.isEmpty)
+        // Recently Played: a song; Recently Added, Favorites (an album) and Explore: the album; Your Artists: that artist's
+        // songs; Made for You: a mix.
+        var kinds: [String] = []
+        for request in fixture.selections {
+            if case .track = request { kinds.append("track") }
+            else if case .album = request { kinds.append("album") }
+            else if case .artist = request { kinds.append("artist") }
+            else if case .artistMix = request { kinds.append("mix") }
+            else { kinds.append("other") }
+        }
+        let expected = ["album", "album", "album", "artist", "mix", "track"]
+        #expect(kinds.sorted() == expected, "saw \(kinds)")
     }
 
     @Test func loadingFailureRetryAndSuccessfulEmptyHomeHaveDifferentStates() async throws {
