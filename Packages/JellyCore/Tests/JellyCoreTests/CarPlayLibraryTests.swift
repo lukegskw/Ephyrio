@@ -178,3 +178,64 @@ import Testing
         #expect(CarPlayUpNext.rows(queue: items, currentIndex: 0, limit: 5).map(\.index) == [1, 2])
     }
 }
+
+@Suite struct CarPlayPlaylistTests {
+    private func library(_ host: String, empty: Bool = false, recorder: RequestRecorder = RequestRecorder()) -> CarPlayLibrary {
+        MockURLProtocol.register(host: host) { request in
+            recorder.record(request.url)
+            let query = Dictionary(uniqueKeysWithValues: (URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? [])
+                .map { ($0.name, $0.value ?? "") })
+            let start = Int(query["StartIndex"] ?? "0") ?? 0
+            let limit = Int(query["Limit"] ?? "100") ?? 100
+            let all: [[String: Any]]
+            if request.url!.path.contains("/Playlists/") {
+                all = empty ? [] : [["Id": "a", "Name": "Repeated", "Type": "Audio", "Artists": ["One"]],
+                                    ["Id": "b", "Name": "Middle", "Type": "Audio", "Artists": ["Two"]],
+                                    ["Id": "a", "Name": "Repeated", "Type": "Audio", "Artists": ["One"]]]
+            } else {
+                #expect(query["IncludeItemTypes"] == "Playlist" && query["MediaTypes"] == "Audio")
+                all = (0..<9).map { ["Id": "p\($0)", "Name": "Playlist \($0)", "Type": "Playlist", "ChildCount": 3,
+                                     "ImageTags": ["Primary": "cover"]] }
+            }
+            let items = Array(all.dropFirst(start).prefix(limit))
+            return (httpResponse(request.url), try JSONSerialization.data(withJSONObject: ["Items": items, "TotalRecordCount": all.count]))
+        }
+        let session = UserSession(serverURL: URL(string: "https://\(host)")!, serverID: "s", userID: "u", userName: "n", accessToken: "t")
+        return .live(LibraryClient(session: session, client: ClientInfo(deviceName: "T", deviceId: "d", version: "1"),
+                                   urlSession: MockURLProtocol.makeSession()))
+    }
+
+    @Test func playlistsArePagedByTheServerAndOpenTheSelectedPlaylist() async throws {
+        let recorder = RequestRecorder()
+        let library = library("cp-playlists.test", recorder: recorder)
+        let first = try await library.page(.playlists, 0, 6)
+        let second = try await library.page(.playlists, 1, 6)
+        #expect(first.rows.map(\.title) == (0..<4).map { "Playlist \($0)" } && first.pageCount == 3)
+        #expect(second.rows.map(\.title) == (4..<8).map { "Playlist \($0)" } && second.hasPrevious && second.hasNext)
+        #expect(recorder.recorded.count == 3)
+        #expect(first.rows[0].subtitle == "3 songs" && first.rows[0].image?.itemID == "p0")
+        guard case .open(.playlist(let playlist)) = second.rows[0].action else { Issue.record("a playlist row opens its songs"); return }
+        #expect(playlist.id == "p4" && CarPlayList.playlist(playlist).title == "Playlist 4")
+    }
+
+    @Test func playlistPagesKeepServerOrderAndRepeatedSongsInEveryPlaybackRequest() async throws {
+        let library = library("cp-playlist-songs.test")
+        let list = CarPlayList.playlist(Playlist(id: "p", name: "My playlist"))
+        let first = try await library.page(list, 0, 4)
+        let last = try await library.page(list, 2, 4)
+        #expect(first.rows.map(\.title) == ["Play Playlist", "Shuffle"] && first.pageCount == 3)
+        #expect(last.rows.map(\.title) == ["Repeated"] && last.rows[0].subtitle == "One")
+        guard case .play(.tracks(let queue, let start, let shuffled)) = last.rows[0].action,
+              case .play(.tracks(_, let playStart, let playShuffle)) = first.rows[0].action,
+              case .play(.tracks(_, let shuffleStart, let shuffle)) = first.rows[1].action else {
+            Issue.record("all actions play the playlist"); return
+        }
+        #expect(queue.map(\.id) == ["a", "b", "a"] && start == 2 && !shuffled)
+        #expect(playStart == 0 && !playShuffle && shuffleStart == nil && shuffle)
+    }
+
+    @Test func anEmptyPlaylistHasNoPlayOrShuffleRows() async throws {
+        let page = try await library("cp-playlist-empty.test", empty: true).page(.playlist(Playlist(id: "empty", name: "Empty")), 0, 6)
+        #expect(page.rows.isEmpty && page.pageCount == 1 && !page.hasNext)
+    }
+}

@@ -81,6 +81,17 @@ private final class FakeCarLibrary: @unchecked Sendable {
                 let album = Album(id: "al\(index)", title: "Album \(index)", artistName: "Someone")
                 rows.append(CarPlayRow(title: album.title, subtitle: album.artistName, action: .open(.album(album))))
             }
+        case .playlists:
+            for index in 0..<9 {
+                let playlist = Playlist(id: "p\(index)", name: "Playlist \(index)", trackCount: 3, image: ImageRef(itemID: "p\(index)"))
+                rows.append(CarPlayRow(title: playlist.name, image: playlist.image, action: .open(.playlist(playlist))))
+            }
+        case .playlist:
+            let tracks = [Track(id: "a", title: "Repeated", artistName: "One"), Track(id: "b", title: "Middle", artistName: "Two"),
+                          Track(id: "a", title: "Repeated", artistName: "One")]
+            rows.append(CarPlayRow(title: "Play Playlist", action: .play(.tracks(tracks, startingAt: 0, shuffled: false))))
+            rows.append(CarPlayRow(title: "Shuffle", action: .play(.tracks(tracks, startingAt: nil, shuffled: true))))
+            rows += tracks.enumerated().map { CarPlayRow(title: $0.element.title, action: .play(.tracks(tracks, startingAt: $0.offset, shuffled: false))) }
         case .artist(let artist):
             rows.append(CarPlayRow(title: "Most Played", symbol: "play.fill", action: .play(.artist(artist))))
             for index in 0..<2 {
@@ -124,8 +135,8 @@ private final class FakeCarLibrary: @unchecked Sendable {
 
     var expired = false
 
-    func controller(maximumItems: Int = 6, play: CarPlayLibraryController.Play? = nil) -> CarPlayLibraryController {
-        CarPlayLibraryController(template: root, maximumItems: maximumItems, session: { self.account.session },
+    func controller(maximumItems: Int = 6, rootList: CarPlayList? = nil, play: CarPlayLibraryController.Play? = nil) -> CarPlayLibraryController {
+        CarPlayLibraryController(template: root, rootList: rootList, maximumItems: maximumItems, session: { self.account.session },
                                  library: { _ in self.server.library }, artwork: { _, _, _ in nil },
                                  play: play ?? { request, _, isCurrent in
                                      guard isCurrent() else { throw CancellationError() }
@@ -336,5 +347,68 @@ private final class FakeCarLibrary: @unchecked Sendable {
         let done = fixture.tap(artists)
         #expect(await libEventually { done.value == 1 }, "the system's completion is always called")
         #expect(fixture.pushed.isEmpty && fixture.server.calls.isEmpty && fixture.selections.isEmpty)
+    }
+}
+
+@MainActor @Suite struct CarPlayPlaylistControllerTests {
+    @Test func thePlaylistTabPagesAtItsRootAndPlaysTheWholePlaylistFromADuplicateSong() async throws {
+        let fixture = try CarLibraryFixture()
+        let controller = fixture.controller(maximumItems: 4, rootList: .playlists)
+        controller.start()
+        defer { controller.stop() }
+        #expect(await libEventually { fixture.titles(of: fixture.root) == ["Playlist 0", "Playlist 1", "Next Page"] })
+        #expect(fixture.pushed.isEmpty && fixture.selections.isEmpty, "the playlists are the tab root, browsing never plays")
+        let next = try #require(fixture.items(of: fixture.root).last)
+        _ = fixture.tap(next)
+        #expect(await libEventually { fixture.titles(of: fixture.root) == ["Previous Page", "Playlist 2", "Playlist 3", "Next Page"] })
+        _ = fixture.tap(fixture.items(of: fixture.root)[1])
+        #expect(await libEventually { fixture.pushed.count == 1 })
+        let playlist = try fixture.pushedList(0)
+        #expect(playlist.title == "Playlist 2")
+        #expect(await libEventually { fixture.titles(of: playlist) == ["Play Playlist", "Shuffle", "Next Page"] })
+        for index in [0, 1] {
+            let done = fixture.tap(fixture.items(of: playlist)[index])
+            #expect(await libEventually { done.value == 1 })
+        }
+        _ = fixture.tap(try #require(fixture.items(of: playlist).last))
+        #expect(await libEventually { fixture.titles(of: playlist) == ["Previous Page", "Repeated", "Middle", "Next Page"] })
+        _ = fixture.tap(try #require(fixture.items(of: playlist).last))
+        #expect(await libEventually { fixture.titles(of: playlist) == ["Previous Page", "Repeated"] })
+        let oldSong = try #require(fixture.items(of: playlist).last)
+        let done = fixture.tap(oldSong)
+        #expect(await libEventually { done.value == 1 && fixture.selections.count == 3 })
+        guard case .tracks(let tracks, let start, let shuffled) = fixture.selections[2],
+              case .tracks(_, let playStart, let playShuffle) = fixture.selections[0],
+              case .tracks(_, let shuffleStart, let shuffle) = fixture.selections[1] else {
+            Issue.record("all three playlist actions must play tracks"); return
+        }
+        #expect(tracks.map(\.id) == ["a", "b", "a"] && start == 2 && !shuffled)
+        #expect(playStart == 0 && !playShuffle && shuffleStart == nil && shuffle)
+        #expect(fixture.nowPlayingShown == 3)
+        fixture.account.session = nil
+        #expect(await libEventually { fixture.root.sections.isEmpty && playlist.sections.isEmpty })
+        let rejected = fixture.tap(oldSong)
+        #expect(await libEventually { rejected.value == 1 })
+        #expect(fixture.selections.count == 3 && fixture.poppedToRoot == 1)
+    }
+
+    @Test func thePlaylistRootCanRetryAndRejectsALateAnswerAfterDisconnect() async throws {
+        let fixture = try CarLibraryFixture()
+        fixture.server.failNext(1)
+        let controller = fixture.controller(rootList: .playlists)
+        controller.start()
+        #expect(await libEventually { fixture.root.trailingNavigationBarButtons.first?.title == "Retry" })
+        controller.retry(fixture.root)
+        #expect(await libEventually { fixture.titles(of: fixture.root).contains("Playlist 0") })
+        #expect(fixture.server.calls.count == 2 && fixture.pushed.isEmpty)
+        controller.stop()
+        let gate = LibGate()
+        fixture.server.gate = gate
+        controller.start()
+        #expect(await libEventually { fixture.server.calls.count == 3 })
+        controller.stop()
+        gate.release()
+        for _ in 0..<50 { await Task.yield() }
+        #expect(fixture.root.sections.isEmpty && fixture.selections.isEmpty)
     }
 }

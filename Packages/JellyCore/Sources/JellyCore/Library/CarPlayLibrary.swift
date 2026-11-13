@@ -1,9 +1,12 @@
 import Foundation
 
-/// The lists of the car's Library tab. A car list has few rows and no scrolling index, so every list is cut into pages.
+/// The lists of the car's Library and Playlists tabs. A car list has few rows and no scrolling index, so every list is cut into pages.
 public enum CarPlayList: Hashable, Sendable {
     case artists
     case albums
+    case playlists
+    /// One playlist: play it, shuffle it, or play from a song, preserving repeats and server order.
+    case playlist(Playlist)
     /// One artist: play their most played songs, start a mix, or open one of their albums.
     case artist(Artist)
     /// One album: play it, shuffle it, or play from one of its songs.
@@ -13,6 +16,8 @@ public enum CarPlayList: Hashable, Sendable {
         switch self {
         case .artists: "Artists"
         case .albums: "Albums"
+        case .playlists: "Playlists"
+        case .playlist(let playlist): playlist.name
         case .artist(let artist): artist.name
         case .album(let album): album.title
         }
@@ -89,7 +94,7 @@ public enum CarPlayPaging {
     }
 }
 
-/// Reads the pages of the car's Library. A struct of one closure so the screens can be tested without a server.
+/// Reads the pages of the car's Library and Playlists. A struct of one closure so the screens can be tested without a server.
 public struct CarPlayLibrary: Sendable {
     public let page: @Sendable (_ list: CarPlayList, _ page: Int, _ maximumItems: Int) async throws -> CarPlayListPage
 
@@ -112,6 +117,25 @@ public struct CarPlayLibrary: Sendable {
                     guard case .album(let album) = entry else { return nil }
                     return CarPlayRow(title: album.title, subtitle: album.artistName, image: album.image, action: .open(.album(album)))
                 }
+            case .playlists:
+                return try await serverPaged(client, kind: .playlists, page: page, maximumItems: maximumItems) { entry in
+                    guard case .playlist(let playlist) = entry else { return nil }
+                    return CarPlayRow(title: playlist.name, subtitle: playlist.trackCount.map { "\($0) song\($0 == 1 ? "" : "s")" },
+                                      image: playlist.image, action: .open(.playlist(playlist)))
+                }
+            case .playlist(let playlist):
+                let tracks = try await client.playlistTracks(playlistID: playlist.id)
+                // An empty playlist has no playable rows; show the same empty state as an empty Library list.
+                guard !tracks.isEmpty else { return CarPlayListPage(rows: [], page: 0, pageCount: 1) }
+                let rows = [
+                    CarPlayRow(title: "Play Playlist", symbol: "play.fill", action: .play(.tracks(tracks, startingAt: 0, shuffled: false))),
+                    CarPlayRow(title: "Shuffle", symbol: "shuffle", action: .play(.tracks(tracks, startingAt: nil, shuffled: true))),
+                ] + tracks.enumerated().map { index, track in
+                    CarPlayRow(title: track.title, subtitle: track.artistName, image: track.image,
+                               action: .play(.tracks(tracks, startingAt: index, shuffled: false)))
+                }
+                let slice = CarPlayPaging.slice(rows, page: page, maximumItems: maximumItems)
+                return CarPlayListPage(rows: slice.rows, page: slice.page, pageCount: slice.pageCount)
             case .artist(let artist):
                 let albums = try await client.artistAlbums(artistID: artist.id)
                 let rows = [

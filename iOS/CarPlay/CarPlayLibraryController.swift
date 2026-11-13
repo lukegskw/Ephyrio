@@ -3,8 +3,8 @@ import JellyCore
 import Observation
 import UIKit
 
-/// The Library tab of one connected display: a root with Artists and Albums, and the lists pushed from it (an artist's page,
-/// an album's songs). Every list is read one page at a time (`CarPlayLibrary`), shows "Previous page" and "Next page" rows
+/// Library or Playlists on one connected display: a category root (Artists and Albums), or a paged list root,
+/// and the lists pushed from it (an artist, album or playlist). Every list is read one page at a time (`CarPlayLibrary`), shows "Previous page" and "Next page" rows
 /// when it does not fit, and loads its covers afterwards. Disconnecting releases presentation work only: it never touches
 /// the player.
 @MainActor
@@ -22,11 +22,11 @@ final class CarPlayLibraryController {
         var task: Task<Void, Never>?
         var artworkTasks: [Task<Void, Never>] = []
 
-        init(list: CarPlayList, session: UserSession, lifetime: Int) {
+        init(list: CarPlayList, session: UserSession, lifetime: Int, template: CPListTemplate? = nil) {
             self.list = list
             self.session = session
             self.lifetime = lifetime
-            template = CPListTemplate(title: list.title, sections: [])
+            self.template = template ?? CPListTemplate(title: list.title, sections: [])
         }
 
         func cancel() {
@@ -38,6 +38,7 @@ final class CarPlayLibraryController {
     }
 
     private let root: CPListTemplate
+    private let rootList: CarPlayList?
     private let session: @MainActor () -> UserSession?
     private let sessionExpired: @MainActor () -> Bool
     private let makeLibrary: @MainActor (UserSession) -> CarPlayLibrary
@@ -57,7 +58,7 @@ final class CarPlayLibraryController {
     /// For tests: the lists pushed so far, in order.
     private(set) var pushedTemplates: [CPListTemplate] = []
 
-    init(template: CPListTemplate, scale: CGFloat = 1,
+    init(template: CPListTemplate, rootList: CarPlayList? = nil, scale: CGFloat = 1,
          maximumItems: Int = CPListTemplate.maximumItemCount,
          session: @escaping @MainActor () -> UserSession?,
          library: @escaping @MainActor (UserSession) -> CarPlayLibrary,
@@ -70,6 +71,7 @@ final class CarPlayLibraryController {
          sessionExpired: @escaping @MainActor () -> Bool = { false }) {
         self.sessionExpired = sessionExpired
         root = template
+        self.rootList = rootList
         self.session = session
         makeLibrary = library
         self.artwork = artwork
@@ -82,10 +84,10 @@ final class CarPlayLibraryController {
         imageWidth = min(1_600, max(1, Int(ceil(CPListItem.maximumImageSize.width * max(scale, 1)))))
     }
 
-    static func live(template: CPListTemplate, interfaceController: CPInterfaceController,
+    static func live(template: CPListTemplate, rootList: CarPlayList? = nil, interfaceController: CPInterfaceController,
                      nowPlaying: @escaping @MainActor () -> Void = {}) -> CarPlayLibraryController {
         let environment = AppEnvironment.shared
-        return Self(template: template, scale: interfaceController.carTraitCollection.displayScale,
+        return Self(template: template, rootList: rootList, scale: interfaceController.carTraitCollection.displayScale,
                     session: { environment.auth.session },
                     library: { CarPlayLibrary.live(environment.libraryClient(for: $0)) },
                     artwork: { session, image, width in
@@ -125,7 +127,11 @@ final class CarPlayLibraryController {
     private func cancelAll() {
         playTask?.cancel()
         playTask = nil
-        presenters.forEach { $0.cancel() }
+        presenters.forEach {
+            $0.cancel()
+            $0.template.updateSections([])
+            $0.template.trailingNavigationBarButtons = []
+        }
         presenters.removeAll()
     }
 
@@ -140,7 +146,7 @@ final class CarPlayLibraryController {
             }
         }
         guard force || current != observedSession else { return }
-        let hadPushed = !presenters.isEmpty
+        let hadPushed = presenters.contains { $0.template !== root }
         generation += 1
         cancelAll()
         observedSession = current
@@ -163,6 +169,12 @@ final class CarPlayLibraryController {
             return
         }
         let lifetime = generation
+        if let rootList {
+            let presenter = Presenter(list: rootList, session: session, lifetime: lifetime, template: root)
+            presenters.append(presenter)
+            show(presenter, page: 0)
+            return
+        }
         let entries: [(CarPlayList, String)] = [(.artists, "music.mic"), (.albums, "square.stack.fill")]
         let items = entries.map { list, symbol in
             let item = CPListItem(text: list.title, detailText: nil, image: CarPlayArtwork.placeholder(symbol: symbol),

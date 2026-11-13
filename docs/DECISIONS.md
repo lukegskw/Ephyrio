@@ -545,3 +545,26 @@ apps only showed generic errors, on the phone and in the car, where nobody can s
 ### Consequences
 - Reconnect auto-retry in CarPlay is not built; the Retry rows stay manual.
 - A server that answers 401 for a reason other than a dead token would sign the user out.
+
+## ADR-021: CarPlay Playlists uses the Library paging and playback path (P4.8)
+
+**Date:** 2026-11-13
+**Status:** Accepted
+
+### Context
+The owner approved filling the Playlists tab before the real-car test (P4.7). Library already handles account changes,
+page limits, Retry, artwork and the shared player.
+
+### Decision
+- Add `.playlists` and `.playlist(Playlist)` to `CarPlayList`. Read playlists through the existing server-paged audio
+  playlist query. Read songs through `playlistTracks`, retaining server order and repeated songs.
+- Reuse `CarPlayLibraryController` with `rootList: .playlists`; its existing presenter fills the tab root directly.
+  Playlist pages offer Play Playlist and Shuffle before the songs. A song starts the whole playlist at that occurrence's
+  index, including when the same song appears twice. Empty playlists show the empty state without play controls.
+- The same paging, artwork, Retry, selection completion, account guards and Now Playing hook apply to both tabs.
+  Cancelling presenters also clears their visible rows and Retry buttons, so an ended account leaves no pushed content.
+
+### Consequences
+- Opening Playlists reads the first page but never starts audio. Songs are read in full before a playlist plays;
+  offline playlist playback and playlist editing in the car remain outside this task.
+- Physical display/server acceptance remains the owner's check; the real-car test stays deferred to P4.7.
