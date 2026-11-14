@@ -706,3 +706,30 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
   empty state and minimum window geometry. It compiles, but this machine could not enable XCTest automation
   (DevToolsSecurity reports Developer mode disabled): no Mac UI test executed. Direct native UI checks are recorded
   separately in PLAN. Real Mac server streaming is not an acceptance claim of the fixture.
+
+## ADR-025: CarPlay browsing adapts to changing vehicle list capacity
+
+**Date:** 2026-11-14
+**Status:** Accepted
+
+- The owner requests restoring album/playlist song browsing, keeping automatic Search activation, and a usable route
+  beyond the shortened lists reported while moving. Library albums, artist albums and playlists again open their song
+  pages (Play/Shuffle/songs); Home and Search keep their pre-existing quick-play actions.
+- Apple's [maximumItemCount documentation](https://developer.apple.com/documentation/carplay/cplisttemplate/maximumitemcount)
+  says capacity depends on vehicle UI limits. Our Library controller incorrectly captured this value at connection;
+  only Search consumed the scene's subsequent limit notifications. This was an app adaptation gap, in addition to the
+  genuine platform restriction. A physical trace of the owner's exact approximately 13-row limit was not collected.
+- Read capacity for each request and recheck it before rendering. Forward initial/changed CPSessionConfiguration limits
+  to Library and Playlists as well as Search. Re-page on list-limit/capacity changes; reset to page zero because page
+  numbers represent different windows at a different capacity. Cancel obsolete data/artwork tasks, not playback.
+- Keep existing inline page rows and add Previous/Next CPBarButtons outside the list's row allowance. A stale page
+  action checks its presenter revision. No hard-coded 13-item cap, custom UI, speed/GPS inference, extra navigation
+  depth, or attempt to disable a vehicle restriction is introduced. A factory tests the same page actions without
+  private CarPlay selectors (CPBarButton does not expose its system callback).
+- Three new hosted cases exercise 40→13→40, starting limited then expanding playlists/song pages, and a capacity change
+  during an uncancellable response. The header navigation reaches every fixture artist exactly once. Freezing capacity
+  back at connection made all three fail (92 hosted cases ran, 3 failed); restoring direct album play made the package
+  browse tests fail. Both mutations were restored before final regression: iOS app **150/150** (92 hosted + 58 UI), package **482 macOS** and **491 iOS cases (482 passed, 9 live skipped)**, TV/Mac builds passed.
+- Header visibility, the real head unit's reported capacity and browsing after its restriction changes remain the
+  owner's physical check. Siri/media intents remain deferred; the current alternative is bounded pages plus the
+  existing Recent/Favorites Home routes. Research and primary sources: [CARPLAY-LIMITES.md](CARPLAY-LIMITES.md).

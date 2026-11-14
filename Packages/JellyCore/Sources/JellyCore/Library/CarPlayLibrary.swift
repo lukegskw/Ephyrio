@@ -115,13 +115,13 @@ public struct CarPlayLibrary: Sendable {
             case .albums:
                 return try await serverPaged(client, kind: .albums, page: page, maximumItems: maximumItems) { entry in
                     guard case .album(let album) = entry else { return nil }
-                    return CarPlayRow(title: album.title, subtitle: album.artistName, image: album.image, action: .play(.album(album)))
+                    return CarPlayRow(title: album.title, subtitle: album.artistName, image: album.image, action: .open(.album(album)))
                 }
             case .playlists:
                 return try await serverPaged(client, kind: .playlists, page: page, maximumItems: maximumItems) { entry in
                     guard case .playlist(let playlist) = entry else { return nil }
                     return CarPlayRow(title: playlist.name, subtitle: playlist.trackCount.map { "\($0) song\($0 == 1 ? "" : "s")" },
-                                      image: playlist.image, action: .play(.playlist(playlist)))
+                                      image: playlist.image, action: .open(.playlist(playlist)))
                 }
             case .playlist(let playlist):
                 let tracks = try await client.playlistTracks(playlistID: playlist.id)
@@ -143,7 +143,7 @@ public struct CarPlayLibrary: Sendable {
                     CarPlayRow(title: "Start a Mix", subtitle: "Opens with their own song", symbol: "dot.radiowaves.left.and.right",
                                action: .play(.artistMix(artist))),
                 ] + albums.map { album in
-                    CarPlayRow(title: album.title, subtitle: album.year.map(String.init), image: album.image, action: .play(.album(album)))
+                    CarPlayRow(title: album.title, subtitle: album.year.map(String.init), image: album.image, action: .open(.album(album)))
                 }
                 let slice = CarPlayPaging.slice(rows, page: page, maximumItems: maximumItems)
                 return CarPlayListPage(rows: slice.rows, page: slice.page, pageCount: slice.pageCount)

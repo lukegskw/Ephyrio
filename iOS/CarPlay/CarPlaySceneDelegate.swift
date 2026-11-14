@@ -43,11 +43,13 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         if let template = CarPlayTemplates.library(in: root) {
             library = CarPlayLibraryController.live(template: template, interfaceController: interfaceController, nowPlaying: showNowPlaying)
             library?.start()
+            library?.updateVehicleLimits(configuration.limitedUserInterfaces)
         }
         if let template = CarPlayTemplates.tab(.playlists, in: root) {
             playlists = CarPlayLibraryController.live(template: template, rootList: .playlists,
                                                      interfaceController: interfaceController, nowPlaying: showNowPlaying)
             playlists?.start()
+            playlists?.updateVehicleLimits(configuration.limitedUserInterfaces)
         }
         if let template = CarPlayTemplates.tab(.search, in: root) {
             search = CarPlaySearchController.live(template: template, interfaceController: interfaceController, nowPlaying: showNowPlaying)
@@ -82,6 +84,8 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
     func sessionConfiguration(_ sessionConfiguration: CPSessionConfiguration,
                               limitedUserInterfacesChanged limitedUserInterfaces: CPLimitableUserInterface) {
         guard self.sessionConfiguration === sessionConfiguration else { return }
+        library?.updateVehicleLimits(limitedUserInterfaces)
+        playlists?.updateVehicleLimits(limitedUserInterfaces)
         search?.updateVehicleLimits(limitedUserInterfaces)
     }
     func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {

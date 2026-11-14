@@ -10,6 +10,7 @@ import UIKit
 @MainActor
 final class CarPlayLibraryController {
     typealias Play = CarPlayHomeController.Play
+    typealias PageButtonFactory = @MainActor (String, @escaping @MainActor () -> Void) -> CPBarButton
 
     /// One pushed list: its template and the work that fills it. A new request for the same list replaces the old one.
     @MainActor private final class Presenter {
@@ -48,7 +49,15 @@ final class CarPlayLibraryController {
     private let popToRoot: @MainActor () -> Void
     private let playbackError: @MainActor (String) -> Void
     private let nowPlaying: @MainActor () -> Void
-    private let maximumItems: Int
+    private let maximumItemsOverride: Int?
+    private let maximumItemsProvider: @MainActor () -> Int
+    private let makePageButton: PageButtonFactory
+    private var maximumItems: Int {
+        let current = maximumItemsProvider()
+        return max(1, min(maximumItemsOverride ?? current, current))
+    }
+    private var observedMaximumItems: Int?
+    private var listsLimited = false
     private let imageWidth: Int
     private var active = false
     private var generation = 0
@@ -59,7 +68,11 @@ final class CarPlayLibraryController {
     private(set) var pushedTemplates: [CPListTemplate] = []
 
     init(template: CPListTemplate, rootList: CarPlayList? = nil, scale: CGFloat = 1,
-         maximumItems: Int = CPListTemplate.maximumItemCount,
+         maximumItems: Int? = nil,
+         maximumItemsProvider: @escaping @MainActor () -> Int = { CPListTemplate.maximumItemCount },
+         makePageButton: @escaping PageButtonFactory = { title, action in
+             CPBarButton(title: title) { @Sendable _ in Task { @MainActor in action() } }
+         },
          session: @escaping @MainActor () -> UserSession?,
          library: @escaping @MainActor (UserSession) -> CarPlayLibrary,
          artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage?,
@@ -80,7 +93,9 @@ final class CarPlayLibraryController {
         self.popToRoot = popToRoot
         self.playbackError = playbackError
         self.nowPlaying = nowPlaying
-        self.maximumItems = max(1, min(maximumItems, CPListTemplate.maximumItemCount))
+        maximumItemsOverride = maximumItems
+        self.maximumItemsProvider = maximumItemsProvider
+        self.makePageButton = makePageButton
         imageWidth = min(1_600, max(1, Int(ceil(CPListItem.maximumImageSize.width * max(scale, 1)))))
     }
 
@@ -113,7 +128,23 @@ final class CarPlayLibraryController {
     func start() {
         guard !active else { return }
         active = true
+        observedMaximumItems = maximumItems
         observeSession(force: true)
+    }
+
+    /// The vehicle may change list capacity after connection. Re-page without cancelling playback.
+    func updateVehicleLimits(_ limits: CPLimitableUserInterface) {
+        guard active else { return }
+        let capacity = maximumItems
+        let restricted = limits.contains(.lists)
+        guard capacity != observedMaximumItems || restricted != listsLimited else { return }
+        observedMaximumItems = capacity
+        listsLimited = restricted
+        for presenter in presenters {
+            guard isCurrent(presenter.session, lifetime: presenter.lifetime) else { continue }
+            // Page numbers have a different meaning at a different capacity; start at the first page.
+            show(presenter, page: 0)
+        }
     }
 
     func stop() {
@@ -214,11 +245,16 @@ final class CarPlayLibraryController {
         template.emptyViewSubtitleVariants = [""]
         if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = true }
         presenter.task = Task { [weak self, weak presenter] in
-            guard let self, let presenter else { return }
+            guard !Task.isCancelled, let self, let presenter else { return }
             do {
-                let result = try await self.makeLibrary(presenter.session).page(presenter.list, page, self.maximumItems)
+                let capacity = self.maximumItems
+                let result = try await self.makeLibrary(presenter.session).page(presenter.list, page, capacity)
                 guard !Task.isCancelled, presenter.revision == revision,
                       self.isCurrent(presenter.session, lifetime: presenter.lifetime) else { return }
+                guard capacity == self.maximumItems else {
+                    self.show(presenter, page: 0)
+                    return
+                }
                 self.render(result, in: presenter)
             } catch is CancellationError {
                 // Another page, the account or a disconnected display owns this list now.
@@ -265,15 +301,31 @@ final class CarPlayLibraryController {
             items.append(pageItem("Next Page", result, symbol: "chevron.right", target: result.page + 1, presenter: presenter))
         }
         template.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
+        // These controls stay outside the list's row allowance, like the system's own More navigation.
+        var buttons: [CPBarButton] = []
+        if result.hasPrevious { buttons.append(navigationButton("Previous", target: result.page - 1, presenter: presenter)) }
+        if result.hasNext { buttons.append(navigationButton("Next", target: result.page + 1, presenter: presenter)) }
+        template.trailingNavigationBarButtons = buttons
+    }
+
+    private func navigationButton(_ title: String, target: Int, presenter: Presenter) -> CPBarButton {
+        let revision = presenter.revision
+        return makePageButton(title) { [weak self, weak presenter] in
+            guard let self, let presenter, presenter.revision == revision,
+                  self.isCurrent(presenter.session, lifetime: presenter.lifetime) else { return }
+            self.show(presenter, page: target)
+        }
     }
 
     private func pageItem(_ title: String, _ result: CarPlayListPage, symbol: String, target: Int, presenter: Presenter) -> CPListItem {
         let item = CPListItem(text: title, detailText: "Page \(result.page + 1) of \(result.pageCount)",
                               image: CarPlayArtwork.placeholder(symbol: symbol))
+        let revision = presenter.revision
         item.handler = { @Sendable [weak self, weak presenter] _, completion in
             let completion = CarPlaySelectionCompletion(completion)
             Task { @MainActor in
-                if let self, let presenter, self.isCurrent(presenter.session, lifetime: presenter.lifetime) {
+                if let self, let presenter, presenter.revision == revision,
+                   self.isCurrent(presenter.session, lifetime: presenter.lifetime) {
                     self.show(presenter, page: target)
                 }
                 completion.finish()
