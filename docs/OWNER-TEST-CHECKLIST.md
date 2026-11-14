@@ -10,7 +10,8 @@ INSupportedMediaCategories music declaration. It now declares INMediaCategoryMus
 A compiled-app test reproduces the omission and passes after the fix. Tests also verify the Objective-C resolve,
 confirm and handle selectors that Siri calls. Authorization by itself could not replace this registration.
 
-The updated build is installed on the owner's iPhone. Open it once and keep the existing signed-in account. Siri was
+The earlier Siri-fix build was installed on the owner's iPhone; Phase 6 still needs the update described in §5.
+Open the updated app once and keep the existing signed-in account. Siri was
 already enabled by the owner; no permission reset or app deletion is required. The reported command was “Tocar Anthrax”;
 first retest “Tocar Anthrax no JellyBeat” to name the provider explicitly. Hosted tests cover the parsed request as an
 artist, generic music and unknown media type; actual Siri speech recognition still needs this retest. Try a named song, album, artist and
@@ -88,6 +89,8 @@ The stronger server/account scope can reset an older saved queue or recent-searc
 6. Sign out during a download. Playback and transfers must stop. Another account/server must not see those downloads;
    signing back into the original account should restore its completed files. Check an expired/revoked token: sign-in
    must end instead of repeatedly retrying the rejected request.
+7. If a test device encounters insufficient storage, confirm the transfer fails with a useful message and never
+   appears available offline. After freeing space, Retry should complete without damaging existing downloads.
 
 ### P6.2 — offline listening and CarPlay
 
@@ -111,7 +114,8 @@ The stronger server/account scope can reset an older saved queue or recent-searc
    Sync library now. Check additions, names, counts, artwork changes and correct sorting/A–Z positions. External user
    data changes use a separate user-data watermark. Metadata sync does not download audio.
 3. Delete an album/song/playlist on Jellyfin and perform **Sync library now**. Its metadata must disappear. Incremental
-   sync alone cannot discover deletions; complete reconciliation is also performed at least daily.
+   sync alone cannot discover deletions; the next synchronization also performs a complete scan when the previous
+   complete scan is at least a day old. No daily background execution is guaranteed by the OS.
 4. Interrupt connectivity during synchronization, then reconnect/retry. Previously saved metadata must remain usable;
    an incomplete scan must not empty a kind of library. Check a large catalog beyond the first page.
 5. Go offline and revisit cached lists/details/search results. First-time uncached requests can fail with Retry; cached
