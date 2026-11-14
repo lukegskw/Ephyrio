@@ -11,10 +11,10 @@ struct JellyBeatApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
-                Color.clear
-            } else if ProcessInfo.processInfo.arguments.contains("--ui-testing-mac") {
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing-mac") {
                 MacShellPreview()
+            } else if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+                Color.clear
             } else { MacRootView() }
             #else
             MacRootView()
