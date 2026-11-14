@@ -1,0 +1,130 @@
+import SwiftUI
+import JellyCore
+
+/// Look up each occurrence at action time; duplicates and intervening edits must not change the target.
+@MainActor
+struct MacQueueEditor {
+    static let dragPrefix = "jellybeat-queue:"
+    let player: PlayerEngine
+
+    func index(_ id: UUID) -> Int? { player.queueItems.firstIndex { $0.id == id } }
+    func jump(_ id: UUID) { if let index = index(id) { player.jump(to: index) } }
+    func remove(_ id: UUID) { if let index = index(id) { player.removeFromQueue(at: index) } }
+    func move(_ id: UUID, by delta: Int) {
+        guard let from = index(id), player.queueItems.indices.contains(from + delta) else { return }
+        player.moveInQueue(from: from, to: from + delta)
+    }
+    /// Drops insert before the target; the trailing target appends. Only current queue IDs are accepted.
+    @discardableResult func drop(_ values: [String], before target: UUID?) -> Bool {
+        guard values.count == 1, let value = values.first, value.hasPrefix(Self.dragPrefix),
+              let id = UUID(uuidString: String(value.dropFirst(Self.dragPrefix.count))),
+              let from = index(id), id != target else { return false }
+        let destination: Int
+        if let target {
+            guard let to = index(target) else { return false }
+            destination = to > from ? to - 1 : to
+        } else { destination = player.queueItems.count - 1 }
+        guard from != destination else { return false }
+        player.moveInQueue(from: from, to: destination)
+        return true
+    }
+}
+
+struct MacQueueInspector: View {
+    let player: PlayerEngine
+    let close: () -> Void
+    private var editor: MacQueueEditor { MacQueueEditor(player: player) }
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Queue (\(player.queueItems.count))").font(.headline).accessibilityIdentifier("mac.queue.title")
+                Spacer()
+                Button("Close queue", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.borderless)
+            }.padding(16)
+            Divider()
+            if player.queueItems.isEmpty {
+                ContentUnavailableView("The queue is empty.", systemImage: "music.note.list")
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(player.queueItems) { entry in
+                            row(entry)
+                                .draggable(MacQueueEditor.dragPrefix + entry.id.uuidString)
+                                .dropDestination(for: String.self) { values, _ in editor.drop(values, before: entry.id) }
+                        }
+                        Text("End of queue").font(.caption).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                            .dropDestination(for: String.self) { values, _ in editor.drop(values, before: nil) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.ink2)
+        .accessibilityIdentifier("mac.queue.inspector")
+    }
+    private func row(_ entry: QueueItem) -> some View {
+        let isCurrent = player.currentIndex.flatMap { player.queueItems.indices.contains($0) ? player.queueItems[$0].id : nil } == entry.id
+        return HStack(spacing: 8) {
+            Button { editor.jump(entry.id) } label: {
+                HStack(spacing: 10) {
+                    ArtworkView(image: entry.track.image, pixelWidth: 120).frame(width: 40, height: 40)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry.track.title).lineLimit(1)
+                        Text(entry.track.artistName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    if isCurrent { Image(systemName: "speaker.wave.2.fill").foregroundStyle(Theme.accent) }
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Play \(entry.track.title)")
+            Button("Remove \(entry.track.title)", systemImage: "xmark") { editor.remove(entry.id) }
+                .labelStyle(.iconOnly).buttonStyle(.borderless)
+        }
+        .padding(12)
+        .background(isCurrent ? Theme.accent.opacity(0.1) : .clear)
+        .contextMenu {
+            Button("Play") { editor.jump(entry.id) }
+            Button("Move Up") { editor.move(entry.id, by: -1) }.disabled(editor.index(entry.id) == 0)
+            Button("Move Down") { editor.move(entry.id, by: 1) }.disabled(editor.index(entry.id) == player.queueItems.count - 1)
+            Divider()
+            Button("Remove from Queue", role: .destructive) { editor.remove(entry.id) }
+        }
+        .accessibilityIdentifier("mac.queue.\(entry.id)")
+    }
+}
+
+struct MacExpandedNowPlaying: View {
+    let workspace: MacWorkspace
+    let showQueue: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    private var player: PlayerEngine { workspace.player }
+    var body: some View {
+        VStack(spacing: 20) {
+            HStack {
+                Text("Now Playing").font(.title2.bold())
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }.padding(.horizontal, 24).padding(.top, 20)
+            Spacer(minLength: 0)
+            ArtworkView(image: player.currentTrack?.image, pixelWidth: 900)
+                .frame(width: 300, height: 300)
+            VStack(spacing: 8) {
+                Text(player.currentTrack?.title ?? "Nothing playing").font(.title.bold()).lineLimit(2).multilineTextAlignment(.center)
+                Text(player.currentTrack?.artistName ?? "Choose music from your library").foregroundStyle(Theme.muted).lineLimit(2)
+                if let album = player.currentTrack?.album { Text(album.name).font(.callout).foregroundStyle(Theme.muted) }
+                if let track = player.currentTrack {
+                    Button(player.currentTrack?.isFavorite == true ? "Unfavorite" : "Favorite", systemImage: "heart") {
+                        workspace.toggleFavorite(.track(track))
+                    }.contextMenu { MacMusicMenu(item: .track(track), workspace: workspace) }
+                }
+                if player.error != nil { Text("Playback failed. Try another song or check your connection.").foregroundStyle(.red).font(.callout) }
+            }.padding(.horizontal, 24)
+            Spacer(minLength: 0)
+            MacPlayerBar(player: player, showsQueue: Binding(get: { false }, set: { _ in dismiss(); showQueue() }), expand: nil)
+        }
+        .frame(minWidth: 860, idealWidth: 900, minHeight: 650)
+        .background(Theme.ink)
+        .accessibilityIdentifier("mac.nowPlaying.expanded")
+    }
+}

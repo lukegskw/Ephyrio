@@ -36,8 +36,7 @@ import XCTest
         app.buttons["mac.player.playPause"].click()
         for name in ["search", "albums", "artists", "tracks", "genres", "favorites", "playlists", "home"] {
             destination(name, in: app).click()
-            XCTAssertTrue(app.staticTexts["mac.destination.title"].wait(for: \.label,
-                toEqual: name.capitalized + " Your music will appear here when your library is connected.", timeout: 3))
+            XCTAssertTrue(app.descendants(matching: .any)["mac.destination.\(name)"].firstMatch.waitForExistence(timeout: 3))
             XCTAssertEqual(app.staticTexts["mac.player.title"].label, "Low Tide")
             XCTAssertEqual(app.staticTexts["mac.player.state"].label, "Playing 0:00")
         }
@@ -61,7 +60,7 @@ import XCTest
         app.buttons["mac.player.queue"].click()
         XCTAssertTrue(app.staticTexts["mac.queue.title"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.staticTexts["mac.queue.title"].label, "Queue (3)")
-        app.typeKey(.escape, modifierFlags: [])
+        app.buttons["Close queue"].click()
         XCTAssertTrue(app.staticTexts["mac.queue.title"].waitForNonExistence(timeout: 3))
         app.buttons["mac.player.playPause"].click()
         XCTAssertTrue(state.wait(for: \.label, toEqual: "Paused 0:00", timeout: 3))
@@ -106,8 +105,7 @@ import XCTest
         }
         XCTAssertEqual(app.staticTexts["mac.player.title"].label, "Harbor Lights over the Northern Coast")
         destination("albums", in: app).click()
-        XCTAssertTrue(app.staticTexts["mac.destination.title"].wait(for: \.label,
-            toEqual: "Albums Your music will appear here when your library is connected.", timeout: 3))
+        XCTAssertTrue(app.buttons["mac.item.album-glass-tides"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["mac.player.playPause"].isHittable)
     }
 
@@ -120,7 +118,6 @@ import XCTest
         XCTAssertFalse(app.sliders["mac.player.position"].isEnabled)
         XCTAssertTrue(app.sliders["mac.player.volume"].isEnabled)
         app.buttons["mac.player.queue"].click()
-        XCTAssertTrue(app.staticTexts["mac.queue.title"].wait(for: \.label,
-            toEqual: "Queue (0) The queue is empty.", timeout: 3))
+        XCTAssertTrue(app.staticTexts["mac.queue.title"].wait(for: \.label, toEqual: "Queue (0)", timeout: 3))
     }
 }

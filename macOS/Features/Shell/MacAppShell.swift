@@ -46,6 +46,8 @@ struct MacRootView: View {
 
 struct MacAppShell: View {
     @State private var workspace: MacWorkspace
+    @State private var showsQueue = false
+    @State private var showsExpanded = false
 
     init(context: MacLibraryContext) {
         _workspace = State(initialValue: MacWorkspace(context: context))
@@ -79,11 +81,18 @@ struct MacAppShell: View {
                 }
             }
             .navigationSplitViewStyle(.balanced)
-            MacPlayerBar(player: workspace.player)
+            .inspector(isPresented: $showsQueue) {
+                MacQueueInspector(player: workspace.player) { showsQueue = false }
+                    .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
+            }
+            MacPlayerBar(player: workspace.player, showsQueue: $showsQueue) { showsExpanded = true }
         }
         .frame(minWidth: 900, minHeight: 600)
         .onChange(of: workspace.selection) { _, _ in workspace.path = [] }
         .onDisappear { workspace.cancelPlaybackRequest() }
+        .sheet(isPresented: $showsExpanded) {
+            MacExpandedNowPlaying(workspace: workspace) { showsQueue = true }
+        }
         .overlay(alignment: .topTrailing) {
             if workspace.isLoadingPlayback { ProgressView().controlSize(.small).padding() }
         }
@@ -115,6 +124,7 @@ private struct MacDestinationView: View {
             }
         }
         .background(Theme.ink)
+        .accessibilityIdentifier("mac.destination.\(destination.rawValue)")
         .navigationTitle(destination.title)
     }
     private var kind: LibraryKind {

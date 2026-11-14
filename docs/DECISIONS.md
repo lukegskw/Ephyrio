@@ -894,3 +894,12 @@ Each window has presentation state but shares AppEnvironment's player and accoun
 the same account/revision gate as phone/CarPlay; stale UI errors are suppressed after replacement/window closure.
 The DEBUG fixture adds 12,000 fictional songs and never opens a stream. Hosted Mac tests run in an empty host scene
 when XCTestConfigurationFilePath is set, avoiding the owner's authentication/player graph.
+
+### Mac queue and expanded player (P8.3)
+
+Replace the read-only popover with a native trailing inspector. Actions resolve QueueItem UUIDs at execution time,
+so identical songs and intervening edits do not remove/move another occurrence. Drag payloads contain only a UUID
+with an app prefix; reject malformed, foreign/stale, multiple and no-op drops. Context menus also expose Move Up/Down,
+Play and Remove for keyboard access. The footer artwork opens an expanded sheet with the same player, controls and
+favorite mutation. Toggling the queue from that sheet returns to the inspector. No second backend or playback timer.
+Hosted Mac coverage exercises duplicate occurrences, preserving the playing entry, stale IDs and drop rejection.

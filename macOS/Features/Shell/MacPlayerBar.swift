@@ -3,13 +3,18 @@ import JellyCore
 
 struct MacPlayerBar: View {
     let player: PlayerEngine
-    @State private var showsQueue = false
+    @Binding var showsQueue: Bool
+    let expand: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 24) {
             HStack(spacing: 12) {
-                ArtworkView(image: player.currentTrack?.image, cornerRadius: 7, pixelWidth: 180)
-                    .frame(width: 56, height: 56)
+                if let expand {
+                    Button(action: expand) { cover }
+                        .buttonStyle(.plain).help("Expand Now Playing")
+                        .accessibilityLabel("Expand Now Playing")
+                        .accessibilityIdentifier("mac.player.expand")
+                } else { cover }
                 VStack(alignment: .leading, spacing: 5) {
                     Text(player.currentTrack?.title ?? "Nothing playing")
                         .font(.headline).lineLimit(1).accessibilityIdentifier("mac.player.title")
@@ -58,7 +63,6 @@ struct MacPlayerBar: View {
                     .accessibilityLabel("Queue")
                     .accessibilityValue(showsQueue ? "Shown" : "Hidden")
                     .accessibilityIdentifier("mac.player.queue")
-                    .popover(isPresented: $showsQueue, arrowEdge: .top) { MacQueueSummary(player: player) }
             }.frame(width: 160)
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
@@ -66,6 +70,11 @@ struct MacPlayerBar: View {
         .frame(maxWidth: .infinity)
         .background(Theme.ink2)
         .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+
+    private var cover: some View {
+        ArtworkView(image: player.currentTrack?.image, cornerRadius: 7, pixelWidth: 180)
+            .frame(width: 56, height: 56)
     }
 
     private func control(_ title: String, symbol: String, active: Bool = false, value: String? = nil,
@@ -118,36 +127,5 @@ private struct MacScrubber: View {
     }
     private func clock(_ seconds: Double) -> String {
         Duration.seconds(seconds.isFinite ? max(seconds, 0) : 0).formatted(.time(pattern: .minuteSecond))
-    }
-}
-
-/// P8.1 exposes the queue without editing it. The full inspector is P8.3.
-private struct MacQueueSummary: View {
-    let player: PlayerEngine
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Queue (\(player.queueItems.count))").font(.headline).accessibilityIdentifier("mac.queue.title")
-            if player.queueItems.isEmpty { Text("The queue is empty.").foregroundStyle(Theme.muted) }
-            else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        ForEach(player.queueItems) { entry in
-                            HStack(spacing: 12) {
-                                ArtworkView(image: entry.track.image).frame(width: 36, height: 36)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(entry.track.title).lineLimit(1)
-                                    Text(entry.track.artistName).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                                if let index = player.currentIndex, player.queueItems.indices.contains(index),
-                                   player.queueItems[index].id == entry.id {
-                                    Image(systemName: "speaker.wave.2.fill").foregroundStyle(Theme.accent)
-                                }
-                            }
-                        }
-                    }
-                }.frame(maxHeight: 300)
-            }
-        }.padding(20).frame(width: 330).jellyBeatTheme()
     }
 }
