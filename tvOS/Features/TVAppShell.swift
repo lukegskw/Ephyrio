@@ -45,7 +45,7 @@ struct TVAppShell: View {
                 .tabItem { Label("Library", systemImage: "rectangle.stack.fill") }.tag(TVTab.library)
             stack { Text("Search your music").font(.title) }
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(TVTab.search)
-            NavigationStack { basicPlayer }
+            NavigationStack { TVNowPlayingView(context: context) }
                 .tabItem { Label("Now Playing", systemImage: "play.circle.fill") }.tag(TVTab.nowPlaying)
             NavigationStack { TVSettingsView(context: context) }
                 .tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(TVTab.settings)
@@ -66,16 +66,6 @@ struct TVAppShell: View {
                 }
             }
         }
-    }
-
-    private var basicPlayer: some View {
-        VStack(spacing: 32) {
-            if let track = context.player.currentTrack {
-                Text(track.title).font(.largeTitle.bold())
-                Text(track.artistName).foregroundStyle(Theme.muted)
-                Button(context.player.isPlaying ? "Pause" : "Play") { context.player.togglePlayPause() }
-            } else { Text("Choose music from Home, Library or Search.").font(.title) }
-        }.navigationTitle("Now Playing")
     }
 
     private func start(_ request: PlaybackRequest) {
