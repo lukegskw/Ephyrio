@@ -33,6 +33,28 @@ private actor CacheFetchGate {
     func finish() { continuation?.resume(returning: [Track(id: "late", title: "Late", artistName: "Artist")]); continuation = nil }
 }
 @Suite struct LibraryRepositoryTests {
+    @Test func cachedSortsPreserveAccentedNamesTiesDirectionsAndFavoriteFiltering() async throws {
+        let store = Task { try LibraryCacheStore.open(inMemory: true) }
+        let repo = LibraryRepository(scope: "sorts", store: store, connected: { false })
+        let rows = [
+            LibrarySyncEntry(entry: .track(Track(id: "b", title: "echo", artistName: "B", album: EntityRef(id: "2", name: "B"), duration: 2, year: 2002, isFavorite: true, playCount: 2)), created: Date(timeIntervalSince1970: 2)),
+            LibrarySyncEntry(entry: .track(Track(id: "a", title: "Écho", artistName: "B", album: EntityRef(id: "2", name: "B"), duration: 2, year: 2002, isFavorite: true, playCount: 2)), created: Date(timeIntervalSince1970: 2)),
+            LibrarySyncEntry(entry: .track(Track(id: "c", title: "Zulu", artistName: "A", album: EntityRef(id: "1", name: "A"), duration: 1, year: 2001, playCount: 1)), created: Date(timeIntervalSince1970: 1))
+        ]
+        try await store.value.apply(scope: "sorts", kind: .tracks, entries: rows, full: true,
+                                    stamp: LibrarySyncStamp(date: .now, fullDate: .now, incrementalUnsupported: false))
+        for field in LibrarySort.Field.allCases {
+            let ascending = field == .name ? ["a", "b", "c"] : ["c", "a", "b"]
+            for descending in [false, true] {
+                let content = LibraryContent(kind: .tracks, sort: LibrarySort(field: field, descending: descending))
+                let page = try #require(try await repo.catalogPage(content, start: 0, limit: 100))
+                #expect(page.items.compactMap { $0?.track?.id } == (descending ? Array(ascending.reversed()) : ascending), "Sort: \(field), descending: \(descending)")
+            }
+        }
+        let favorites = try #require(try await repo.catalogPage(LibraryContent(kind: .tracks, favoritesOnly: true), start: 0, limit: 100))
+        #expect(favorites.totalCount == 2 && favorites.items.compactMap { $0?.track?.id } == ["a", "b"])
+    }
+
     @Test func anOverlappingCatalogReadCannotRepopulateMemoryAfterClearing() async throws {
         for _ in 0..<12 {
             let repo = LibraryRepository(scope: "account", store: Task { try LibraryCacheStore.open(inMemory: true) })

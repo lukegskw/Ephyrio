@@ -94,29 +94,29 @@ public actor LibraryRepository {
             guard let genre = genres.first(where: { $0.entry.rawID == genreID })?.entry.name else { return nil }
             rows = rows.filter { $0.entry.genres.contains { LibraryClient.titleKey($0) == LibraryClient.titleKey(genre) } }
         }
-        rows.sort { left, right in
+        // Normalizing inside the comparator repeats Foundation folding O(n log n) times. Do it once per row,
+        // off the main actor, so the first page of a large cached catalog does not wait on repeated collation.
+        rows = rows.map { (value: $0, name: LibraryClient.titleKey($0.sortName), id: $0.entry.id) }.sorted { lhs, rhs in
+            let left = lhs.value, right = rhs.value
+            let nameOrder = lhs.name == rhs.name ? lhs.id < rhs.id : lhs.name < rhs.name
             let order: Bool
             switch content.sort.field {
-            case .name: order = Self.nameOrder(left, right)
-            case .dateAdded: order = left.created == right.created ? Self.nameOrder(left, right) : (left.created ?? .distantPast) < (right.created ?? .distantPast)
-            case .year: order = left.entry.year == right.entry.year ? Self.nameOrder(left, right) : left.entry.year < right.entry.year
-            case .playCount: order = left.entry.playCount == right.entry.playCount ? Self.nameOrder(left, right) : left.entry.playCount < right.entry.playCount
-            case .duration: order = left.entry.seconds == right.entry.seconds ? Self.nameOrder(left, right) : left.entry.seconds < right.entry.seconds
-            case .favorite: order = left.entry.isFavorite == right.entry.isFavorite ? Self.nameOrder(left, right) : !left.entry.isFavorite
-            case .artist: order = left.entry.artistKey == right.entry.artistKey ? Self.nameOrder(left, right) : left.entry.artistKey < right.entry.artistKey
-            case .album: order = left.entry.albumKey == right.entry.albumKey ? Self.nameOrder(left, right) : left.entry.albumKey < right.entry.albumKey
+            case .name: order = nameOrder
+            case .dateAdded: order = left.created == right.created ? nameOrder : (left.created ?? .distantPast) < (right.created ?? .distantPast)
+            case .year: order = left.entry.year == right.entry.year ? nameOrder : left.entry.year < right.entry.year
+            case .playCount: order = left.entry.playCount == right.entry.playCount ? nameOrder : left.entry.playCount < right.entry.playCount
+            case .duration: order = left.entry.seconds == right.entry.seconds ? nameOrder : left.entry.seconds < right.entry.seconds
+            case .favorite: order = left.entry.isFavorite == right.entry.isFavorite ? nameOrder : !left.entry.isFavorite
+            case .artist: order = left.entry.artistKey == right.entry.artistKey ? nameOrder : left.entry.artistKey < right.entry.artistKey
+            case .album: order = left.entry.albumKey == right.entry.albumKey ? nameOrder : left.entry.albumKey < right.entry.albumKey
             }
-            return content.sort.descending ? !order && left.entry.id != right.entry.id : order
-        }
+            return content.sort.descending ? !order && lhs.id != rhs.id : order
+        }.map(\.value)
         guard catalogRevision == revision else { throw CancellationError() }
         if sortedCatalogs.count >= 8 { sortedCatalogs.removeAll() }
         sortedCatalogs[content] = rows
         let start = max(0, start), count = min(500, max(1, limit))
         return LibraryPage(items: rows.dropFirst(start).prefix(count).map { $0.entry }, startIndex: start, totalCount: rows.count)
-    }
-    private static func nameOrder(_ left: LibrarySyncEntry, _ right: LibrarySyncEntry) -> Bool {
-        let l = LibraryClient.titleKey(left.sortName), r = LibraryClient.titleKey(right.sortName)
-        return l == r ? left.entry.id < right.entry.id : l < r
     }
     public func offset(_ content: LibraryContent, letter: Character) async throws -> Int? {
         guard content.supportsLetterIndex else { return nil }

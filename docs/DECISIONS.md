@@ -992,7 +992,7 @@ Download original supported containers, otherwise a finite progressive MP3 from 
 
 Keep UI-free domain values in SwiftData behind a ModelActor created off the main actor. A SHA-256 account scope partitions every query, catalog row and sync watermark. No managed object/context crosses executors; no authenticated URL or credential is cached. iOS/macOS use Application Support, TV uses purgeable Caches. Reuse the existing Home snapshot independently. The repository wraps a raw LibraryClient, serves complete cached catalogs and saved detail/search values, and refreshes stale query values in the background. In-memory sorted catalogs are bounded to eight content variants; persisted query/page categories are bounded to 256 entries each.
 
-Sync paged tracks/albums with separate `MinDateLastSaved` and `MinDateLastSavedForUser` queries, merging their results with five seconds of overlap. The [Jellyfin Items controller](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/ItemsController.cs) supports both filters; its Artists controller does not. Album artists, genres and playlists therefore use complete scans. Commit each kind's completed scan and watermark together; a failed/interrupted scan neither prunes that kind nor advances its watermark. Incremental scans retain unchanged items. Reconcile completely at least daily and on the explicit Settings action to discover deletions. A rejected incremental filter falls back to full scans. Server/device clock skew outside the overlap and servers silently ignoring filters still need live acceptance; periodic/manual full reconciliation provides recovery.
+Sync paged tracks/albums with separate `MinDateLastSaved` and `MinDateLastSavedForUser` queries, merging their results with five seconds of overlap. The [Jellyfin Items controller](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/ItemsController.cs) supports both filters; its Artists controller does not. Album artists, genres and playlists therefore use complete scans. Commit each kind's completed scan and watermark together; a failed/interrupted scan neither prunes that kind nor advances its watermark. Incremental scans retain unchanged items. Reconcile completely on the next synchronization when the last full scan is at least a day old, and on the explicit Settings action, to discover deletions; OS-scheduled daily execution is not promised. A rejected incremental filter falls back to full scans. Server/device clock skew outside the overlap and servers silently ignoring filters still need live acceptance; periodic/manual full reconciliation provides recovery.
 
 Sign-out deactivates the repository; account-owned callbacks reject late results. Clearing metadata rejects older fetches, cancels sync and preserves downloaded audio. Accepted favorite changes update cached catalog values; playlist writes invalidate cached queries and playlist catalog state. Previously visited details remain useful offline. Offline cached metadata does not imply an audio file exists; only Downloads and the local-file resolver promise offline audio. First use without a completed sync or cached page still needs the server.
 
@@ -1080,3 +1080,13 @@ URLSession, or the cooldown/cancellation resolved, before returning the wake com
 their bookkeeping without clearing a newer attempt's task. A gated-backoff test reproduced premature completion before
 the fix. The player's local-file resolver additionally checks the currently authenticated account scope during service
 transitions; same track IDs from another account cannot select its audio.
+
+### P6.3 first-page sorting cost
+
+The simulator's 10k-track fixture exposed repeated Foundation name normalization inside the sorting comparator:
+fetch/decode took 1.17 s and sorting took 8.53 s in the isolated diagnostic. Normalize the name once per row before
+sorting, retaining the same ID tie-break and every ascending/descending field order. Both the repository and its
+SwiftData actor already execute off the main actor. The diagnostic instrumentation was removed. A fixture covers
+accented/case-equivalent names, equal numeric fields, both directions, favorite filtering and cache-variant eviction.
+Removing normalization caused 17 assertion failures; the production code was restored. Final timing and regression
+results are in PLAN.md. These are simulator/package fixtures, not a real-device catalog speed guarantee.
