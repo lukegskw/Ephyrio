@@ -93,7 +93,7 @@ import Testing
     @Test func albumsOpenTheirSongsAndShowTheArtist() async throws {
         let page = try await library("cp-albums.test").page(.albums, 0, 12)
         #expect(page.rows.first?.title == "Album 0" && page.rows.first?.subtitle == "Someone" && page.pageCount == 3)
-        guard case .open(.album(let album)) = try #require(page.rows.first).action else { Issue.record("an album row opens the album"); return }
+        guard case .play(.album(let album)) = try #require(page.rows.first).action else { Issue.record("an album row opens the album"); return }
         #expect(album.id == "al0")
     }
 
@@ -101,7 +101,7 @@ import Testing
         let page = try await library("cp-artist.test").page(.artist(Artist(id: "ar1", name: "Artist 1")), 0, 12)
         #expect(page.rows.map(\.title) == ["Most Played", "Start a Mix", "Record 0", "Record 1", "Record 2"] && page.pageCount == 1)
         guard case .play(.artist(let played)) = page.rows[0].action, case .play(.artistMix(let mixed)) = page.rows[1].action,
-              case .open(.album(let album)) = page.rows[2].action else {
+              case .play(.album(let album)) = page.rows[2].action else {
             Issue.record("most played plays their songs, the mix starts a mix, an album opens")
             return
         }
@@ -214,7 +214,7 @@ import Testing
         #expect(second.rows.map(\.title) == (4..<8).map { "Playlist \($0)" } && second.hasPrevious && second.hasNext)
         #expect(recorder.recorded.count == 3)
         #expect(first.rows[0].subtitle == "3 songs" && first.rows[0].image?.itemID == "p0")
-        guard case .open(.playlist(let playlist)) = second.rows[0].action else { Issue.record("a playlist row opens its songs"); return }
+        guard case .play(.playlist(let playlist)) = second.rows[0].action else { Issue.record("a playlist row opens its songs"); return }
         #expect(playlist.id == "p4" && CarPlayList.playlist(playlist).title == "Playlist 4")
     }
 

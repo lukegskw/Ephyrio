@@ -2,8 +2,9 @@ import CarPlay
 
 /// The system owns the CarPlay window. Present only CarPlay templates, never the phone's SwiftUI launch overlay.
 @MainActor
-final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, CPSessionConfigurationDelegate {
+final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, CPSessionConfigurationDelegate, CPTabBarTemplateDelegate {
     private(set) var interfaceController: CPInterfaceController?
+    private weak var tabBar: CPTabBarTemplate?
     private var sessionConfiguration: CPSessionConfiguration?
     private var home: CarPlayHomeController?
     private var library: CarPlayLibraryController?
@@ -16,6 +17,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         didConnect interfaceController: CPInterfaceController
     ) {
         sessionConfiguration?.delegate = nil
+        tabBar?.delegate = nil
         home?.stop()
         library?.stop()
         playlists?.stop()
@@ -24,6 +26,8 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         self.interfaceController = interfaceController
         // CarPlay requires a root template before this callback returns. The system manages each tab's navigation.
         let root = CarPlayTemplates.root()
+        tabBar = root as? CPTabBarTemplate
+        tabBar?.delegate = self
         interfaceController.setRootTemplate(root, animated: false, completion: nil)
         let configuration = CPSessionConfiguration(delegate: self)
         sessionConfiguration = configuration
@@ -59,6 +63,8 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         guard self.interfaceController === interfaceController else { return }
         sessionConfiguration?.delegate = nil
         sessionConfiguration = nil
+        tabBar?.delegate = nil
+        tabBar = nil
         home?.stop()
         home = nil
         library?.stop()
@@ -78,4 +84,9 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         guard self.sessionConfiguration === sessionConfiguration else { return }
         search?.updateVehicleLimits(limitedUserInterfaces)
     }
+    func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {
+        guard tabBar === tabBarTemplate, (selectedTemplate.userInfo as? String) == "search" else { return }
+        search?.activate()
+    }
+
 }

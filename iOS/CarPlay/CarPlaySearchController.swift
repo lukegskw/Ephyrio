@@ -39,6 +39,9 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
     private let play: Play
     private let push: @MainActor (CPTemplate) -> Void
     private let popToRoot: @MainActor () -> Void
+    private let prepareKeyboard: @MainActor () async -> Void
+    private let isSelected: @MainActor () -> Bool
+    private var activationTask: Task<Void, Never>?
     private let isTop: @MainActor (CPTemplate) -> Bool
     private let nowPlaying: @MainActor () -> Void
     private let playbackError: @MainActor (String) -> Void
@@ -76,6 +79,8 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
          play: @escaping Play,
          push: @escaping @MainActor (CPTemplate) -> Void = { _ in },
          popToRoot: @escaping @MainActor () -> Void = {},
+         prepareKeyboard: @escaping @MainActor () async -> Void = {},
+         isSelected: @escaping @MainActor () -> Bool = { true },
          isTop: @escaping @MainActor (CPTemplate) -> Bool = { _ in false },
          nowPlaying: @escaping @MainActor () -> Void = {},
          playbackError: @escaping @MainActor (String) -> Void = { _ in }) {
@@ -87,6 +92,8 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         self.play = play
         self.push = push
         self.popToRoot = popToRoot
+        self.prepareKeyboard = prepareKeyboard
+        self.isSelected = isSelected
         self.isTop = isTop
         self.nowPlaying = nowPlaying
         self.playbackError = playbackError
@@ -112,6 +119,11 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
                         interfaceController?.pushTemplate($0, animated: true, completion: nil)
                     }, popToRoot: { [weak interfaceController] in
                         interfaceController?.popToRootTemplate(animated: false, completion: nil)
+                    }, prepareKeyboard: { [weak interfaceController] in
+                        _ = try? await interfaceController?.popToRootTemplate(animated: false)
+                    }, isSelected: { [weak interfaceController] in
+                        guard let bar = interfaceController?.rootTemplate as? CPTabBarTemplate else { return false }
+                        return (bar.selectedTemplate?.userInfo as? String) == CarPlayTab.search.rawValue
                     }, isTop: { [weak interfaceController] in interfaceController?.topTemplate === $0 },
                     nowPlaying: nowPlaying, playbackError: { [weak interfaceController] message in
                         let ok = CPAlertAction(title: "OK", style: .default) { @Sendable [weak interfaceController] _ in
@@ -144,6 +156,8 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
     }
 
     private func cancel() {
+        activationTask?.cancel()
+        activationTask = nil
         revision += 1
         searchTask?.cancel()
         searchTask = nil
@@ -256,6 +270,23 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         guard !(template === searchTemplate && keyboardLimited), !isTop(template) else { return }
         hasPushed = true
         push(template)
+    }
+
+    /// Selecting Search opens its keyboard immediately, including when returning from a previous results stack.
+    func activate() {
+        guard active, supportsSearch, !keyboardLimited, let session = observedSession,
+              self.session() == session, isSelected(), !isTop(searchTemplate) else { return }
+        activationTask?.cancel()
+        let lifetime = generation
+        let prepare = prepareKeyboard
+        activationTask = Task { [weak self] in
+            guard let self, !Task.isCancelled, self.isCurrent(session, lifetime: lifetime),
+                  !self.keyboardLimited, self.isSelected() else { return }
+            await prepare()
+            guard !Task.isCancelled, self.isCurrent(session, lifetime: lifetime),
+                  !self.keyboardLimited, self.isSelected() else { return }
+            self.present(self.searchTemplate)
+        }
     }
 
     // MARK: System search delegate (main actor in the SDK)

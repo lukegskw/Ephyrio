@@ -634,3 +634,14 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
   tvOS and macOS builds passed. The full iOS package run encountered CoreAudio output startup error 35 in two existing
   real-audio tests; after restarting that simulator, the isolated RealPlaybackTests run passed **3/3** in 13.9 s.
   The full package was not repeated; no assertions or audio implementation were changed.
+
+### Owner real-car acceptance and interaction changes (2026-11-14)
+- The owner reports good real-car tests (P4.7, P4.8, P4.9 accepted), and requests that selecting Search open its keyboard,
+  and selecting an album/playlist immediately start the collection. These replace the previous extra confirmation lists.
+- The tab-bar delegate activates Search. Await popping that tab to its root before pushing the keyboard, then recheck
+  the account, connection, vehicle restriction and selected tab. Never push a keyboard onto a different tab after a rapid switch.
+- Library album/playlist rows and albums on an artist page now dispatch `.album`/`.playlist` to the same playback path;
+  their data-page APIs remain available, but tapping these collections no longer opens a song list in CarPlay.
+- The owner's approximately 13 items while moving, with full lists while stopped, matches the documented vehicle-imposed
+  automatic list shortening (guide p. 51). Apple does not promise that numeric cap. It is separate from our server paging;
+  do not invent a hard-coded driving limit or circumvent the system restriction. Manet's implementation was not inspected.

@@ -79,12 +79,12 @@ private final class FakeCarLibrary: @unchecked Sendable {
         case .albums:
             for index in 0..<3 {
                 let album = Album(id: "al\(index)", title: "Album \(index)", artistName: "Someone")
-                rows.append(CarPlayRow(title: album.title, subtitle: album.artistName, action: .open(.album(album))))
+                rows.append(CarPlayRow(title: album.title, subtitle: album.artistName, action: .play(.album(album))))
             }
         case .playlists:
             for index in 0..<9 {
                 let playlist = Playlist(id: "p\(index)", name: "Playlist \(index)", trackCount: 3, image: ImageRef(itemID: "p\(index)"))
-                rows.append(CarPlayRow(title: playlist.name, image: playlist.image, action: .open(.playlist(playlist))))
+                rows.append(CarPlayRow(title: playlist.name, image: playlist.image, action: .play(.playlist(playlist))))
             }
         case .playlist:
             let tracks = [Track(id: "a", title: "Repeated", artistName: "One"), Track(id: "b", title: "Middle", artistName: "Two"),
@@ -96,7 +96,7 @@ private final class FakeCarLibrary: @unchecked Sendable {
             rows.append(CarPlayRow(title: "Most Played", symbol: "play.fill", action: .play(.artist(artist))))
             for index in 0..<2 {
                 let album = Album(id: "\(artist.id)-al\(index)", title: "Record \(index)", artistName: artist.name)
-                rows.append(CarPlayRow(title: album.title, action: .open(.album(album))))
+                rows.append(CarPlayRow(title: album.title, action: .play(.album(album))))
             }
         case .album:
             let tracks = (0..<3).map { Track(id: "t\($0)", title: "Song \($0)", artistName: "Someone") }
@@ -235,35 +235,23 @@ private final class FakeCarLibrary: @unchecked Sendable {
         #expect(fixture.selections.isEmpty && fixture.errors.isEmpty, "browsing never starts music")
     }
 
-    @Test func anArtistOpensTheirPageAndAnAlbumOpensItsSongsAndASongPlaysFromItsPosition() async throws {
+    @Test func anArtistOpensTheirPageAndAnAlbumStartsPlayingImmediately() async throws {
         let fixture = try CarLibraryFixture()
         let controller = fixture.controller(maximumItems: 12)
         controller.start()
         defer { controller.stop() }
-        _ = fixture.tap(try #require(fixture.items(of: fixture.root).first))               // Artists
+        _ = fixture.tap(try #require(fixture.items(of: fixture.root).first))
         #expect(await libEventually { fixture.pushed.count == 1 })
         let artists = try fixture.pushedList(0)
         #expect(await libEventually { !fixture.items(of: artists).isEmpty })
-        _ = fixture.tap(try #require(fixture.items(of: artists).first))                    // Artist 0
+        _ = fixture.tap(try #require(fixture.items(of: artists).first))
         #expect(await libEventually { fixture.pushed.count == 2 })
-        let artistPage = try fixture.pushedList(1)
-        #expect(artistPage.title == "Artist 0")
-        #expect(await libEventually { fixture.titles(of: artistPage) == ["Most Played", "Record 0", "Record 1"] })
-        _ = fixture.tap(fixture.items(of: artistPage)[1])                                  // Record 0
-        #expect(await libEventually { fixture.pushed.count == 3 })
-        let album = try fixture.pushedList(2)
-        #expect(album.title == "Record 0")
-        #expect(await libEventually { fixture.titles(of: album) == ["Play Album", "Song 0", "Song 1", "Song 2"] })
-        #expect(fixture.selections.isEmpty, "opening lists never starts music")
-
-        let done = fixture.tap(fixture.items(of: album)[3])                                // Song 2
-        #expect(await libEventually { done.value == 1 })
-        guard case .tracks(let queue, let start, let shuffled) = try #require(fixture.selections.first) else {
-            Issue.record("a song must start the album from that song")
-            return
-        }
-        #expect(queue.count == 3 && start == 2 && !shuffled)
-        #expect(fixture.nowPlayingShown == 1, "starting an album from the car shows Now Playing")
+        let artist = try fixture.pushedList(1)
+        #expect(await libEventually { fixture.titles(of: artist) == ["Most Played", "Record 0", "Record 1"] })
+        let done = fixture.tap(fixture.items(of: artist)[1])
+        #expect(await libEventually { done.value == 1 && fixture.nowPlayingShown == 1 })
+        guard case .album(let album) = try #require(fixture.selections.first) else { Issue.record("an album tap must play"); return }
+        #expect(album.id == "ar0-al0" && fixture.pushed.count == 2, "no extra track list to confirm playback")
     }
 
     @Test func aPlayRowStartsItsRequestAndAnEmptyOrFailedStartShowsAnAlert() async throws {
@@ -351,45 +339,24 @@ private final class FakeCarLibrary: @unchecked Sendable {
 }
 
 @MainActor @Suite struct CarPlayPlaylistControllerTests {
-    @Test func thePlaylistTabPagesAtItsRootAndPlaysTheWholePlaylistFromADuplicateSong() async throws {
+    @Test func thePlaylistTabPagesAtItsRootAndStartsAPlaylistImmediately() async throws {
         let fixture = try CarLibraryFixture()
         let controller = fixture.controller(maximumItems: 4, rootList: .playlists)
         controller.start()
         defer { controller.stop() }
         #expect(await libEventually { fixture.titles(of: fixture.root) == ["Playlist 0", "Playlist 1", "Next Page"] })
-        #expect(fixture.pushed.isEmpty && fixture.selections.isEmpty, "the playlists are the tab root, browsing never plays")
-        let next = try #require(fixture.items(of: fixture.root).last)
-        _ = fixture.tap(next)
+        _ = fixture.tap(try #require(fixture.items(of: fixture.root).last))
         #expect(await libEventually { fixture.titles(of: fixture.root) == ["Previous Page", "Playlist 2", "Playlist 3", "Next Page"] })
-        _ = fixture.tap(fixture.items(of: fixture.root)[1])
-        #expect(await libEventually { fixture.pushed.count == 1 })
-        let playlist = try fixture.pushedList(0)
-        #expect(playlist.title == "Playlist 2")
-        #expect(await libEventually { fixture.titles(of: playlist) == ["Play Playlist", "Shuffle", "Next Page"] })
-        for index in [0, 1] {
-            let done = fixture.tap(fixture.items(of: playlist)[index])
-            #expect(await libEventually { done.value == 1 })
-        }
-        _ = fixture.tap(try #require(fixture.items(of: playlist).last))
-        #expect(await libEventually { fixture.titles(of: playlist) == ["Previous Page", "Repeated", "Middle", "Next Page"] })
-        _ = fixture.tap(try #require(fixture.items(of: playlist).last))
-        #expect(await libEventually { fixture.titles(of: playlist) == ["Previous Page", "Repeated"] })
-        let oldSong = try #require(fixture.items(of: playlist).last)
-        let done = fixture.tap(oldSong)
-        #expect(await libEventually { done.value == 1 && fixture.selections.count == 3 })
-        guard case .tracks(let tracks, let start, let shuffled) = fixture.selections[2],
-              case .tracks(_, let playStart, let playShuffle) = fixture.selections[0],
-              case .tracks(_, let shuffleStart, let shuffle) = fixture.selections[1] else {
-            Issue.record("all three playlist actions must play tracks"); return
-        }
-        #expect(tracks.map(\.id) == ["a", "b", "a"] && start == 2 && !shuffled)
-        #expect(playStart == 0 && !playShuffle && shuffleStart == nil && shuffle)
-        #expect(fixture.nowPlayingShown == 3)
+        let entry = fixture.items(of: fixture.root)[1]
+        let done = fixture.tap(entry)
+        #expect(await libEventually { done.value == 1 && fixture.nowPlayingShown == 1 })
+        guard case .playlist(let playlist) = try #require(fixture.selections.first) else { Issue.record("a playlist tap must play"); return }
+        #expect(playlist.id == "p2" && fixture.pushed.isEmpty)
         fixture.account.session = nil
-        #expect(await libEventually { fixture.root.sections.isEmpty && playlist.sections.isEmpty })
-        let rejected = fixture.tap(oldSong)
+        #expect(await libEventually { fixture.root.sections.isEmpty })
+        let rejected = fixture.tap(entry)
         #expect(await libEventually { rejected.value == 1 })
-        #expect(fixture.selections.count == 3 && fixture.poppedToRoot == 1)
+        #expect(fixture.selections.count == 1)
     }
 
     @Test func thePlaylistRootCanRetryAndRejectsALateAnswerAfterDisconnect() async throws {

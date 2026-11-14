@@ -59,7 +59,7 @@ private actor SearchProbe {
                       playlists: [Playlist(id: "p", name: "Playlist")])
     }
 
-    func controller(supportsSearch: Bool = true, debounce: Duration = .zero, maximumItems: Int = 12,
+    func controller(prepareKeyboard: @escaping @MainActor () async -> Void = {}, isSelected: @escaping @MainActor () -> Bool = { true }, supportsSearch: Bool = true, debounce: Duration = .zero, maximumItems: Int = 12,
                     search: @escaping CarPlaySearchController.Search = { _, _ in SearchFixture.results },
                     play: CarPlaySearchController.Play? = nil,
                     artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage? = { _, _, _ in nil }) -> CarPlaySearchController {
@@ -69,7 +69,7 @@ private actor SearchProbe {
                                     guard isCurrent() else { throw CancellationError() }
                                     self.requests.append(request); return true
                                 }, push: { self.pushed.append($0) }, popToRoot: { self.popped += 1; self.pushed.removeAll() },
-                                isTop: { self.pushed.last === $0 }, nowPlaying: { self.shown += 1 }, playbackError: { self.errors.append($0) })
+                                prepareKeyboard: prepareKeyboard, isSelected: isSelected, isTop: { self.pushed.last === $0 }, nowPlaying: { self.shown += 1 }, playbackError: { self.errors.append($0) })
     }
 
     func type(_ text: String, into controller: CarPlaySearchController) {
@@ -371,6 +371,36 @@ private actor SearchProbe {
         await gate.release(SearchResults())
         #expect(await searchEventually { completed == 1 && fixture.shown == 1 && fixture.requests.count == 1 })
         #expect(fixture.errors.isEmpty)
+    }
+
+    @Test func selectingTheSearchTabOpensTheKeyboardImmediatelyAndDoesNotDuplicateIt() async {
+        let fixture = SearchFixture()
+        var resets = 0
+        let controller = fixture.controller(prepareKeyboard: { resets += 1 })
+        controller.start()
+        defer { controller.stop() }
+        controller.activate()
+        #expect(await searchEventually { fixture.pushed.last === controller.searchTemplate })
+        controller.activate()
+        #expect(resets == 1 && fixture.pushed.count == 1 && fixture.requests.isEmpty)
+        controller.updateVehicleLimits(.keyboard)
+        controller.activate()
+        #expect(resets == 1, "vehicle restrictions still prohibit opening the keyboard")
+    }
+
+    @Test func aTabSwitchWhileResettingSearchCannotPushTheKeyboardOnAnotherTab() async {
+        let fixture = SearchFixture()
+        let gate = SearchGate()
+        var selected = true
+        let controller = fixture.controller(prepareKeyboard: { _ = await gate.wait() }, isSelected: { selected })
+        controller.start()
+        defer { controller.stop() }
+        controller.activate()
+        #expect(await searchEventuallyAsync { await gate.waiting })
+        selected = false
+        await gate.release(SearchResults())
+        for _ in 0..<50 { await Task.yield() }
+        #expect(fixture.pushed.isEmpty)
     }
 
 }
