@@ -862,3 +862,14 @@ recaptured. The checklist explains a full quit/current-build relaunch and re-add
 ### Mac icon acceptance (2026-11-14)
 
 The owner confirms that the Mac icon is now OK. The prior icon/cache follow-up is closed.
+
+### P4.10 empty Search follow-up (2026-11-14)
+
+The owner accepts the TV cleanup and CarPlay icon/placement changes except Search with a restricted keyboard.
+A signed-in Search root with no previous query had zero list items. Apple's
+[empty-view API](https://developer.apple.com/documentation/carplay/cplisttemplate/emptyviewtitlevariants)
+shows a separate empty view in that state, obscuring the native assistant despite its configuration.
+Keep a disabled informational row in signed-in empty/error Search lists so the native assistant has a list to occupy.
+No fake Siri button or unsupported keyboard customization is added. Signed-out lists still remove the assistant.
+The hosted suite passes 107 cases; restoring the zero-item restricted root failed both the existing keyboard-limit
+case and the new repeated Limited/Normal regression. Native head-unit visibility and Siri voice remain owner checks.

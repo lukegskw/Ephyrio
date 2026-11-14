@@ -45,7 +45,7 @@
 
 **What to do next.**
 1. Original CarPlay/TV functionality and Mac P8.1 are accepted. Only the latest CarPlay/TV presentation checks and Siri voice in the car remain in [OWNER-TEST-CHECKLIST.md](docs/OWNER-TEST-CHECKLIST.md). P4.10/P5.7 remain `[~]` until the owner confirms the physical results. Do not rerun accepted functional checks without a new failure.
-2. The owner skipped Phases 6/7, then explicitly authorized Siri/A–Z in this follow-up. Do not start unrelated backlog or more Mac phases. P8.1 and the silent preview are accepted; the next separately requested Mac task is P8.2. Dynamic Top Shelf remains deferred.
+2. The owner skipped Phases 6/7 and now explicitly authorizes several macOS steps after fixing restricted Search Siri visibility. Implement P8.5, P8.2 and P8.3 in sequence, with relevant integration/polish tracked separately. Dynamic Top Shelf remains deferred.
 3. Keep server queries in `JellyCore/Library/LibraryClient.swift`. The Home snapshot cache (ADR-009) and in-memory Library pages (ADR-010) remain separate from the full SwiftData cache planned for P6.3.
 
 ### Launch timing (P3.10, closed by the owner 2026-11-13)
@@ -480,3 +480,10 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P8.4 | [ ] | | |
 | P8.5 | [ ] | | |
 | P8.6 | [ ] | | |
+
+### Latest owner follow-up (2026-11-14)
+
+- Owner accepts all current platform presentation except Siri missing from restricted, empty CarPlay Search.
+- Search now keeps a disabled informational list row instead of the native empty view. Hosted tests: 107/107.
+  Reintroducing the zero-item root failed two regression cases; restored. Native visibility/voice remains an owner check.
+- Owner authorizes continuing several macOS steps. P8.5 (login/Settings) is in progress first.

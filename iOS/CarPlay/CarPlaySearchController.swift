@@ -211,7 +211,8 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         }
         guard supportsSearch else {
             root.emptyViewTitleVariants = ["Search on your iPhone"]
-            root.emptyViewSubtitleVariants = ["Search in CarPlay requires iOS 27 or later."]
+            root.emptyViewSubtitleVariants = ["Use Siri here, or type a search on your iPhone."]
+            showInformation(in: root, title: "Search on your iPhone", subtitle: root.emptyViewSubtitleVariants.first!)
             return
         }
         let lifetime = generation
@@ -248,9 +249,19 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         root.emptyViewSubtitleVariants = [keyboardLimited
             ? "Use Siri to choose music, or open your existing results."
             : "Find songs, albums, artists and playlists."]
-        root.updateSections(items.isEmpty ? [] : [CPListSection(items: Array(items.prefix(maximumItems)),
-                                                              header: keyboardLimited ? "Keyboard unavailable" : nil,
-                                                              sectionIndexTitle: nil)])
+        if items.isEmpty {
+            // An empty CPListTemplate shows its empty view instead of the assistant cell.
+            showInformation(in: root, title: root.emptyViewTitleVariants.first!, subtitle: root.emptyViewSubtitleVariants.first!)
+        } else {
+            root.updateSections([CPListSection(items: Array(items.prefix(maximumItems)),
+                                               header: keyboardLimited ? "Keyboard unavailable" : nil, sectionIndexTitle: nil)])
+        }
+    }
+
+    private func showInformation(in template: CPListTemplate, title: String, subtitle: String) {
+        let info = CPListItem(text: title, detailText: subtitle)
+        info.isEnabled = false
+        template.updateSections([CPListSection(items: [info])])
     }
 
     /// Vehicle restrictions, not speed or GPS, decide whether text entry is available. iOS itself enforces keyboard
@@ -364,6 +375,10 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
                           header: group.title, sectionIndexTitle: nil)
         }
         resultsTemplate.updateSections(sections)
+        if sections.isEmpty {
+            showInformation(in: resultsTemplate, title: results.failedKinds > 0 ? "Some results couldn't load" : "No results",
+                            subtitle: results.failedKinds > 0 ? "Choose Retry to search again." : "Try another search or ask Siri.")
+        }
         resultsTemplate.emptyViewTitleVariants = [results.failedKinds > 0 ? "Some results couldn't load" : "No results"]
         resultsTemplate.emptyViewSubtitleVariants = [results.failedKinds > 0 ? "Choose Retry to search again." : "Try another search."]
         if #available(iOS 18.4, *) { resultsTemplate.showsSpinnerWhileEmpty = false }
@@ -378,6 +393,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
 
     private func failed() {
         if #available(iOS 18.4, *) { resultsTemplate.showsSpinnerWhileEmpty = false }
+        showInformation(in: resultsTemplate, title: "Couldn't search your music", subtitle: "Check your connection or ask Siri.")
         resultsTemplate.emptyViewTitleVariants = ["Couldn't search your music"]
         resultsTemplate.emptyViewSubtitleVariants = ["Check your connection and choose Retry."]
         resultsTemplate.trailingNavigationBarButtons = [retryButton()]

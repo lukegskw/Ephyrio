@@ -93,7 +93,7 @@ private actor SearchProbe {
         let unavailable = old.controller(supportsSearch: false)
         unavailable.start()
         defer { unavailable.stop() }
-        #expect(old.root.sections.isEmpty && old.root.emptyViewTitleVariants == ["Search on your iPhone"])
+        #expect(old.items(old.root).first?.text == "Search on your iPhone" && old.items(old.root).first?.isEnabled == false)
         old.type("Anything", into: unavailable)
         #expect(old.answers.count == 1 && old.answers[0].isEmpty && old.pushed.isEmpty)
     }
@@ -297,7 +297,7 @@ private actor SearchProbe {
         defer { controller.stop() }
         let oldEntry = try #require(fixture.items(fixture.root).first)
         controller.updateVehicleLimits([.keyboard, .lists])
-        #expect(fixture.root.sections.isEmpty && fixture.root.emptyViewTitleVariants == ["Keyboard unavailable"])
+        #expect(fixture.items(fixture.root).first?.text == "Keyboard unavailable" && fixture.items(fixture.root).first?.isEnabled == false)
         var completed = 0
         oldEntry.handler?(oldEntry) { completed += 1 }
         #expect(await searchEventually { completed == 1 })
@@ -427,5 +427,30 @@ private actor SearchProbe {
         f.account.session = nil
         #expect(await searchEventually { f.root.assistantCellConfiguration == nil && controller.resultsTemplate.assistantCellConfiguration == nil })
         #expect(f.requests.isEmpty)
+    }
+}
+
+@MainActor @Suite struct CarPlayEmptySearchAssistantTests {
+    @Test func coldRestrictedSearchKeepsARealListSoTheSystemCanShowSiri() async {
+        let f = SearchFixture()
+        let c = f.controller(search: { _, _ in SearchResults() })
+        c.start()
+        defer { c.stop() }
+        for _ in 0..<3 {
+            c.updateVehicleLimits([.keyboard, .lists])
+            let rows = f.items(f.root)
+            #expect(rows.count == 1 && rows.first?.text == "Keyboard unavailable")
+            #expect(rows.first?.isEnabled == false && rows.first?.handler == nil)
+            #expect(f.root.assistantCellConfiguration?.position == .top)
+            c.activate()
+            #expect(f.pushed.isEmpty && f.requests.isEmpty)
+            c.updateVehicleLimits([])
+            #expect(f.items(f.root).first?.text == "Search Music")
+        }
+        f.type("Empty", into: c)
+        #expect(await searchEventually { !c.resultsTemplate.sections.isEmpty })
+        #expect(c.resultsTemplate.assistantCellConfiguration?.position == .top)
+        #expect(f.items(c.resultsTemplate).first?.text == "No results")
+        #expect(f.items(c.resultsTemplate).first?.isEnabled == false)
     }
 }
