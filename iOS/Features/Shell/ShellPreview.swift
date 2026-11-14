@@ -51,7 +51,7 @@ struct ShellPreview: View {
                     player.play(songs, startingAt: shuffled ? nil : index, shuffled: shuffled)
                 case .playNext(let songs): player.playNext(songs)
                 case .addToQueue(let songs): player.addToQueue(songs)
-                case .enqueue(let source, let next):
+                case .enqueue(let source, _), .shuffledCollection(let source):
                     let provider = DetailPreviewData.provider
                     let songs: [Track]
                     switch source {
@@ -60,7 +60,10 @@ struct ShellPreview: View {
                     case .playlist(let playlist): songs = try await provider.playlistTracks(playlist)
                     case .artist(let artist): songs = try await provider.artistContent(artist).topTracks
                     }
-                    if next { player.playNext(songs) } else { player.addToQueue(songs) }
+                    if case .shuffledCollection = request { player.play(songs, shuffled: true) }
+                    else if case .enqueue(_, let next) = request {
+                        if next { player.playNext(songs) } else { player.addToQueue(songs) }
+                    }
                 case .libraryTrack(let list, let index):
                     let tracks = try await list.items(from: index, count: 100).compactMap(\.track)
                     player.play(tracks)

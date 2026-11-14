@@ -730,9 +730,9 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
   during an uncancellable response. The header navigation reaches every fixture artist exactly once. Freezing capacity
   back at connection made all three fail (92 hosted cases ran, 3 failed); restoring direct album play made the package
   browse tests fail. Both mutations were restored before final regression: iOS app **150/150** (92 hosted + 58 UI), package **482 macOS** and **491 iOS cases (482 passed, 9 live skipped)**, TV/Mac builds passed.
-- Header visibility, the real head unit's reported capacity and browsing after its restriction changes remain the
-  owner's physical check. Siri/media intents remain deferred; the current alternative is bounded pages plus the
-  existing Recent/Favorites Home routes. Research and primary sources: [CARPLAY-LIMITS.md](CARPLAY-LIMITS.md).
+- Subsequent owner report: header buttons are absent on the head unit; Normal mode restores all entries. The exact
+  reported vehicle capacity remains untraced. ADR-026 supersedes reliance on header controls and implements A–Z/Siri at
+  the owner's explicit request. Research and primary sources: [CARPLAY-LIMITS.md](CARPLAY-LIMITS.md).
 
 ### Mac icon follow-up (ADR-014 / P8.1, 2026-11-14)
 - The owner accepts the Mac appearance, delegates the silent preview to the agent, and requests the same icon artwork
@@ -744,3 +744,52 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
 - The requested direct silent preview passed navigation through all eight destinations with Low Tide retained at 1:30,
   volume 30%, shuffle/repeat, next to Glass Tides, previous to Low Tide, queue open/close and pause at the native minimum.
   This uses local fixtures and does not claim real Mac server/audio testing. The owner confirms checklist item 4 is OK.
+
+## ADR-026: In-list CarPlay index and in-app Siri media playback
+
+**Date:** 2026-11-14
+**Status:** Accepted; physical voice/head-unit acceptance pending
+
+- The owner reports that header Previous/Next do not appear on their head unit, while Normal mode restores the full
+  catalog. They explicitly request A–Z and Siri; this authorizes the media-intent part of the otherwise deferred Siri
+  backlog. Original P4.1–P4.9 functionality is accepted. Record this follow-up as P4.10.
+- Add Artists A–Z and Albums A–Z to Library. Ten short groups cover `#` and A–Z; choosing a group/letter replaces the
+  same CPListTemplate's content. Artist → album → songs → Now Playing therefore retains the existing depth budget.
+  The pure Core policy uses the existing server alphabetical offsets, rather than reclassifying display names or
+  downloading the whole catalog. The final Z window includes names sorting beyond Z. Empty letters keep an index
+  return row. Small capacities page the group menu too.
+- While CPSessionConfiguration restricts `.lists`, use a conservative presentation budget of 12 rows, bounded by any
+  smaller native maximum. This is an app page-size choice, not a universal vehicle limit. Put inline Previous/Next
+  before content in restricted mode. Native capacity remains authoritative in Normal mode; header buttons are optional.
+  Limit changes restart at page zero and cancel obsolete presentation work, without stopping audio. No speed/location
+  inference or attempt to disable CarPlay restrictions is added. Replaced-list callbacks also check presenter revision.
+- Follow Apple's [in-app SiriKit configuration](https://developer.apple.com/documentation/xcode/configuring-siri-support)
+  and [UIApplicationDelegate dispatch](https://developer.apple.com/documentation/uikit/uiapplicationdelegate/application(_:handlerfor:)).
+  Advertise INPlayMediaIntent in the iOS Info.plist, add Siri entitlement/usage text and retain a lazy handler in the
+  existing multi-scene app delegate. An Intents extension would need another process and credential-sharing design;
+  in-app handling reuses AppEnvironment's authenticated client and single player. No new app dependency is added.
+- System-facing methods are nonisolated async methods. They snapshot incoming intent parameters into Sendable values
+  before hopping to the main actor. Resolution/confirmation never start audio. Named songs, albums, artists and
+  playlists resolve through the shared search; exact names take precedence, accents/punctuation are normalized,
+  artist/album qualifiers narrow matches and duplicate names remain choices for Siri (at most five). Unsupported
+  genre/mood/speed/queue-insertion requests fail rather than silently changing meaning. Search is bounded to 20
+  candidates per kind; this is not an offline or exhaustive voice catalog index.
+- Resolved selections have bounded, opaque, temporary identifiers tied to the exact UserSession; no token or server
+  address is placed in an intent identifier. Sign-out/account changes, cancellation and newer Siri requests prevent
+  obsolete playback. Snapshot AppEnvironment's play-request revision before name resolution, reject a changed revision
+  afterwards and pass it to an atomic expected-revision check at playback dispatch. A newer phone/CarPlay selection
+  therefore wins even while Siri is still looking up a name; the existing generation check protects collection loads
+  after dispatch. Albums/playlists
+  load their complete songs; artist requests use the existing Most Played route. A shared shuffled-collection
+  PlaybackRequest chooses the initial shuffled song correctly.
+  Nameless Play resumes an existing queue. A phone Settings button requests Siri permission on user action only.
+- The Library root offers CarPlay's native assistant cell. Siri's voice recognition and head-unit presentation remain
+  system-controlled. Spotlight indexing, interaction donations and other backlog features stay deferred.
+- Tests cover matching, ambiguity, qualifiers, intent callbacks/dispatch, account changes, supersession, full shuffled
+  queues, all alphabet windows and template replacement/paging. Fault injection caught dropped letter rows, removed
+  media-kind filtering, disabled shuffle, broken index replacement, oversized restricted pages and stale-account play.
+  Removing the early shared-revision guard also failed its dedicated regression case (3 issues). All mutations were
+  restored; final hosted tests passed 103/103, following a full 160/160 app run before that internal guard. The 58 UI
+  cases were not repeated after the guard; final platform/device builds passed. Other regression totals are in PLAN.
+  Signed iPhone app/profile both contain
+  Siri and CarPlay Audio. The physical voice/head-unit check is still the owner's, not an automated acceptance claim.

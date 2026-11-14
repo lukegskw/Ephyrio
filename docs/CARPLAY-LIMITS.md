@@ -2,30 +2,49 @@
 
 Updated 2026-11-14.
 
-The restriction exists: vehicles can limit lists and the keyboard, and CarPlay enforces those rules.
-The limit is not universally 13. Apple documents that
+Vehicles can restrict lists and the keyboard. Apple documents that
 [`CPListTemplate.maximumItemCount`](https://developer.apple.com/documentation/carplay/cplisttemplate/maximumitemcount)
-depends on vehicle restrictions and must be read at runtime; notifications come from
+depends on vehicle restrictions; apps receive changes through
 [`CPSessionConfiguration`](https://developer.apple.com/documentation/carplay/cpsessionconfiguration).
+Approximately 13 entries is not a universal platform limit.
 
-The earlier explanation was incomplete. In addition to the platform restriction, the app had an adaptation gap:
-Library/Playlists retained the limit read at connection and did not respond to changes. A large page could be truncated
-before its Next Page row. No vehicle diagnostic was collected to establish the exact cause of the observed 13 entries.
+The owner confirmed that normal mode restores all entries, but the added Previous/Next navigation-bar buttons do
+not appear on their head unit. We have not captured that vehicle's reported capacity. Header navigation is therefore
+an optional convenience, not the primary way to reach the library.
 
-The fix re-reads capacity, rebuilds pages when it changes and also provides Previous/Next in the navigation bar.
-Navigation therefore does not rely solely on a row at the end of the list. System restrictions remain enforced.
-Tests traverse every artist in a simulated library with reduced capacity and verify expansion when the limit is lifted.
-Confirmation in the real car remains pending.
+## JellyBeat's alternatives
+
+- **Library > Artists A–Z / Albums A–Z:** choose a short group, then a letter. These steps replace the contents of one
+  template; opening an artist, album and its songs still fits the navigation-depth budget. Numbers/symbols start at
+  `#`; the final letter includes names sorting after Z. Boundaries use the server's existing alphabetical offsets,
+  including its treatment of leading articles and accents. Only the requested window is downloaded.
+- **Short driving pages:** while `.lists` is restricted, the app uses at most 12 rows, or the smaller reported native
+  capacity. Twelve is a conservative app presentation choice, not a claim about every vehicle. Previous/Next rows
+  come before content in this mode, so truncating the tail cannot hide Next. Changes reset to page zero and preserve
+  playback. Normal mode continues to use native capacity.
+- **Siri:** ask for a named song, album, artist or playlist on JellyBeat. The Library root offers the system assistant
+  cell. Enable Siri from JellyBeat's iPhone Settings when needed. In-app `INPlayMediaIntent` handling uses the same
+  authenticated library and player as the phone/CarPlay. Duplicate names are disambiguated; selected identifiers are
+  temporary and account-scoped. A newer phone/CarPlay play request supersedes a pending Siri lookup. Albums/playlists preserve their complete queue and support shuffle; artists use the existing Most Played route. A nameless request
+  resumes an existing queue. Authentication/network failures return a Siri error rather than starting unrelated music.
+- Recent/Favorites on Home remain quick routes. Typed Search still depends on permission to use the keyboard.
+
+Siri currently supports named music and queue resumption; genre/mood requests, queue insertion, speed changes,
+Spotlight indexing and interaction donations are outside this follow-up. Voice recognition, first-use authorization
+and the actual restricted head unit still need the owner's check. Automated tests exercise matching, ambiguity,
+account changes, superseded requests, intent dispatch, bounded index pages and all catalog windows.
+
+Apple's [in-app SiriKit configuration](https://developer.apple.com/documentation/xcode/configuring-siri-support)
+and [app-delegate dispatch](https://developer.apple.com/documentation/uikit/uiapplicationdelegate/application(_:handlerfor:))
+allow resolving/confirming/handling directly in an iOS 14+ multi-scene app; JellyBeat does not need an Intents extension
+or another player process. The iPhone signing profile must include the Siri capability as well as CarPlay Audio.
 
 ## What Apple Music and Spotify offer
 
 - [Apple recommends More or Siri for options missing from certain lists while driving](https://support.apple.com/en-euro/guide/iphone/iphebcc8e9e6/27/ios/27).
-  This is not a promise of unrestricted visual library browsing while moving.
-- [Spotify documents playback by name using Siri](https://support.spotify.com/na-en/article/siri-and-spotify/):
-  songs, artists, albums and playlists. A
-  [historical Spotify moderator response about the same list truncation](https://community.spotify.com/forum/en/discussion/4703592/while-using-carplay-it-will-only-load-the-first-10-playlists-no-more-but-other-times-it-works)
-  attributes it to the car's CarPlay integration. The current Spotify interface was not inspected in full.
+  This does not promise unrestricted visual library browsing while moving.
+- [Spotify documents named playback using Siri](https://support.spotify.com/na-en/article/siri-and-spotify/): songs,
+  artists, albums and playlists. The current Spotify CarPlay interface was not exhaustively inspected.
 
-JellyBeat now offers adaptive pagination with navigation-bar controls, alongside the existing Recent/Favorites Home
-shortcuts. An A–Z index and Siri playback would reduce navigation through large libraries, but neither is implemented.
-Typed search continues to depend on the vehicle's permission.
+These documented voice routes informed JellyBeat's implementation. We do not claim that either app uses JellyBeat's
+index layout, or that an app can disable a vehicle's restrictions.

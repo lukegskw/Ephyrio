@@ -5,6 +5,8 @@ public enum CarPlayList: Hashable, Sendable {
     case artists
     case albums
     case playlists
+    case index(CarPlayIndexKind, group: Int? = nil)
+    case letter(CarPlayIndexKind, Character)
     /// One playlist: play it, shuffle it, or play from a song, preserving repeats and server order.
     case playlist(Playlist)
     /// One artist: play their most played songs, start a mix, or open one of their albums.
@@ -17,6 +19,8 @@ public enum CarPlayList: Hashable, Sendable {
         case .artists: "Artists"
         case .albums: "Albums"
         case .playlists: "Playlists"
+        case .index(let kind, _): "\(kind.title) A–Z"
+        case .letter(let kind, let letter): "\(kind.title) · \(letter)"
         case .playlist(let playlist): playlist.name
         case .artist(let artist): artist.name
         case .album(let album): album.title
@@ -27,8 +31,20 @@ public enum CarPlayList: Hashable, Sendable {
 public enum CarPlayRowAction: Sendable {
     /// Push the list.
     case open(CarPlayList)
+    /// Change the current list without adding another navigation level.
+    case replace(CarPlayList)
     /// Start playing (replaces the queue).
     case play(PlaybackRequest)
+}
+
+/// Only catalog lists have an alphabetic index. Offsets use the server's SortName collation,
+/// just like the phone index: articles and accented names stay in their server-defined order.
+public enum CarPlayIndexKind: String, Hashable, Sendable, CaseIterable {
+    case artists, albums
+    public var title: String { self == .artists ? "Artists" : "Albums" }
+    var libraryKind: LibraryKind { self == .artists ? .artists : .albums }
+    var all: CarPlayList { self == .artists ? .artists : .albums }
+    public static let groups = ["#", "ABC", "DEF", "GHI", "JKL", "MNO", "PQR", "STU", "VWX", "YZ"]
 }
 
 /// One row of a car list, without any CarPlay type.
@@ -106,6 +122,10 @@ public struct CarPlayLibrary: Sendable {
     public static func live(_ client: LibraryClient) -> CarPlayLibrary {
         CarPlayLibrary { list, page, maximumItems in
             switch list {
+            case .index(let kind, let group):
+                return indexPage(kind, group: group, page: page, maximumItems: maximumItems)
+            case .letter(let kind, let letter):
+                return try await letterPage(client, kind: kind, letter: letter, page: page, maximumItems: maximumItems)
             case .artists:
                 return try await serverPaged(client, kind: .artists, page: page, maximumItems: maximumItems) { entry in
                     guard case .artist(let artist) = entry else { return nil }
@@ -161,6 +181,62 @@ public struct CarPlayLibrary: Sendable {
                 return CarPlayListPage(rows: slice.rows, page: slice.page, pageCount: slice.pageCount)
             }
         }
+    }
+
+    /// Index drill-down replaces the contents of one template, preserving CarPlay's navigation-depth budget.
+    public static func indexPage(_ kind: CarPlayIndexKind, group: Int?, page: Int, maximumItems: Int) -> CarPlayListPage {
+        let rows: [CarPlayRow]
+        if let group, CarPlayIndexKind.groups.indices.contains(group) {
+            rows = [indexBack(kind)] + CarPlayIndexKind.groups[group].map {
+                CarPlayRow(title: $0 == "#" ? "# · Numbers and symbols" : String($0), symbol: "textformat.abc",
+                           action: .replace(.letter(kind, $0)))
+            }
+        } else {
+            rows = [CarPlayRow(title: "All \(kind.title)", symbol: "list.bullet", action: .replace(kind.all))]
+                + CarPlayIndexKind.groups.enumerated().map { index, letters in
+                    CarPlayRow(title: letters == "#" ? "# · Numbers and symbols" : "\(letters.first!)–\(letters.last!)",
+                               symbol: "textformat.abc", action: .replace(.index(kind, group: index)))
+                }
+        }
+        let slice = CarPlayPaging.slice(rows, page: page, maximumItems: maximumItems)
+        return CarPlayListPage(rows: slice.rows, page: slice.page, pageCount: slice.pageCount)
+    }
+
+    private static func indexBack(_ kind: CarPlayIndexKind) -> CarPlayRow {
+        CarPlayRow(title: "A–Z Index", symbol: "textformat.abc", action: .replace(.index(kind)))
+    }
+
+    private static func letterPage(_ client: LibraryClient, kind: CarPlayIndexKind, letter: Character,
+                                   page: Int, maximumItems: Int) async throws -> CarPlayListPage {
+        guard let letterIndex = LibraryIndex.letters.firstIndex(of: letter) else { throw LibraryError.invalidResponse }
+        let content = LibraryContent(kind: kind.libraryKind)
+        let start = try await client.libraryOffset(content, before: letter)
+        let end: Int
+        if letterIndex + 1 < LibraryIndex.letters.count {
+            end = try await client.libraryOffset(content, before: LibraryIndex.letters[letterIndex + 1])
+        } else {
+            end = try await client.libraryPage(content, startIndex: 0, limit: 1).totalCount
+        }
+        try Task.checkCancellation()
+        // Keep the index return row on every page, including an empty letter. Never read the full catalog.
+        let capacity = max(1, maximumItems - 1)
+        let total = max(0, end - start)
+        let shown = CarPlayPaging.clamp(page, total: total, maximumItems: capacity)
+        let count = CarPlayPaging.rowsPerPage(total: total, maximumItems: capacity)
+        let offset = shown * count
+        let entries = total > 0 ? try await client.libraryPage(content, startIndex: start + offset,
+                                                               limit: min(count, total - offset)).items : []
+        let rows = entries.compactMap { entry -> CarPlayRow? in
+            switch entry {
+            case .artist(let artist):
+                CarPlayRow(title: artist.name, image: artist.image, action: .open(.artist(artist)))
+            case .album(let album):
+                CarPlayRow(title: album.title, subtitle: album.artistName, image: album.image, action: .open(.album(album)))
+            default: nil
+            }
+        }
+        return CarPlayListPage(rows: [indexBack(kind)] + rows, page: shown,
+                               pageCount: CarPlayPaging.pageCount(total: total, maximumItems: capacity))
     }
 
     /// A list the server pages: only the rows of the wanted page are read. The first page is read with the whole limit

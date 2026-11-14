@@ -18,6 +18,7 @@ enum SendableClosureRule {
         ".handler =",                   // CarPlay list item selections
         "CPNowPlayingImageButton(",     // CarPlay Now Playing buttons
         "CPBarButton(",                 // CarPlay navigation actions
+        "requestSiriAuthorization {",   // Siri permission completion
         "CPAlertAction(",               // CarPlay alert actions
     ]
     /// KVO: `.observe(\.something) { ... }`
@@ -50,8 +51,9 @@ enum SendableClosureRule {
         let art = MPMediaItemArtwork(boundsSize: size) { _ in image }
         player.observe(\\.currentItem) { _, _ in }
         row.listImageRowHandler = { _, _, completion in completion() }
+        INPreferences.requestSiriAuthorization { status in }
         """
-        #expect(SendableClosureRule.violations(in: bad).count == 4)
+        #expect(SendableClosureRule.violations(in: bad).count == 5)
     }
 
     @Test func theScannerAcceptsSendableClosures() {
@@ -59,6 +61,7 @@ enum SendableClosureRule {
         let token = command.addTarget { @Sendable [weak self] _ in .success }
         let art = MPMediaItemArtwork(boundsSize: size) { @Sendable _ in image }
         row.listImageRowHandler = { @Sendable _, _, completion in completion() }
+        INPreferences.requestSiriAuthorization { @Sendable status in }
         player.observe(\\.currentItem) { @Sendable [weak self] _, _ in }
         center.addObserver(
             forName: name, object: nil, queue: .main
@@ -72,7 +75,7 @@ enum SendableClosureRule {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let folders = [root.appendingPathComponent("Packages/JellyCore/Sources"), root.appendingPathComponent("Shared"),
-                       root.appendingPathComponent("iOS/CarPlay")]
+                       root.appendingPathComponent("iOS")]
         guard folders.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else { return }   // sources not reachable here
 
         var problems: [String] = []

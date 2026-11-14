@@ -26,6 +26,8 @@ public enum PlaybackRequest: Sendable {
     case tracks([Track], startingAt: Int?, shuffled: Bool)
     case playNext([Track])
     case addToQueue([Track])
+    /// Load the whole collection and choose its first song from a shuffled order.
+    case shuffledCollection(EnqueueSource)
     /// Queue a collection (loaded first) right after the current song, or at the end.
     case enqueue(EnqueueSource, next: Bool)
 }
@@ -51,7 +53,7 @@ extension PlaybackRequest {
         case .artistRadio(let artist, let first):
             tracks = [first] + (try await library.instantMix(itemID: artist.id)).filter { $0.id != first.id }
         case .tracks(let songs, _, _), .playNext(let songs), .addToQueue(let songs): tracks = songs
-        case .enqueue(let source, _):
+        case .enqueue(let source, _), .shuffledCollection(let source):
             switch source {
             case .tracks(let songs): tracks = songs
             case .album(let album): tracks = try await library.albumTracks(albumID: album.id)
@@ -67,6 +69,7 @@ extension PlaybackRequest {
         switch self {
         case .tracks(_, let index, let shuffled):
             player.play(tracks, startingAt: shuffled ? nil : index, shuffled: shuffled)
+        case .shuffledCollection: player.play(tracks, shuffled: true)
         case .playNext: player.playNext(tracks)
         case .addToQueue: player.addToQueue(tracks)
         case .enqueue(_, let next): next ? player.playNext(tracks) : player.addToQueue(tracks)

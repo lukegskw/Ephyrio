@@ -30,6 +30,8 @@ final class AppEnvironment {
     private var search: SearchModel?
     private(set) var isSigningOut = false
     private var playbackRequestGeneration = 0
+    /// Siri snapshots this before resolving a name, so a newer phone/car selection wins during that search too.
+    var playbackRequestRevision: Int { playbackRequestGeneration }
 
     /// What every authenticated client does when the server rejects its token: the sign-in expired or was revoked.
     nonisolated static let rejectionHandler: @Sendable (UserSession) -> Void = { session in
@@ -52,9 +54,10 @@ final class AppEnvironment {
 
     #if os(iOS) || os(tvOS)
     /// Shared by the phone, TV and CarPlay: a newer play request supersedes a collection still loading elsewhere.
-    func play(_ request: PlaybackRequest, for session: UserSession,
+    func play(_ request: PlaybackRequest, for session: UserSession, expectedRevision: Int? = nil,
               isCurrent: @escaping @MainActor () -> Bool = { true }) async throws -> Bool {
-        guard auth.session == session, !isSigningOut, isCurrent() else { throw CancellationError() }
+        guard auth.session == session, !isSigningOut, isCurrent(),
+              expectedRevision == nil || expectedRevision == playbackRequestGeneration else { throw CancellationError() }
         if request.replacesQueue { playbackRequestGeneration += 1 }
         let generation = playbackRequestGeneration
         let library = libraryClient(for: session)

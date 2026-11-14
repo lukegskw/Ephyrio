@@ -8,8 +8,10 @@ final class SettingsUITests: XCTestCase {
         let app = openSettings()
         XCTAssertEqual(app.descendants(matching: .any)["settings.user"].value as? String, "lucas")
         XCTAssertEqual(app.descendants(matching: .any)["settings.server"].value as? String, "https://jellyfin.example")
-        XCTAssertEqual(app.descendants(matching: .any)["settings.version"].value as? String, "0.1.0 (1)")
         XCTAssertFalse((app.descendants(matching: .any)["settings.cacheSize"].value as? String ?? "").isEmpty, "the cache size is shown")
+        let version = app.descendants(matching: .any)["settings.version"]
+        reveal(version, in: app)
+        XCTAssertEqual(version.value as? String, "0.1.0 (1)")
         capture(app, name: "Settings")
     }
 
@@ -46,7 +48,9 @@ final class SettingsUITests: XCTestCase {
 
     func testSigningOutAsksFirstAndLeavesTheApp() {
         let app = openSettings()
-        app.buttons["settings.signOut"].tap()
+        let signOut = app.buttons["settings.signOut"]
+        reveal(signOut, in: app)
+        signOut.tap()
         XCTAssertTrue(app.buttons["Sign out now"].waitForExistence(timeout: 3))
         app.buttons["Sign out now"].tap()
         XCTAssertTrue(app.staticTexts["Signed out"].waitForExistence(timeout: 8))
@@ -60,6 +64,16 @@ final class SettingsUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Form rows below the viewport are created lazily. Navigate there before reading/tapping them.
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        let form = app.otherElements["settings"].collectionViews.firstMatch
+        for _ in 0..<4 {
+            if element.exists && element.isHittable { return }
+            form.swipeUp()
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "The Settings row must be reachable by scrolling")
+    }
 
     private func openSettings() -> XCUIApplication {
         continueAfterFailure = false

@@ -14,7 +14,7 @@ final class CarPlayLibraryController {
 
     /// One pushed list: its template and the work that fills it. A new request for the same list replaces the old one.
     @MainActor private final class Presenter {
-        let list: CarPlayList
+        var list: CarPlayList
         let template: CPListTemplate
         let session: UserSession
         let lifetime: Int
@@ -54,7 +54,9 @@ final class CarPlayLibraryController {
     private let makePageButton: PageButtonFactory
     private var maximumItems: Int {
         let current = maximumItemsProvider()
-        return max(1, min(maximumItemsOverride ?? current, current))
+        // A conservative presentation budget while driving, even if the vehicle's reported
+        // maximum does not change. This is our page size, not a universal CarPlay limit.
+        return max(1, min(maximumItemsOverride ?? current, current, listsLimited ? 12 : Int.max))
     }
     private var observedMaximumItems: Int?
     private var listsLimited = false
@@ -135,11 +137,12 @@ final class CarPlayLibraryController {
     /// The vehicle may change list capacity after connection. Re-page without cancelling playback.
     func updateVehicleLimits(_ limits: CPLimitableUserInterface) {
         guard active else { return }
-        let capacity = maximumItems
         let restricted = limits.contains(.lists)
-        guard capacity != observedMaximumItems || restricted != listsLimited else { return }
-        observedMaximumItems = capacity
+        let wasLimited = listsLimited
         listsLimited = restricted
+        let capacity = maximumItems
+        guard capacity != observedMaximumItems || restricted != wasLimited else { return }
+        observedMaximumItems = capacity
         for presenter in presenters {
             guard isCurrent(presenter.session, lifetime: presenter.lifetime) else { continue }
             // Page numbers have a different meaning at a different capacity; start at the first page.
@@ -153,6 +156,7 @@ final class CarPlayLibraryController {
         cancelAll()
         observedSession = nil
         root.updateSections([])
+        root.assistantCellConfiguration = nil
     }
 
     private func cancelAll() {
@@ -194,6 +198,7 @@ final class CarPlayLibraryController {
 
     private func renderRoot() {
         guard let session = observedSession else {
+            root.assistantCellConfiguration = nil
             root.updateSections([])
             root.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to JellyBeat"]
             root.emptyViewSubtitleVariants = [sessionExpired() ? "Open JellyBeat on your iPhone to sign in again." : "Open JellyBeat on your iPhone to connect your server."]
@@ -206,7 +211,9 @@ final class CarPlayLibraryController {
             show(presenter, page: 0)
             return
         }
-        let entries: [(CarPlayList, String)] = [(.artists, "music.mic"), (.albums, "square.stack.fill")]
+        root.assistantCellConfiguration = CPAssistantCellConfiguration(position: .bottom, visibility: .always, assistantAction: .playMedia)
+        let entries: [(CarPlayList, String)] = [(.artists, "music.mic"), (.albums, "square.stack.fill"),
+                                                   (.index(.artists), "textformat.abc"), (.index(.albums), "textformat.abc")]
         let items = entries.map { list, symbol in
             let item = CPListItem(text: list.title, detailText: nil, image: CarPlayArtwork.placeholder(symbol: symbol),
                                   accessoryImage: nil, accessoryType: .disclosureIndicator)
@@ -296,8 +303,12 @@ final class CarPlayLibraryController {
         if result.hasPrevious {
             items.append(pageItem("Previous Page", result, symbol: "chevron.left", target: result.page - 1, presenter: presenter))
         }
+        if listsLimited, result.hasNext {
+            items.append(pageItem("Next Page", result, symbol: "chevron.right", target: result.page + 1, presenter: presenter))
+        }
+        // While limited, keep paging controls before content so vehicle truncation cannot hide Next.
         for row in result.rows { items.append(item(for: row, presenter: presenter, revision: revision)) }
-        if result.hasNext {
+        if !listsLimited, result.hasNext {
             items.append(pageItem("Next Page", result, symbol: "chevron.right", target: result.page + 1, presenter: presenter))
         }
         template.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
@@ -336,23 +347,27 @@ final class CarPlayLibraryController {
 
     private func item(for row: CarPlayRow, presenter: Presenter, revision: Int) -> CPListItem {
         let opens: Bool
-        if case .open = row.action { opens = true } else { opens = false }
+        switch row.action { case .open, .replace: opens = true; case .play: opens = false }
         let item = CPListItem(text: row.title, detailText: row.subtitle,
                               image: CarPlayArtwork.placeholder(symbol: row.symbol ?? "music.note"),
                               accessoryImage: nil, accessoryType: opens ? .disclosureIndicator : .none)
         let session = presenter.session
         let lifetime = presenter.lifetime
         let action = row.action
-        item.handler = { @Sendable [weak self] _, completion in
+        item.handler = { @Sendable [weak self, weak presenter] _, completion in
             let completion = CarPlaySelectionCompletion(completion)
             Task { @MainActor in
-                guard let self, self.isCurrent(session, lifetime: lifetime) else {
+                guard let self, let presenter, presenter.revision == revision, self.isCurrent(session, lifetime: lifetime) else {
                     completion.finish()
                     return
                 }
                 switch action {
                 case .open(let list):
                     self.open(list, session: session, lifetime: lifetime)
+                    completion.finish()
+                case .replace(let list):
+                    presenter.list = list
+                    self.show(presenter, page: 0)
                     completion.finish()
                 case .play(let request):
                     self.select(request, session: session, lifetime: lifetime, completion: completion)

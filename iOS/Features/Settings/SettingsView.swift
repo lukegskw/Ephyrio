@@ -1,5 +1,6 @@
 import SwiftUI
 import JellyCore
+import Intents
 
 /// Everything the Settings screen needs from the outside, so it can run on a fixture.
 struct SettingsContext {
@@ -32,6 +33,8 @@ struct SettingsView: View {
 
     @State private var confirmsClear = false
     @State private var confirmsSignOut = false
+    @State private var siriStatus = INPreferences.siriAuthorizationStatus()
+    @Environment(\.openURL) private var openURL
     @State private var cacheText = ""
     @State private var cacheStatus: String?
 
@@ -72,6 +75,20 @@ struct SettingsView: View {
                     Text("Clearing removes saved covers and the Home feed. They are downloaded again when needed; your music and playlists stay on the server.")
                 }
                 .listRowBackground(Theme.ink2)
+
+                Section {
+                    Button(siriStatus == .authorized ? "Siri enabled" : "Enable Siri") {
+                        if siriStatus == .denied || siriStatus == .restricted {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        } else {
+                            INPreferences.requestSiriAuthorization { @Sendable status in
+                                Task { @MainActor in siriStatus = status }
+                            }
+                        }
+                    }.disabled(siriStatus == .authorized).accessibilityIdentifier("settings.siri")
+                } header: { Text("Siri") } footer: {
+                    Text("Ask Siri to play a song, artist, album or playlist on JellyBeat, including in CarPlay.")
+                }.listRowBackground(Theme.ink2)
 
                 Section("About") {
                     row("Version", context.appVersion, id: "settings.version")

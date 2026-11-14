@@ -33,6 +33,8 @@ targets:
     info:
       path: iOS/Info.plist
       properties:
+        INIntentsSupported: [INPlayMediaIntent]
+        NSSiriUsageDescription: Use Siri to play songs, albums, artists and playlists from your Jellyfin library.
         UIBackgroundModes:
           - audio
         NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
@@ -55,6 +57,7 @@ targets:
       path: iOS/App/JellyBeat.entitlements
       properties:
         com.apple.developer.carplay-audio: true
+        com.apple.developer.siri: true
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"

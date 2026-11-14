@@ -74,6 +74,12 @@ private final class FakeCarLibrary: @unchecked Sendable {
     static func rows(for list: CarPlayList, page: Int, maximum: Int) -> CarPlayListPage {
         var rows: [CarPlayRow] = []
         switch list {
+        case .index(let kind, let group):
+            return CarPlayLibrary.indexPage(kind, group: group, page: page, maximumItems: maximum)
+        case .letter(let kind, let letter):
+            return CarPlayListPage(rows: [CarPlayRow(title: "A–Z Index", action: .replace(.index(kind))),
+                                         CarPlayRow(title: String(letter) + " Artist", action: .open(.artist(Artist(id: "indexed", name: "Indexed Artist"))))],
+                                   page: 0, pageCount: 1)
         case .artists:
             for index in 0..<25 {
                 let artist = Artist(id: "ar\(index)", name: "Artist \(index)", image: ImageRef(itemID: "cover\(index)"))
@@ -184,7 +190,7 @@ private final class FakeCarLibrary: @unchecked Sendable {
         let controller = fixture.controller()
         controller.start()
         defer { controller.stop() }
-        #expect(fixture.titles(of: fixture.root) == ["Artists", "Albums"])
+        #expect(fixture.titles(of: fixture.root) == ["Artists", "Albums", "Artists A–Z", "Albums A–Z"])
         #expect(fixture.server.calls.isEmpty, "showing the root reads nothing from the server")
 
         let signedOut = try CarLibraryFixture(signedIn: false)
@@ -443,13 +449,13 @@ private final class FakeCarLibrary: @unchecked Sendable {
 
         capacity = 13
         controller.updateVehicleLimits(.lists)
-        #expect(await libEventually { fixture.titles(of: artists) == (0..<11).map { "Artist \($0)" } + ["Next Page"] })
-        #expect(fixture.server.limits.last == 13)
+        #expect(await libEventually { fixture.titles(of: artists) == ["Next Page"] + (0..<10).map { "Artist \($0)" } })
+        #expect(fixture.server.limits.last == 12)
         let staleNext = try #require(artists.trailingNavigationBarButtons.first { $0.title == "Next" })
         var seen = fixture.titles(of: artists).filter { $0.hasPrefix("Artist ") }
         try fixture.tapPageButton(staleNext)
-        #expect(await libEventually { fixture.titles(of: artists).contains("Artist 11") })
-        #expect(fixture.items(of: artists).count == 13)
+        #expect(await libEventually { fixture.titles(of: artists).contains("Artist 10") })
+        #expect(fixture.items(of: artists).count == 12)
         #expect(artists.trailingNavigationBarButtons.map(\.title) == ["Previous", "Next"])
         seen += fixture.titles(of: artists).filter { $0.hasPrefix("Artist ") }
         let page = fixture.titles(of: artists)
@@ -474,11 +480,11 @@ private final class FakeCarLibrary: @unchecked Sendable {
         controller.start()
         controller.updateVehicleLimits(.lists)
         defer { controller.stop() }
-        #expect(await libEventually { fixture.titles(of: fixture.root) == ["Playlist 0", "Playlist 1", "Next Page"] })
-        _ = fixture.tap(try #require(fixture.items(of: fixture.root).first))
+        #expect(await libEventually { fixture.titles(of: fixture.root) == ["Next Page", "Playlist 0", "Playlist 1"] })
+        _ = fixture.tap(try #require(fixture.items(of: fixture.root).first { $0.text == "Playlist 0" }))
         #expect(await libEventually { fixture.pushed.count == 1 })
         let songs = try fixture.pushedList(0)
-        #expect(await libEventually { fixture.titles(of: songs) == ["Play Playlist", "Shuffle", "Next Page"] })
+        #expect(await libEventually { fixture.titles(of: songs) == ["Next Page", "Play Playlist", "Shuffle"] })
         capacity = 13
         controller.updateVehicleLimits([])
         #expect(await libEventually { fixture.items(of: fixture.root).count == 9 && fixture.items(of: songs).count == 5 })
@@ -503,5 +509,47 @@ private final class FakeCarLibrary: @unchecked Sendable {
         #expect(fixture.server.limits == [40, 5])
         #expect(fixture.titles(of: artists) == ["Artist 0", "Artist 1", "Artist 2", "Next Page"])
         #expect(artists.trailingNavigationBarButtons.map(\.title) == ["Next"])
+    }
+}
+
+@MainActor @Suite struct CarPlayIndexControllerTests {
+    @Test func indexGroupsAndLettersReuseOneTemplateAndIgnoreStaleRows() async throws {
+        let f = try CarLibraryFixture()
+        let controller = f.controller(maximumItems: 12)
+        controller.start()
+        defer { controller.stop() }
+        #expect(f.root.assistantCellConfiguration?.assistantAction == .playMedia)
+        _ = f.tap(try #require(f.items(of: f.root).first { $0.text == "Artists A–Z" }))
+        #expect(await libEventually { f.pushed.count == 1 })
+        let list = try f.pushedList(0)
+        #expect(await libEventually { f.titles(of: list).contains("A–C") })
+        let oldGroup = try #require(f.items(of: list).first { $0.text == "A–C" })
+        _ = f.tap(oldGroup)
+        #expect(await libEventually { f.titles(of: list) == ["A–Z Index", "A", "B", "C"] })
+        _ = f.tap(try #require(f.items(of: list).first { $0.text == "B" }))
+        #expect(await libEventually { f.titles(of: list) == ["A–Z Index", "B Artist"] })
+        let done = f.tap(oldGroup)
+        #expect(await libEventually { done.value == 1 })
+        #expect(f.titles(of: list) == ["A–Z Index", "B Artist"] && f.pushed.count == 1)
+        _ = f.tap(try #require(f.items(of: list).first { $0.text == "B Artist" }))
+        #expect(await libEventually { f.pushed.count == 2 })
+        #expect(f.selections.isEmpty, "index navigation must preserve song browsing")
+    }
+    @Test func drivingUsesShortPagesAndKeepsNextBeforeTheTruncatedTail() async throws {
+        let f = try CarLibraryFixture()
+        let controller = f.controller(maximumItems: nil, capacity: { 1_000 })
+        controller.start()
+        defer { controller.stop() }
+        controller.updateVehicleLimits(.lists)
+        _ = f.tap(try #require(f.items(of: f.root).first))
+        #expect(await libEventually { f.pushed.count == 1 })
+        let list = try f.pushedList(0)
+        #expect(await libEventually { f.titles(of: list).first == "Next Page" })
+        #expect(f.items(of: list).count <= 12 && f.server.limits.last == 12)
+        _ = f.tap(try #require(f.items(of: list).first))
+        #expect(await libEventually { f.titles(of: list).starts(with: ["Previous Page", "Next Page"]) })
+        controller.updateVehicleLimits([])
+        #expect(await libEventually { f.items(of: list).count == 25 })
+        #expect(f.selections.isEmpty)
     }
 }

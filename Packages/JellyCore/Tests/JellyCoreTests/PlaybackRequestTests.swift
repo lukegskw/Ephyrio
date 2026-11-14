@@ -62,6 +62,18 @@ import Testing
         #expect(player.queue.map(\.id) == ["one", "two", "one", "two"])
     }
 
+    @Test func shuffledCollectionsLoadTheWholeCollectionAndEnableShuffleBeforePlayback() async throws {
+        let library = library("dispatch-siri-shuffle.test") { request in
+            let items = (0..<8).map { ["Id": "song-\($0)", "Name": "Song \($0)", "Type": "Audio"] }
+            return (httpResponse(request.url), try JSONSerialization.data(withJSONObject: ["Items": items, "TotalRecordCount": 8]))
+        }
+        let player = player()
+        let started = try await PlaybackRequest.shuffledCollection(.album(album)).perform(on: player, using: library, isCurrent: { true })
+        #expect(started && player.isPlaying && player.isShuffled)
+        #expect(Set(player.queue.map(\.id)) == Set((0..<8).map { "song-\($0)" }))
+        #expect(player.queue.count == 8 && player.currentTrack != nil)
+    }
+
     @Test func mixesStartWithTheArtistsOwnSongWithoutDuplicatingIt() async throws {
         let library = library("dispatch-mix.test") { request in
             let ids = request.url!.path.contains("InstantMix") ? ["other", "own", "last"] : ["own"]
