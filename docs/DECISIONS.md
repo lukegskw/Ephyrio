@@ -968,3 +968,12 @@ is pending because the current desktop session does not expose Xcode/JellyBeat w
 - Tests cover actual NSItemProvider bytes, duplicate queue insertion, scope/expiry/single-use, logout during a playlist
   load, playlist mutation/cache behavior, sparse multi-selection and account-safe state round trips. Runtime Siri
   checks also confirm all three Objective-C selectors are present, in addition to music-provider registration.
+
+### Final verification and owner voice example
+
+The full app regression passes 165 iOS cases; final Mac hosted coverage is 18/18 and core coverage is 489 macOS /
+498 iOS cases (489 passed, 9 opt-in live skipped). Local-file audio passes on both platforms in this run. The owner
+clarifies the failed voice request was “Tocar Anthrax”. A final 108-case hosted run covers that parsed artist name as
+artist/music/unknown types; disabling artist support failed its regression, then restored tests passed. Runtime checks
+confirm the Objective-C resolve/confirm/handle selectors. The corrected signed build is installed on the iPhone;
+physical Siri parsing/routing is still unverified. Native Mac gestures/VoiceOver/visual acceptance remains pending.
