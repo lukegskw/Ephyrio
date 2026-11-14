@@ -31,8 +31,8 @@ public struct DownloadFileStore: Sendable {
     public func file(_ record: DownloadRecord, scope: String) -> URL? {
         guard record.state == .complete, let name = record.filename, valid(name) else { return nil }
         let url = folder(scope).appendingPathComponent(name)
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
-              size.isRegularFile == true, Int64(size.fileSize ?? 0) == record.received, record.received > 0 else { return nil }
+        guard let size = try? FileManager.default.attributesOfItem(atPath: url.path),
+              size[.type] as? FileAttributeType == .typeRegular, (size[.size] as? NSNumber)?.int64Value == record.received, record.received > 0 else { return nil }
         return url
     }
     func install(_ temporary: URL, record: DownloadRecord, scope: String) throws -> String {

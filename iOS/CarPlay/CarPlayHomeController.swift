@@ -8,6 +8,8 @@ import UIKit
 final class CarPlayHomeController {
     typealias Play = @MainActor (PlaybackRequest, UserSession, @escaping @MainActor () -> Bool) async throws -> Bool
 
+    private let offlineTracks: @MainActor () -> [Track]?
+    private var offlinePage = 0
     private let template: CPListTemplate
     private let session: @MainActor () -> UserSession?
     private let sessionExpired: @MainActor () -> Bool
@@ -38,7 +40,9 @@ final class CarPlayHomeController {
          artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage?,
          play: @escaping Play, playbackError: @escaping @MainActor (String) -> Void = { _ in },
          nowPlaying: @escaping @MainActor () -> Void = {},
-         sessionExpired: @escaping @MainActor () -> Bool = { false }) {
+         sessionExpired: @escaping @MainActor () -> Bool = { false },
+         offlineTracks: @escaping @MainActor () -> [Track]? = { nil }) {
+        self.offlineTracks = offlineTracks
         self.sessionExpired = sessionExpired
         self.template = template
         self.session = session
@@ -73,7 +77,8 @@ final class CarPlayHomeController {
                         interfaceController?.presentTemplate(CPAlertTemplate(titleVariants: [message], actions: [action]),
                                                              animated: true, completion: nil)
                     }, nowPlaying: nowPlaying,
-                    sessionExpired: { environment.auth.sessionExpired })
+                    sessionExpired: { environment.auth.sessionExpired },
+                    offlineTracks: { environment.network.isConnected ? nil : environment.downloads.readyTracks })
     }
 
     func start() {
@@ -153,6 +158,8 @@ final class CarPlayHomeController {
             if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
             return
         }
+        if let tracks = offlineTracks() { renderOffline(tracks, session: session); return }
+        offlinePage = 0
         let failed = !failures.isDisjoint(with: Set(HomeSection.allCases))
         let loading = refreshing || (snapshot == nil && !failed)
         template.emptyViewTitleVariants = [loading ? "Loading Home…" : failed ? "Couldn't load Home" : "Your music will appear here"]
@@ -169,6 +176,53 @@ final class CarPlayHomeController {
         template.updateSections(shelves.map { shelf in
             CPListSection(items: [makeRow(shelf, session: session)])
         })
+    }
+
+    private func renderOffline(_ tracks: [Track], session: UserSession) {
+        let budget = max(1, min(maximumRows, CPListTemplate.maximumItemCount, 12))
+        let pageSize = max(1, budget - 2)
+        offlinePage = min(offlinePage, max(0, (tracks.count - 1) / pageSize))
+        let start = offlinePage * pageSize
+        var rows: [CPListItem] = []
+        let lifetime = generation
+        func pageRow(_ title: String, delta: Int) -> CPListItem {
+            let row = CPListItem(text: title, detailText: nil)
+            row.handler = { @Sendable [weak self] _, completion in
+                let done = CarPlaySelectionCompletion(completion)
+                Task { @MainActor in
+                    defer { done.finish() }
+                    guard let self, self.isCurrent(session, lifetime: lifetime) else { return }
+                    self.offlinePage += delta; self.observeHome()
+                }
+            }
+            return row
+        }
+        if start > 0 { rows.append(pageRow("Previous page", delta: -1)) }
+        for index in start..<min(start + pageSize, tracks.count) {
+            let track = tracks[index]
+            let row = CPListItem(text: track.title, detailText: track.artistName)
+            row.handler = { @Sendable [weak self] _, completion in
+                let done = CarPlaySelectionCompletion(completion)
+                Task { @MainActor in
+                    defer { done.finish() }
+                    guard let self, self.isCurrent(session, lifetime: lifetime) else { return }
+                    do {
+                        let played = try await self.play(.tracks(tracks, startingAt: index, shuffled: false), session) { [weak self] in
+                            self?.isCurrent(session, lifetime: lifetime) == true && !Task.isCancelled
+                        }
+                        guard self.isCurrent(session, lifetime: lifetime) else { return }
+                        if played { self.nowPlaying() }
+                    } catch is CancellationError {} catch { self.playbackError("Couldn't play downloaded music.") }
+                }
+            }
+            rows.append(row)
+        }
+        if start + pageSize < tracks.count { rows.append(pageRow("Next page", delta: 1)) }
+        template.trailingNavigationBarButtons = []
+        template.emptyViewTitleVariants = ["You're offline"]
+        template.emptyViewSubtitleVariants = ["Download music on your iPhone to listen here without a connection."]
+        if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
+        template.updateSections(rows.isEmpty ? [] : [CPListSection(items: Array(rows.prefix(budget)), header: "Downloaded music", sectionIndexTitle: nil)])
     }
 
     private func makeRow(_ shelf: CarPlayHomeShelf, session: UserSession) -> CPListImageRowItem {

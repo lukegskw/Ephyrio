@@ -15,6 +15,8 @@ struct AppShell: View {
     /// Returns false for an empty selection. Authentication and queue changes belong to the caller.
     let play: @MainActor (PlaybackRequest) async throws -> Bool
     let signOut: @MainActor () async -> Void
+    var downloads: DownloadManager? = nil
+    var download: (@MainActor (EnqueueSource) async throws -> Void)? = nil
 
     private enum AppTab: Hashable { case home, search, library, downloads }
     @State private var selection: AppTab = AppShell.startTab
@@ -51,8 +53,8 @@ struct AppShell: View {
             .tabItem { Label("Library", systemImage: "square.stack.fill") }
             .tag(AppTab.library)
             tab(title: "Downloads", path: $downloadsPath) {
-                comingSoon("Listen offline", symbol: "arrow.down.circle",
-                           description: "Keep your music close, wherever you go. Downloads are coming soon.")
+                if let downloads { DownloadsView(manager: downloads, player: player, play: startPlayback) }
+                else { ContentUnavailableView("No downloads", systemImage: "arrow.down.circle", description: Text("Download music from a song, album or playlist menu.")) }
             }
             .tabItem { Label("Downloads", systemImage: "arrow.down.circle.fill") }
             .tag(AppTab.downloads)
@@ -188,7 +190,7 @@ struct AppShell: View {
     // MARK: Menu actions
 
     private var itemActions: ItemActions {
-        ItemActions(
+        var result = ItemActions(
             playNext: { enqueue($0, next: true) },
             addToQueue: { enqueue($0, next: false) },
             open: { open($0) },
@@ -203,6 +205,15 @@ struct AppShell: View {
                     }
                 }
             })
+        if let download {
+            result.download = { source in
+                Task { @MainActor in
+                    do { try await download(source); toast = "Added to downloads" }
+                    catch is CancellationError {} catch { toast = "Couldn't download this selection. Try again when connected." }
+                }
+            }
+        }
+        return result
     }
 
     /// Pushes onto whichever tab is showing.

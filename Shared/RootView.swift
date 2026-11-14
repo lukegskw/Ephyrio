@@ -36,7 +36,9 @@ struct RootView: View {
                             clearRecentSearches: {}),
                          favorite: { id, wanted in await AppEnvironment.shared.setFavorite(id: id, wanted: wanted) }, play: { request in
                     try await AppEnvironment.shared.play(request, for: session)
-                }, signOut: { await AppEnvironment.shared.signOut() })
+                }, signOut: { await AppEnvironment.shared.signOut() },
+                         downloads: AppEnvironment.shared.downloads,
+                         download: { try await AppEnvironment.shared.download($0, for: session) })
                     .environment(\.artworkStore, AppEnvironment.shared.artworkStore(for: session))
                 #elseif os(tvOS)
                 TVAppShell(context: .live(session: session))

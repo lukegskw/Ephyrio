@@ -57,6 +57,7 @@ public final class PlayerEngine {
 
     @ObservationIgnored private let backend: PlaybackBackend
     @ObservationIgnored private let session: AudioSessionController?
+    @ObservationIgnored private let localURL: @MainActor (Track) -> URL?
     @ObservationIgnored private let streamURL: @MainActor (Track) -> URL?
     /// True once the queue ran out: `play()` then restarts the current track instead of resuming.
     @ObservationIgnored private var needsReload = false
@@ -69,11 +70,12 @@ public final class PlayerEngine {
     /// - Parameters:
     ///   - session: the platform audio session; nil where there is none (macOS) or in tests that do not need it.
     ///   - streamURL: how to reach a track's audio right now (signed-in server, quality for the network).
-    public init(backend: PlaybackBackend, session: AudioSessionController? = nil, streamURL: @escaping @MainActor (Track) -> URL?) {
+    public init(backend: PlaybackBackend, session: AudioSessionController? = nil, localURL: @escaping @MainActor (Track) -> URL? = { _ in nil }, streamURL: @escaping @MainActor (Track) -> URL?) {
         self.backend = backend
         volume = Double(backend.volume)
         self.session = session
         self.streamURL = streamURL
+        self.localURL = localURL
         backend.onEvent = { [weak self] event in self?.handle(event) }
         session?.onEvent = { [weak self] event in self?.handleSession(event) }
     }
@@ -270,7 +272,7 @@ public final class PlayerEngine {
         var candidate = index
         while queueState.items.indices.contains(candidate) {
             let track = queueState.items[candidate].track
-            if let url = streamURL(track) {
+            if let url = audioURL(track) {
                 queueState.jump(to: candidate)
                 positionEpoch += 1
                 // A track that is only being made ready (paused) has not started a listening session yet.
@@ -297,10 +299,17 @@ public final class PlayerEngine {
         session?.deactivate()
     }
 
+    private func audioURL(_ track: Track) -> URL? {
+        if let url = localURL(track), url.isFileURL,
+           let values = try? FileManager.default.attributesOfItem(atPath: url.path),
+           values[.type] as? FileAttributeType == .typeRegular, (values[.size] as? NSNumber)?.int64Value ?? 0 > 0 { return url }
+        return streamURL(track)
+    }
+
     /// The URL of whatever plays after the current track ends on its own (honors shuffle order and repeat).
     private func preloadURL() -> URL? {
         guard let index = queueState.indexAfterCurrent(automatic: true) else { return nil }
-        return streamURL(queueState.items[index].track)
+        return audioURL(queueState.items[index].track)
     }
 
     /// Queue edits can change what follows the current track: tell the audio layer.

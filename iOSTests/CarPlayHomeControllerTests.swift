@@ -63,6 +63,7 @@ private final class SelectionCounter: @unchecked Sendable {
     }
 
     var expired = false
+    var offlineTracks: [Track]?
 
     func controller(maximumRows: Int = CPListTemplate.maximumItemCount,
                     artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage? = { _, _, _ in nil },
@@ -74,7 +75,7 @@ private final class SelectionCounter: @unchecked Sendable {
                                   self.selections.append(request)
                                   return true
                               }, playbackError: { self.errors.append($0) }, nowPlaying: { self.nowPlayingShown += 1 },
-                              sessionExpired: { self.expired })
+                              sessionExpired: { self.expired }, offlineTracks: { self.offlineTracks })
     }
 
     func row(_ section: Int = 0) throws -> CPListImageRowItem {
@@ -83,6 +84,27 @@ private final class SelectionCounter: @unchecked Sendable {
 }
 
 @MainActor @Suite struct CarPlayHomeControllerTests {
+    @Test func offlineHomePaginatesDownloadsAndPlaysTheSelectedPosition() async throws {
+        let fixture = try CarHomeFixture()
+        fixture.offlineTracks = (0..<25).map { Track(id: "offline-\($0)", title: "Offline \($0)", artistName: "Artist") }
+        let controller = fixture.controller(maximumRows: 12)
+        controller.start(); defer { controller.stop() }
+        #expect(fixture.template.sections[0].items.count == 11)
+        let next = try #require(fixture.template.sections[0].items.last as? CPListItem)
+        #expect(next.text == "Next page")
+        let done = SelectionCounter()
+        try #require(next.handler)(next) { done.increment() }
+        #expect(await carEventually { done.value == 1 })
+        let song = try #require(fixture.template.sections[0].items[1] as? CPListItem)
+        #expect(song.text == "Offline 10")
+        try #require(song.handler)(song) { done.increment() }
+        #expect(await carEventually { done.value == 2 })
+        guard case .tracks(let tracks, let index, let shuffled) = fixture.selections.first else {
+            Issue.record("Expected offline queue"); return
+        }
+        #expect(tracks.count == 25 && index == 10 && !shuffled && fixture.nowPlayingShown == 1)
+    }
+
     @Test func cachedShelvesAppearImmediatelyAndTapsPlayOnlyTheSelectedItem() async throws {
         let fixture = try CarHomeFixture()
         let controller = fixture.controller()

@@ -233,15 +233,19 @@ final class AppEnvironment {
         self.streaming = streaming
         self.network = network
         #if os(iOS)
-        downloads = DownloadManager(rejected: { AppEnvironment.shared.sessionWasRejected($0) })
+        let downloads = DownloadManager(rejected: { AppEnvironment.shared.sessionWasRejected($0) })
+        self.downloads = downloads
+        let localAudio: @MainActor (Track) -> URL? = { downloads.localURL(for: $0) }
+        #else
+        let localAudio: @MainActor (Track) -> URL? = { _ in nil }
         #endif
         #if os(iOS) || os(tvOS)
         let audioSession: AudioSessionController? = AVAudioSessionController()
         #else
         let audioSession: AudioSessionController? = nil   // macOS has no audio session
         #endif
-        player = PlayerEngine(backend: AVQueuePlayerBackend(), session: audioSession) { track in
-            guard let session = auth.session else { return nil }
+        player = PlayerEngine(backend: AVQueuePlayerBackend(), session: audioSession, localURL: localAudio) { track in
+            guard let session = auth.session, network.isConnected else { return nil }
             return StreamURLBuilder(session: session, deviceID: deviceID)
                 .url(forTrack: track.id, quality: streaming.quality(for: network.kind))
         }
@@ -265,7 +269,7 @@ final class AppEnvironment {
             }
         )
         let playbackStore = FilePlaybackStateStore.standard()
-        persister = PlaybackStatePersister(engine: player, store: playbackStore, userID: { [auth] in auth.session?.userID })
+        persister = PlaybackStatePersister(engine: player, store: playbackStore, userID: { [auth] in auth.session.map(AccountScope.key) })
         remoteCommands = RemoteCommandService(engine: player) { [auth, client, player] track, wanted in
             guard let session = auth.session else { return }
             // Only mirror the change locally once the server accepted it.
@@ -280,8 +284,12 @@ final class AppEnvironment {
         // delete the very state we are about to restore. A saved state of another user (or with nobody signed in)
         // is dropped, never restored.
         Task { @MainActor [auth, player, persister, playbackStore] in
+            #if os(iOS)
+            if let session = auth.session { await downloads.activate(session, client: client) }
+            else { downloads.deactivate() }
+            #endif
             if let saved = playbackStore.load() {
-                if let userID = auth.session?.userID, saved.userID == userID {
+                if let userID = auth.session.map(AccountScope.key), saved.userID == userID {
                     await player.restore(saved)
                 } else {
                     playbackStore.clear()

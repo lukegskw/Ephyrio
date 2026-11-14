@@ -23,6 +23,7 @@ enum PlaylistSource: Identifiable {
 /// The actions every long-press menu offers. The shell fills it in once; screens only ask. Missing in a preview, where
 /// the buttons simply do nothing.
 struct ItemActions {
+    var download: (@MainActor (EnqueueSource) -> Void)?
     var playNext: @MainActor (EnqueueSource) -> Void = { _ in }
     var addToQueue: @MainActor (EnqueueSource) -> Void = { _ in }
     var open: @MainActor (Destination) -> Void = { _ in }
@@ -61,7 +62,7 @@ struct TrackMenuItems: View {
         }
         Button { actions.addToPlaylist(.tracks([track])) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
         FavoriteItem(id: track.id, isFavorite: track.isFavorite)
-        DownloadItem()
+        DownloadItem(source: .tracks([track]))
     }
 }
 
@@ -79,7 +80,7 @@ struct AlbumMenuItems: View {
         }
         Button { actions.addToPlaylist(.album(album)) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
         FavoriteItem(id: album.id, isFavorite: album.isFavorite)
-        DownloadItem()
+        DownloadItem(source: .album(album))
     }
 }
 
@@ -101,7 +102,7 @@ struct PlaylistMenuItems: View {
     var body: some View {
         Button { actions.playNext(.playlist(playlist)) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
         Button { actions.addToQueue(.playlist(playlist)) } label: { Label("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") }
-        DownloadItem()
+        DownloadItem(source: .playlist(playlist))
     }
 }
 
@@ -120,11 +121,13 @@ private struct FavoriteItem: View {
     }
 }
 
-/// Offline listening arrives with the downloads phase; the item is here so the menu is complete and never moves.
+/// Download actions use the same account and collection loader as the shell.
 private struct DownloadItem: View {
+    let source: EnqueueSource
+    @Environment(\.itemActions) private var actions
     var body: some View {
-        Button {} label: { Label("Download", systemImage: "arrow.down.circle") }
-            .disabled(true)
+        Button { actions.download?(source) } label: { Label("Download", systemImage: "arrow.down.circle") }
+            .disabled(actions.download == nil)
     }
 }
 

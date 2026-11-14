@@ -1,0 +1,90 @@
+import SwiftUI
+import JellyCore
+
+struct DownloadsView: View {
+    @Bindable var manager: DownloadManager
+    let player: PlayerEngine
+    let play: (PlaybackRequest) -> Void
+    @State private var confirmsRemoval = false
+    @AppStorage("downloads.allowsCellular") private var allowsCellular = false
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("Download using cellular", isOn: $allowsCellular)
+                    .accessibilityIdentifier("downloads.cellular")
+                Text(ByteCountFormatter.string(fromByteCount: manager.storedBytes, countStyle: .file) + " downloaded")
+                    .font(.footnote).foregroundStyle(Theme.muted)
+                if !manager.readyTracks.isEmpty {
+                    Button("Play downloaded music", systemImage: "play.fill") {
+                        play(.tracks(manager.readyTracks, startingAt: 0, shuffled: false))
+                    }.accessibilityIdentifier("downloads.playAll")
+                }
+                if let issue = manager.issue { Text(issue).foregroundStyle(Theme.gold).accessibilityLabel("Download error: \(issue)") }
+            }.listRowBackground(Theme.ink2)
+            if !manager.collections.isEmpty {
+                Section("Albums and playlists") {
+                    ForEach(manager.collections) { collection in
+                        let available = collection.tracks.filter { manager.localURL(for: $0) != nil }
+                        NavigationLink {
+                            List(Array(available.enumerated()), id: \.offset) { index, track in
+                                Button { play(.tracks(available, startingAt: index, shuffled: false)) } label: {
+                                    TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id, isPlaying: player.isPlaying)
+                                }.buttonStyle(.plain).trackMenu(track)
+                            }.navigationTitle(collection.title)
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(collection.title)
+                                Text("\(available.count) of \(collection.tracks.count) tracks available offline").font(.caption).foregroundStyle(Theme.muted)
+                            }
+                        }
+                    }
+                }.listRowBackground(Theme.ink2)
+            }
+            Section("Tracks") {
+                if manager.isRestoring { ProgressView("Restoring downloads…") }
+                if manager.records.isEmpty && !manager.isRestoring {
+                    Text("Download music from a song, album or playlist menu.").foregroundStyle(Theme.muted)
+                }
+                ForEach(manager.records) { record in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            guard manager.localURL(for: record.track) != nil,
+                                  let index = manager.readyTracks.firstIndex(where: { $0.id == record.track.id }) else { return }
+                            play(.tracks(manager.readyTracks, startingAt: index, shuffled: false))
+                        } label: {
+                            TrackRow(track: record.track, isCurrent: player.currentTrack?.id == record.track.id, isPlaying: player.isPlaying)
+                        }.buttonStyle(.plain).disabled(manager.localURL(for: record.track) == nil)
+                        switch record.state {
+                        case .queued, .downloading:
+                            if let progress = record.progress { ProgressView(value: progress).accessibilityLabel("Download progress") }
+                            HStack {
+                                Text(record.state == .queued ? "Queued" : "Downloading…").font(.caption)
+                                Spacer()
+                                Button("Cancel") { manager.cancel(record.id) }.buttonStyle(.borderless)
+                            }
+                        case .failed, .cancelled:
+                            Text(record.message ?? "Cancelled").font(.caption).foregroundStyle(Theme.muted)
+                            Button("Retry") { manager.retry(record.id) }.buttonStyle(.borderless)
+                        case .complete:
+                            Label(manager.localURL(for: record.track) == nil ? "File missing — download again" : "Available offline",
+                                  systemImage: manager.localURL(for: record.track) == nil ? "exclamationmark.circle" : "checkmark.circle")
+                                .font(.caption).foregroundStyle(Theme.muted)
+                            if manager.localURL(for: record.track) == nil { Button("Download again") { manager.retry(record.id) } }
+                        }
+                    }.swipeActions { Button("Remove", role: .destructive) { manager.remove(record.id) } }
+                        .accessibilityElement(children: .contain)
+                }
+            }.listRowBackground(Theme.ink2)
+            if !manager.records.isEmpty {
+                Button("Remove all downloads", role: .destructive) { confirmsRemoval = true }.listRowBackground(Theme.ink2)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .confirmationDialog("Remove all downloaded music from this iPhone?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
+            Button("Remove downloads", role: .destructive) { manager.removeAll() }
+        }
+        .onAppear { manager.allowsCellular = allowsCellular }
+        .onChange(of: allowsCellular) { _, value in manager.allowsCellular = value }
+    }
+}
