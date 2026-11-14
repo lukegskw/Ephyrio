@@ -19,7 +19,7 @@ struct TVNowPlayingView: View {
                     HStack(spacing: 80) {
                         ArtworkView(image: track.image, cornerRadius: 24, pixelWidth: 1200)
                             .frame(width: 480, height: 480)
-                        VStack(alignment: .leading, spacing: 30) {
+                        VStack(alignment: .leading, spacing: 24) {
                             Text(track.title).font(.largeTitle.bold()).lineLimit(2).accessibilityIdentifier("tv.player.title")
                             Text(track.artistName).font(.title2).foregroundStyle(Theme.muted)
                             if let album = track.album { Text(album.name).foregroundStyle(Theme.muted) }
@@ -35,16 +35,28 @@ struct TVNowPlayingView: View {
                                           active: player.repeatMode != .off) { player.setRepeat(player.repeatMode.cycled) }
                             }
                             Button { } label: {
-                                VStack(spacing: 10) {
-                                    ProgressView(value: progress).tint(Theme.accent)
+                                VStack(spacing: 12) {
+                                    ProgressView(value: progress).progressViewStyle(.linear)
+                                        .tint(Theme.accent).frame(height: 8)
                                     HStack {
                                         Text(clock(player.elapsed))
                                         Spacer()
                                         Text("−" + clock(max(player.duration - player.elapsed, 0)))
                                     }.font(.caption.monospacedDigit())
-                                    Text("Left or right to seek 10 seconds").font(.caption).foregroundStyle(Theme.muted)
-                                }.padding(20)
+                                    Text("Left or right to seek 10 seconds").font(.caption)
+                                        .foregroundStyle(focus == .timeline ? Theme.ink.opacity(0.75) : Theme.muted)
+                                }
+                                .foregroundStyle(focus == .timeline ? Theme.ink : Theme.text)
+                                .padding(24).frame(minHeight: 150)
+                                .background(focus == .timeline ? Theme.text : Theme.ink3,
+                                            in: RoundedRectangle(cornerRadius: 20))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 20)
+                                        .strokeBorder(focus == .timeline ? Theme.text : Theme.line, lineWidth: 2)
+                                }
                             }
+                            // tvOS's default capsule button clips a multi-line timeline label.
+                            .buttonStyle(.plain)
                             .focused($focus, equals: .timeline)
                             .accessibilityLabel("Playback position, " + clock(player.elapsed))
                             .accessibilityIdentifier("tv.player.position")
@@ -66,13 +78,13 @@ struct TVNowPlayingView: View {
                                         defer { favoritePending = false }
                                         favoriteFailed = !(await context.favorite(track.id, !track.isFavorite))
                                     }
-                                }.disabled(favoritePending).tint(track.isFavorite ? Theme.gold : Theme.accent)
+                                }.disabled(favoritePending).tint(track.isFavorite ? Theme.gold : Theme.text)
                             }
                             Text(player.isBuffering ? "Buffering…" : player.isPlaying ? "Playing" : "Paused")
                                 .font(.caption).foregroundStyle(Theme.muted).accessibilityIdentifier("tv.player.state")
                             if let error = player.error { Text(error.message).font(.caption).foregroundStyle(Theme.gold) }
                         }.frame(maxWidth: 950, alignment: .leading)
-                    }.padding(.horizontal, 90).padding(.vertical, 50)
+                    }.padding(.horizontal, 90).padding(.vertical, 30)
                 }
             } else {
                 ContentUnavailableView("Nothing playing", systemImage: "music.note",
@@ -95,7 +107,7 @@ struct TVNowPlayingView: View {
     }
     private func transport(_ title: String, symbol: String, active: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: symbol).font(.title2).padding(14) }
-            .tint(active ? Theme.gold : Theme.accent)
+            .tint(active ? Theme.accent : Theme.text)
             .accessibilityLabel(title)
             .accessibilityValue(active ? "On" : "Off")
     }

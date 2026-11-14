@@ -23,7 +23,7 @@ extension View {
     func jellyBeatTheme() -> some View {
         #if os(tvOS)
         // Native focused rows turn light. Let their labels adopt the system's contrasting foreground.
-        self.tint(Theme.accent)
+        self.tint(Theme.text)
             .background(Theme.ink)
             .preferredColorScheme(.dark)
         #else

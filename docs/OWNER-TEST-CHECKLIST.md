@@ -1,71 +1,64 @@
 # Owner test checklist
 
-Updated 2026-11-14. This checklist collects the remaining owner checks from earlier tasks and P8.1.
-Install the current build for the relevant platform. If something fails, report the section, action and result.
+Updated 2026-11-14. Previous iPhone, real-car CarPlay and physical Apple TV functional checks are accepted, apart from
+the follow-ups below. Install/run the latest build for each platform; report the action and result if something fails.
 
-## 1. Mac — P8.1 accepted; icon updated
+## 1. Mac — accepted shell, icon cache follow-up
 
-The owner reports that the app looks good. As requested, the agent ran the silent preview: navigation through all eight
-sections preserved the track and position; transport, seeking, volume, shuffle/repeat and opening/closing the queue worked.
-The icon now uses the same artwork as iPhone, with a full background and no white margin; check it in Dock/Finder.
-Real content is P8.2, the editable queue is P8.3, and sign-in/Settings are P8.5.
+The source PNGs, compiled ICNS and macOS `NSWorkspace` icon for the built app contain the shared artwork without a
+white margin. The previously supplied Mac PNG did contain opaque white corners. The current registered system icon
+was inspected; it is graphite to the edge of the system mask. The built bundle was re-registered with Launch Services,
+without clearing global caches. This points to an older/cached Dock image; the owner's Dock itself was not captured.
 
-## 2. CarPlay — follow-ups after the real-car tests
+Quit JellyBeat fully with Command-Q, then run the current **JellyBeat-macOS** build. If a pinned item still shows the
+old frame, remove that Dock item and add the current app from Xcode's Products > JellyBeat > Show in Finder.
+The normal system edge highlight is expected; the old thick white frame is not in the artwork.
 
-Use the current iPhone build in CarPlay.
+P8.1 and the agent's silent preview are accepted. Mac content, queue editing and login remain P8.2/P8.3/P8.5.
 
-- Select Search: the keyboard should appear immediately when the vehicle permits text entry.
-- Switch quickly from Search to another tab: the keyboard must not appear over the other tab.
-- In Library/Playlists, select an album/playlist: its songs should open without starting audio. Test Play/Shuffle and
-  a song further down the list; the queue must preserve the complete collection.
-- When the vehicle restricts text entry, typing should become unavailable while existing search results remain playable.
-  Start new searches when the vehicle permits them.
-- In a long list, check Previous/Next in the navigation bar and advance beyond the first items. When switching between
-  Full/Limited, pages should adapt to the new limit and return to the first page without stopping playback.
+## 2. CarPlay — new A–Z and Siri routes
 
-Shortening lists while the car moves is documented CarPlay behavior; approximately 13 items is not a universal
-JellyBeat limit. The original P4.1–P4.9 implementation and resilience/real-car tests are already accepted.
+Album/playlist song browsing and automatic Search activation are accepted. The owner reports that header
+Previous/Next are absent on the head unit, so use these routes in the latest iPhone build:
 
-## 3. Physical Apple TV — P5.1–P5.4 and P5.6
+- **Library > Artists A–Z / Albums A–Z:** choose a group and a later letter, such as M or Z. Try `#` and an empty letter.
+  “A–Z Index” returns to the groups without adding a navigation level. Open an artist/album and its songs; browsing
+  must leave the current music alone until Play/Shuffle/a song is selected.
+- With the vehicle's **Limited** mode, Next/Previous page rows should be at the beginning of a long list. Reach a
+  later page and a later alphabet letter. Changing Limited/Normal should re-page without stopping playback. The app
+  chooses up to 12 rows while limited, also respecting any smaller native limit; this is not a universal CarPlay cap.
+- In JellyBeat's iPhone **Settings > Siri**, select **Enable Siri** if needed. Allow Siri when iOS asks. Use the system
+  assistant row in CarPlay's Library or the vehicle's Siri button. Examples, in Siri's configured language:
+  “Play AC/DC on JellyBeat”, “Play the album Dark Asylum on JellyBeat”, “Play the playlist <name> on JellyBeat”.
+  Also try a song, a duplicate album name (Siri should clarify), shuffle and resuming the existing queue.
+- Check a voice request with the phone locked after its first unlock. A signed-out/expired account should require
+  opening/signing into the app. No matching content or an unavailable server must not play an arbitrary result.
 
-Pairing and installation with Xcode 27.2:
+Siri voice recognition and the actual head-unit restrictions cannot be established by the hosted intent/template
+tests. [CARPLAY-LIMITS.md](CARPLAY-LIMITS.md) records the documented restrictions and implementation boundaries.
 
-1. Connect Mac and Apple TV to the same network. On the TV, open **Settings > Remotes and Devices > Remote App and Devices**.
-2. In Xcode, open **Xcode > Open Developer Tool > Device Hub > + > Pair Nearby Device… > Apple TV**.
-3. Select the TV and enter its displayed PIN on the Mac. Pairing makes Developer Settings available; tvOS does not have
-   the iPhone's Developer Mode switch.
-4. Select the **JellyBeat-tvOS** scheme, your physical TV as the destination, and your team in Signing & Capabilities
-   if requested. Run with **⌘R**. The project requires tvOS 18+.
-5. Open JellyBeat on the TV and sign in with a password or Quick Connect. For normal use, run without `--ui-testing-tv`.
+## 3. Apple TV — accepted functionality, new visual fixes
 
-If the TV does not appear, check local discovery/Bonjour and IPv6 on the local network.
-Sources: [Device Hub](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub),
-[Apple TV pairing](https://help.apple.com/xcode/mac/current/en.lproj/devbc48d1bad.html) and
-[Developer Mode/tvOS](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device).
+The owner reports that the physical TV functions work. Only these follow-ups need another look:
 
-After installation:
+- On the TV Home screen, JellyBeat should have its jellyfish/headphones icon instead of the placeholder. The asset now
+  contains native foreground/background layers, with the same artwork as the other platforms.
+- Now Playing controls should be neutral; green remains a small accent for progress and active shuffle/repeat.
+- Focus and leave the timeline: the bar, both times and the seek hint must remain visible. Left/right must still seek
+  ten seconds; up/down must leave the timeline. Check a long title too.
 
-- Visit Home, Library, Search, Now Playing and Settings using the Siri Remote.
-- Check all six Home shelves, artwork and focus. Browse a long library and open an album, playlist and artist.
-  Test Play/Shuffle, a song further down a collection and an artist mix; check streaming and the complete queue.
-- In Now Playing, test play/pause, previous/next, shuffle/repeat, favorite and selecting another queue entry.
-  Focus the timeline: left/right should seek by 10 seconds; up/down should leave that control.
-- Search with the native keyboard and Siri Remote dictation. Check grouped results, playback and recent searches.
-- Hold the TV button to open Control Center: check title, artwork, progress and play/pause.
-- In Settings, change quality, clear the cache and sign out. Signing out should stop playback and clear the queue.
+The agent reviews simulator screenshots and runs real XCUIRemote tests. Physical visual acceptance of these changes
+remains open. Dynamic Top Shelf is still deferred; the icon's static branding images do not add an extension.
 
-Simulator coverage already exercises navigation/focus and the main commands. Dictation, audio and Control Center
-on a physical Apple TV remain unverified. Top Shelf is optional and has not been implemented.
+For installation on a previously paired TV: select **JellyBeat-tvOS**, choose the physical Apple TV destination and run
+with Command-R, without `--ui-testing-tv`. The project requires tvOS 18+. To pair another TV, use **Settings > Remotes
+and Devices > Remote App and Devices** on the TV, then **Xcode > Open Developer Tool > Device Hub > + > Pair Nearby
+Device… > Apple TV** on the Mac, and enter the TV's PIN. Pairing exposes Developer Settings; tvOS has no separate
+iPhone-style Developer Mode switch. See Apple's [Device Hub guide](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub),
+[pairing help](https://help.apple.com/xcode/mac/current/en.lproj/devbc48d1bad.html) and
+[Developer Mode documentation](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device).
 
-## 4. iPhone — earlier checks accepted
+## 4. Earlier iPhone checks — accepted
 
-The owner confirmed that item 4 is OK: Home shelf distinctions, player/mini-player gestures, Add to playlist
-and the icon. These checks are closed.
-
-## 5. Optional checks and overall status
-
-- Multi-hour sessions, Opus/WebM sources and the favorite control on CarPlay/Watch have not been verified on hardware.
-- The iPhone launch animation was accepted after two fresh installs without the debugger. Sign-in, streaming,
-  queue/restoration, quality, server reporting and CarPlay resilience are also accepted.
-- Phases 6 and 7 are deferred at the owner's request. Downloads/offline, the full cache, accessibility, Siri/App Intents
-  and the remaining tasks in those phases are outside this round. After P8.1, the next Mac task is P8.2.
+Home shelf distinctions, player gestures, Add to playlist and icon checks are accepted. No repeat is requested.
+Phases 6/7 remain deferred, except the Siri playback work explicitly requested with this CarPlay follow-up.

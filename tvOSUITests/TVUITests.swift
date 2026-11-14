@@ -83,7 +83,12 @@ import XCTest
         let app = launch(tab: "nowPlaying")
         let position = app.buttons["tv.player.position"]
         XCTAssertTrue(position.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(position.frame.height, 150, "The timeline must have room for the bar, times and seek hint")
         focus(position, in: app)
+        let focusedTimeline = XCTAttachment(screenshot: app.screenshot())
+        focusedTimeline.name = "Timeline focused — bar, elapsed time and seek hint visible"
+        focusedTimeline.lifetime = .keepAlways
+        add(focusedTimeline)
         remote.press(.right)
         XCTAssertTrue(position.wait(for: \.label, toEqual: "Playback position, 0:10", timeout: 3))
         remote.press(.down)

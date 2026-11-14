@@ -793,3 +793,36 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
   cases were not repeated after the guard; final platform/device builds passed. Other regression totals are in PLAN.
   Signed iPhone app/profile both contain
   Siri and CarPlay Audio. The physical voice/head-unit check is still the owner's, not an automated acceptance claim.
+
+## ADR-027: Neutral TV controls, an unclipped timeline and native layered branding
+
+**Date:** 2026-11-14
+**Status:** Accepted; physical visual acceptance pending
+
+- The owner accepts the physical TV's functionality and reports excessive green, clipped seek content and a missing
+  Home-screen icon. Preserve that acceptance and track only the new visual follow-up as P5.7.
+- TV's default tint is neutral text. Shuffle/repeat use green when active, favorites may use gold and progress retains
+  the brand accent. Native focused rows keep contrasting system foregrounds. iPhone/Mac colors are unchanged.
+- The timeline is a plain focusable Button with its own rounded graphite/light focused surface and minimum height of
+  150 points, allowing the linear bar, both times and the seek hint to fit. Its remote commands and accessibility
+  position label still use the same engine. Reviewed full-screen screenshots show focused/unfocused content and a long
+  title without seek clipping. Forcing its height down to 40 produced a 70-point accessibility frame and failed the
+  UI regression assertion; the mutation was restored. Final XCUIRemote coverage passes all five existing cases.
+- Add a tvOS AppIcon brand asset and select it in project.yml. Apple's [layered-icon guidance](https://developer.apple.com/design/human-interface-guidelines/app-icons)
+  calls for native image-stack layers: use an opaque full-bleed background and a transparent foreground from the
+  project's existing SVG, at 400×240 (1x/2x) and 1280×768 for the store. Static Top Shelf branding accompanies the brand
+  asset; it does not add the optional dynamic Top Shelf extension. The system applies its own corner/parallax effects.
+- `scripts/render-tv-icons.py` regenerates these PNGs with the already available optional development tool
+  `rsvg-convert`; there is no new runtime/package dependency or AI-generated replacement logo. Transparency, dimensions,
+  rendered composition, compiled icon metadata, simulator and signed physical TV builds were verified. Physical
+  Home-screen appearance and the revised colors/timeline remain owner checks. Startup timing is recorded in PLAN.
+
+### Mac icon cache check (ADR-014 / P8.1, 2026-11-14)
+
+The owner still sees a white Dock frame. The current source PNGs and compiled ICNS are already the shared artwork.
+A fresh NSWorkspace icon lookup for the built Mac bundle was rendered and inspected: it has the correct dark artwork,
+with the system's normal edge treatment, not the previous thick white frame. Neither /Applications nor ~/Applications
+contains another JellyBeat copy; there was no pinned JellyBeat item in the inspected Dock preferences. The built bundle
+was touched/re-registered with Launch Services and the silent preview reopened, without clearing global caches or
+changing user data. An older/cached Dock rendering is the likely explanation; the owner's Dock image was not directly
+recaptured. The checklist explains a full quit/current-build relaunch and re-adding a stale pinned item if necessary.
