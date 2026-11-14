@@ -60,7 +60,7 @@ public final class BackgroundDownloadTransport: NSObject, DownloadTransport, URL
         guard let response, (200..<300).contains(response.statusCode), !mime.contains("json"), !mime.contains("html"),
               let bytes = try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize, bytes > 0,
               response.expectedContentLength <= 0 || response.expectedContentLength == Int64(bytes) else {
-            emit(.failed(id, unauthorized: response?.statusCode == 401)); return
+            emit(.failed(id, unauthorized: response?.statusCode == 401, retryable: response.map { [408, 429, 500, 502, 503, 504].contains($0.statusCode) } ?? false, retryAfter: response?.value(forHTTPHeaderField: "Retry-After"))); return
         }
         do {
             try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
@@ -71,7 +71,7 @@ public final class BackgroundDownloadTransport: NSObject, DownloadTransport, URL
     }
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         guard error != nil, let id = task.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
-        emit(.failed(id, unauthorized: (task.response as? HTTPURLResponse)?.statusCode == 401))
+        emit(.failed(id, unauthorized: (task.response as? HTTPURLResponse)?.statusCode == 401, retryable: error.map(RetryPolicy.isTransient) ?? false))
     }
     public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) { emit(.finishedBackgroundEvents) }
 }

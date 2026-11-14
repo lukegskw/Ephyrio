@@ -23,6 +23,7 @@ final class AppEnvironment {
     let downloads: DownloadManager
     #endif
 
+    let notices = NoticeCenter()
     let librarySync = LibrarySyncStatus()
     private var repositorySession: UserSession?
     private var repository: LibraryRepository?
@@ -111,7 +112,8 @@ final class AppEnvironment {
                 self.librarySync.lastSynced = Date()
             } catch is CancellationError {} catch {
                 guard let self, self.auth.session == session else { return }
-                self.librarySync.error = "Couldn't sync your library. Saved music is still available. Try again when connected."
+                self.librarySync.error = UserFacingError.message(error)
+                self.notices.report(error, id: "library-sync") { [weak self] in await self?.synchronizeLibrary(full: true) }
             }
         }
         syncTask = task
@@ -135,9 +137,17 @@ final class AppEnvironment {
         if request.replacesQueue { playbackRequestGeneration += 1 }
         let generation = playbackRequestGeneration
         let library = libraryClient(for: session)
-        return try await request.perform(on: player, using: library) {
-            self.auth.session == session && !self.isSigningOut && isCurrent()
-                && (!request.replacesQueue || self.playbackRequestGeneration == generation)
+        do {
+            return try await request.perform(on: player, using: library) {
+                self.auth.session == session && !self.isSigningOut && isCurrent()
+                    && (!request.replacesQueue || self.playbackRequestGeneration == generation)
+            }
+        } catch {
+            notices.report(error, id: "playback-request") { [weak self] in
+                guard let self, self.auth.session == session, self.playbackRequestGeneration == generation else { return }
+                _ = try? await self.play(request, for: session, isCurrent: isCurrent)
+            }
+            throw error
         }
     }
 
@@ -245,7 +255,8 @@ final class AppEnvironment {
         library?.invalidate()
         search?.invalidate()
         player.stop()
-        await reporter.flush()
+        notices.dismiss()
+        await reporter.flush(timeout: .seconds(3))
         persister.flushNow()          // the queue is empty now, so this deletes the saved playback state
         artwork?.clear()
         artwork = nil
@@ -290,6 +301,7 @@ final class AppEnvironment {
         self.network = network
         #if os(iOS)
         let downloads = DownloadManager(rejected: { AppEnvironment.shared.sessionWasRejected($0) })
+        downloads.allowsCellular = UserDefaults.standard.bool(forKey: "downloads.allowsCellular")
         self.downloads = downloads
         let localAudio: @MainActor (Track) -> URL? = { downloads.localURL(for: $0) }
         #else
@@ -320,8 +332,14 @@ final class AppEnvironment {
             playMethod: { [network] track in
                 StreamURLBuilder.playMethod(for: track, quality: streaming.quality(for: network.kind))
             },
+            deliveryFailed: { [notices, auth, network] sender in
+                guard let session = auth.session, network.isConnected,
+                      let client = sender as? PlaybackReportClient, client.belongs(to: session) else { return }
+                notices.show(id: "playback-report", message: "Couldn't update listening history. Playback can continue.")
+            },
             sender: { [auth, client] in
-                auth.session.map { PlaybackReportClient(session: $0, client: client, onUnauthorized: AppEnvironment.rejectionHandler) }
+                auth.session.map { PlaybackReportClient(session: $0, client: client, onUnauthorized: AppEnvironment.rejectionHandler,
+                                                       isCurrent: { [auth] session in await auth.session == session }) }
             }
         )
         let playbackStore = FilePlaybackStateStore.standard()

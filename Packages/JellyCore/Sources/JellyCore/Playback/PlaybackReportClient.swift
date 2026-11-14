@@ -4,14 +4,20 @@ import JellyfinAPI
 /// Sends playback reports to the signed-in server. Bodies are built with the SDK's own types, so the field names and
 /// enum values are exactly what the server's API expects.
 public struct PlaybackReportClient: PlaybackReportSending {
+    private let isCurrent: (@Sendable (UserSession) async -> Bool)?
     private let requester: AuthenticatedRequester
 
     public init(session: UserSession, client: ClientInfo, urlSession: URLSession = .shared,
-                onUnauthorized: (@Sendable (UserSession) -> Void)? = nil) {
+                onUnauthorized: (@Sendable (UserSession) -> Void)? = nil,
+                isCurrent: (@Sendable (UserSession) async -> Bool)? = nil) {
+        self.isCurrent = isCurrent
         requester = AuthenticatedRequester(session: session, client: client, urlSession: urlSession, onUnauthorized: onUnauthorized)
     }
 
+    public func belongs(to session: UserSession) -> Bool { requester.session == session }
     public func send(_ report: PlaybackReport) async throws {
+        try Task.checkCancellation()
+        if let isCurrent, !(await isCurrent(requester.session)) { throw CancellationError() }
         let path: String
         let body: Data
         switch report {

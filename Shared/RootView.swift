@@ -61,6 +61,7 @@ struct RootView: View {
         }
         .jellyBeatTheme()
         .launchAnimation()
+        .serviceNotices(AppEnvironment.shared)
         .onChange(of: scenePhase) { _, phase in
             // Leaving the foreground may be the last chance to save the position before the system ends the app.
             if phase != .active { AppEnvironment.shared.persister.flushNow() }

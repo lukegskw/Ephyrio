@@ -7,7 +7,20 @@ import AVFoundation
     public private(set) var collections: [DownloadCollection] = []
     public private(set) var isRestoring = true
     public private(set) var issue: String?
-    public var allowsCellular = false
+    public var allowsCellular = false {
+        didSet {
+            guard oldValue != allowsCellular, account != nil, !isRestoring else { return }
+            for index in records.indices where records[index].state == .downloading {
+                transport.cancel(records[index].attempt)
+                records[index].attempt = UUID(); records[index].state = .queued
+                records[index].received = 0; records[index].expected = 0
+            }
+            persist(); pump()
+        }
+    }
+    @ObservationIgnored private let retryPolicy: RetryPolicy
+    @ObservationIgnored private var retries: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var failures: [UUID: Int] = [:]
     @ObservationIgnored private let store: DownloadFileStore
     @ObservationIgnored private let transport: any DownloadTransport
     @ObservationIgnored private let validate: @Sendable (URL) async -> Bool
@@ -22,8 +35,10 @@ import AVFoundation
     @ObservationIgnored private let rejected: @MainActor (UserSession) -> Void
 
     public init(store: DownloadFileStore = .standard, transport: (any DownloadTransport)? = nil,
+                retry: RetryPolicy = .standard,
                 validate: @escaping @Sendable (URL) async -> Bool = { url in (try? await AVURLAsset(url: url).load(.isPlayable)) == true },
                 rejected: @escaping @MainActor (UserSession) -> Void = { _ in }) {
+        self.retryPolicy = retry
         self.store = store
         self.transport = transport ?? BackgroundDownloadTransport(incoming: store.root.appendingPathComponent("incoming"))
         self.validate = validate
@@ -34,7 +49,7 @@ import AVFoundation
             for await event in events { guard !Task.isCancelled else { break }; await self?.receive(event) }
         }
     }
-    deinit { eventTask?.cancel() }
+    deinit { eventTask?.cancel(); retries.values.forEach { $0.cancel() } }
     public func activate(_ session: UserSession, client: ClientInfo) async {
         if account == session, !isRestoring { return }
         let buffered = pendingEvents
@@ -63,6 +78,12 @@ import AVFoundation
         persist(); pump()
     }
     public func deactivate() {
+        for event in pendingEvents {
+            if case .staged(_, let url, _) = event { try? FileManager.default.removeItem(at: url) }
+            if case .finishedBackgroundEvents = event { finishedEvents = true }
+        }
+        pendingEvents = []
+        retries.values.forEach { $0.cancel() }; retries = [:]; failures = [:]
         generation += 1
         for index in records.indices where records[index].state == .downloading || records[index].state == .queued {
             transport.cancel(records[index].attempt)
@@ -71,6 +92,7 @@ import AVFoundation
         }
         persist()
         account = nil; client = nil; records = []; collections = []; isRestoring = false; issue = nil
+        finishIfReady()
     }
     public func enqueue(_ tracks: [Track], collection: DownloadCollection? = nil) {
         guard account != nil else { return }
@@ -81,7 +103,10 @@ import AVFoundation
         for track in tracks where !track.id.isEmpty {
             if let index = records.firstIndex(where: { $0.track.id == track.id }) {
                 if records[index].state == .failed || records[index].state == .cancelled || (records[index].state == .complete && localURL(for: track) == nil) {
+                    retries.removeValue(forKey: records[index].id)?.cancel(); failures[records[index].id] = nil
+                    if let account { try? store.remove(records[index], scope: AccountScope.key(account)) }
                     records[index].attempt = UUID(); records[index].state = .queued; records[index].message = nil
+                    records[index].received = 0; records[index].expected = 0; records[index].filename = nil
                 }
             } else { records.append(DownloadRecord(track: track)) }
         }
@@ -89,6 +114,7 @@ import AVFoundation
     }
     public func cancel(_ id: UUID) {
         guard let index = records.firstIndex(where: { $0.id == id }), records[index].state != .complete else { return }
+        retries.removeValue(forKey: id)?.cancel()
         transport.cancel(records[index].attempt)
         records[index].attempt = UUID(); records[index].state = .cancelled
         persist(); pump()
@@ -99,6 +125,7 @@ import AVFoundation
     }
     public func remove(_ id: UUID) {
         guard let session = account, let record = records.first(where: { $0.id == id }) else { return }
+        retries.removeValue(forKey: id)?.cancel(); failures[id] = nil
         transport.cancel(record.attempt)
         do { try store.remove(record, scope: AccountScope.key(session)) }
         catch { issue = "Couldn't remove this downloaded file."; return }
@@ -106,6 +133,7 @@ import AVFoundation
     }
     public func removeAll() {
         guard let account else { return }
+        retries.values.forEach { $0.cancel() }; retries = [:]; failures = [:]
         records.forEach { transport.cancel($0.attempt) }
         do { try store.clear(scope: AccountScope.key(account)); records = []; collections = [] }
         catch { issue = "Couldn't clear downloads." }
@@ -125,10 +153,10 @@ import AVFoundation
         guard finishedEvents, validations == 0, !isRestoring, let done = completion else { return }
         completion = nil; finishedEvents = false; done()
     }
-    private func persist() {
-        guard let account else { return }
-        do { try store.save(DownloadManifest(records: records, collections: collections), scope: AccountScope.key(account)) }
-        catch { issue = "Couldn't save download progress. Check available storage." }
+    @discardableResult private func persist() -> Bool {
+        guard let account else { return false }
+        do { try store.save(DownloadManifest(records: records, collections: collections), scope: AccountScope.key(account)); return true }
+        catch { issue = "Couldn't save download progress. Check available storage."; return false }
     }
     private func pump() {
         guard !isRestoring, let account, let client else { return }
@@ -137,10 +165,26 @@ import AVFoundation
             guard var request = DownloadRequest.make(track: records[index].track, session: account, client: client) else { continue }
             request.allowsCellularAccess = allowsCellular
             records[index].state = .downloading
-            persist()
-            guard issue == nil else { records[index].state = .failed; continue }
+            guard persist() else { records[index].state = .failed; continue }
             transport.start(request, attempt: records[index].attempt)
             available -= 1
+        }
+    }
+    private func scheduleRetry(_ record: DownloadRecord, retryAfter: String?) {
+        let count = failures[record.id, default: 0]
+        guard count < retryPolicy.delays.count else { return }
+        failures[record.id] = count + 1
+        let lifetime = generation, policy = retryPolicy
+        retries[record.id] = Task { @MainActor [weak self] in
+            do {
+                guard try await policy.pause(afterFailure: count, error: LibraryError.httpStatus(503), retryAfter: retryAfter) else { return }
+                guard let self, self.generation == lifetime,
+                      let index = self.records.firstIndex(where: { $0.id == record.id && $0.attempt == record.attempt && $0.state == .failed }) else { return }
+                self.records[index].attempt = UUID(); self.records[index].state = .queued
+                self.records[index].received = 0; self.records[index].expected = 0; self.records[index].message = nil
+                self.retries[record.id] = nil
+                self.persist(); self.pump()
+            } catch {}
         }
     }
     private func receive(_ event: DownloadEvent) async {
@@ -148,7 +192,7 @@ import AVFoundation
         if case .finishedBackgroundEvents = event { finishedEvents = true; finishIfReady(); return }
         let attempt: UUID
         switch event {
-        case .progress(let id, _, _), .staged(let id, _, _), .failed(let id, _): attempt = id
+        case .progress(let id, _, _), .staged(let id, _, _), .failed(let id, _, _, _): attempt = id
         case .finishedBackgroundEvents: return
         }
         guard let index = records.firstIndex(where: { $0.attempt == attempt && $0.state == .downloading }), let account else {
@@ -156,9 +200,12 @@ import AVFoundation
         }
         switch event {
         case .progress(_, let received, let expected): records[index].received = received; records[index].expected = expected
-        case .failed(_, let unauthorized):
+        case .failed(_, let unauthorized, let retryable, let retryAfter):
             records[index].state = .failed; records[index].message = unauthorized ? "Sign in again to download." : "Download failed. Check your connection and retry."
-            persist(); if unauthorized { rejected(account) }; pump()
+            persist()
+            if unauthorized { rejected(account); return }
+            if retryable { scheduleRetry(records[index], retryAfter: retryAfter) }
+            pump()
         case .staged(_, let url, let bytes):
             validations += 1
             defer { validations -= 1; finishIfReady() }

@@ -39,6 +39,7 @@ struct MacRootView: View {
             .environment(\.artworkStore, environment.auth.session.map { environment.artworkStore(for: $0) })
             .jellyBeatTheme()
             .launchAnimation()
+            .serviceNotices(environment)
             .task(id: environment.auth.session) { await environment.synchronizeLibrary() }
             .onChange(of: environment.network.isConnected) { _, connected in
                 if connected { Task { await environment.synchronizeLibrary() } }

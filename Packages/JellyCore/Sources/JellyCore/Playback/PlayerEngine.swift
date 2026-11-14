@@ -48,6 +48,8 @@ public final class PlayerEngine {
     /// App-local gain, kept across track changes and stops for this process.
     public private(set) var volume: Double
     public private(set) var error: PlayerError?
+    public private(set) var failureRevision = 0
+    public private(set) var lastFailure: PlayerError?
     /// Changes whenever the playback position jumps instead of flowing (new track, seek, restart, replay). The lock
     /// screen watches it to resync its own clock; ordinary ticks of `elapsed` do not change it.
     public private(set) var positionEpoch = 0
@@ -289,6 +291,7 @@ public final class PlayerEngine {
                 return
             }
             error = .noStreamURL(trackID: track.id)
+            lastFailure = error; failureRevision += 1
             candidate += 1
         }
         // Nothing playable from here on.
@@ -365,6 +368,7 @@ public final class PlayerEngine {
 
         case .itemFailed(let reason):
             error = .playbackFailed(reason)
+            lastFailure = error; failureRevision += 1
             guard isPlaying else {
                 // Nothing was playing (a restored or paused track): never start something by itself. Keep the queue;
                 // the next play() reloads the track.

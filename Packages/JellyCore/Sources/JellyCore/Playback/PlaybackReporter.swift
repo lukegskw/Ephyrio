@@ -6,14 +6,21 @@ import Observation
 /// report when the track ends or is left.
 ///
 /// It only watches `PlayerEngine`; it never changes playback. Reports leave through one queue so a start can never
-/// be overtaken by a later progress. A failed report is dropped (retry with backoff arrives with P6.4), and while no
+/// be overtaken by a later progress. Transient failures have bounded retries with backoff; after exhaustion the report is dropped. While no
 /// one is signed in (`sender` returns nil) nothing is sent.
 @MainActor
 public final class PlaybackReporter {
     private enum Job: Sendable {
         case send(PlaybackReportSending, PlaybackReport)
         /// Resumed once every job queued before it has been delivered (see `flush()`).
-        case barrier(CheckedContinuation<Void, Never>)
+        case barrier(FlushWaiter)
+    }
+
+    @MainActor private final class FlushWaiter {
+        var continuation: CheckedContinuation<Void, Never>?
+        var deadline: Task<Void, Never>?
+        init(_ continuation: CheckedContinuation<Void, Never>) { self.continuation = continuation }
+        func finish() { deadline?.cancel(); deadline = nil; let value = continuation; continuation = nil; value?.resume() }
     }
 
     private struct Active {
@@ -50,6 +57,8 @@ public final class PlaybackReporter {
         progressInterval: Duration = .seconds(10),
         now: @escaping @MainActor () -> Date = { Date() },
         playMethod: @escaping @MainActor (Track) -> ReportedPlayMethod = { _ in .directPlay },
+        retry: RetryPolicy = .standard,
+        deliveryFailed: @escaping @MainActor (any PlaybackReportSending) -> Void = { _ in },
         sender: @escaping @MainActor () -> PlaybackReportSending?
     ) {
         self.engine = engine
@@ -63,8 +72,10 @@ public final class PlaybackReporter {
         delivery = Task {
             for await job in stream {
                 switch job {
-                case .send(let sender, let report): try? await sender.send(report)
-                case .barrier(let continuation): continuation.resume()
+                case .send(let sender, let report):
+                    do { try await retry.run { try await sender.send(report) } }
+                    catch is CancellationError {} catch { deliveryFailed(sender) }
+                case .barrier(let waiter): waiter.finish()
                 }
             }
         }
@@ -75,10 +86,12 @@ public final class PlaybackReporter {
     /// Waits until every report so far has been delivered (or has failed). Call it before something that would make
     /// the server reject them, such as signing out: the logout invalidates the token, so a "stopped" report still on
     /// its way would come back 401 and the play would not be counted.
-    public func flush() async {
+    public func flush(timeout: Duration? = nil) async {
         sync()   // pick up what the engine just did (for example a stop) that the observer has not seen yet
         await withCheckedContinuation { continuation in
-            if case .terminated = queue.yield(.barrier(continuation)) { continuation.resume() }
+            let waiter = FlushWaiter(continuation)
+            if let timeout { waiter.deadline = Task { try? await Task.sleep(for: timeout); if !Task.isCancelled { waiter.finish() } } }
+            if case .terminated = queue.yield(.barrier(waiter)) { waiter.finish() }
         }
     }
 

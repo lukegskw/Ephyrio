@@ -49,7 +49,7 @@ struct DownloadManifest: Codable, Sendable {
 public enum DownloadEvent: Sendable {
     case progress(UUID, received: Int64, expected: Int64)
     case staged(UUID, URL, bytes: Int64)
-    case failed(UUID, unauthorized: Bool)
+    case failed(UUID, unauthorized: Bool, retryable: Bool = false, retryAfter: String? = nil)
     case finishedBackgroundEvents
 }
 

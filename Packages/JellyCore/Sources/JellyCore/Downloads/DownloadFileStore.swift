@@ -47,7 +47,10 @@ public struct DownloadFileStore: Sendable {
         return name
     }
     func remove(_ record: DownloadRecord, scope: String) throws {
-        if let name = record.filename, valid(name) { try FileManager.default.removeItem(at: folder(scope).appendingPathComponent(name)) }
+        if let name = record.filename, valid(name) {
+            let url = folder(scope).appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        }
     }
     func valid(_ filename: String) -> Bool {
         let pieces = filename.split(separator: ".")
