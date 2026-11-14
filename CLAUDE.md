@@ -9,6 +9,7 @@ Native Jellyfin music player for iOS, CarPlay, tvOS and macOS.
 4. Tasks whose acceptance criteria need a real device or the owner's server stay `[~]` ("waiting for the owner") until the owner reports the result. Never mark them `[x]` on tests alone.
 
 ## Rules
+- Write all project documentation in English, including filenames and headings. Conversation with the owner may be in Portuguese.
 - Swift 6 strict concurrency, SwiftUI, `@Observable`. No Combine in new code.
 - `Packages/JellyCore` must not import SwiftUI, UIKit, AppKit or CarPlay, and must build for iOS, tvOS and macOS.
 - Closures given to Apple APIs that call back on their own queue (MediaPlayer remote commands and artwork, AVFoundation observers, NotificationCenter, NWPathMonitor) must be marked `@Sendable`. Formed inside `@MainActor` code they are bound to the main actor and the Swift 6 runtime crashes the app when the system calls them from another thread. `SendableClosureRuleTests` enforces it for the APIs it lists.

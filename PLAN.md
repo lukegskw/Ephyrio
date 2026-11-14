@@ -107,7 +107,7 @@ Some tests talk to a real server. They are skipped unless an environment variabl
 The first live run on a Mac also triggers the macOS "Local Network" permission prompt for the Terminal (errors with `-1009` until it is accepted).
 
 ### Owner test checklist (everything waiting for you)
-Consolidated Portuguese test instructions, including Mac P8.1: **[docs/TESTES-PENDENTES.md](docs/TESTES-PENDENTES.md)**.
+Consolidated owner test instructions, including Mac P8.1: **[docs/OWNER-TEST-CHECKLIST.md](docs/OWNER-TEST-CHECKLIST.md)**.
 Keep this list current: add an item when a task is finished with an open owner check, remove it when the owner reports. The Progress row of each task has the detail; this is the one place to run through. P3.10 was confirmed after two fresh installs (2026-11-13); the remaining checks do not block independent work. Report what failed (with the output) and what worked; the agent then marks the tasks `[x]`.
 
 **A. iPhone visual follow-ups — accepted**
@@ -117,10 +117,10 @@ and icon checks are OK. No repeat of these checks is requested.
 **B. CarPlay follow-up (original P4.1–P4.9 real-car tests accepted)**
 - Library album/artist-album and Playlists selections should open songs again; Play/Shuffle or selecting a song then starts the full collection. Search tab keyboard activation remains automatic when the vehicle permits it.
 - Open a long Artists/Albums/Playlists list, change Full/Limited in Device Hub or observe the actual vehicle restriction, and use the header Previous/Next to reach later items. Check that pages shrink/grow with the limit and no entries become unreachable. A limit change resets the current page to the beginning and must not stop music.
-- Approximately 13 entries is not universal. The underlying restriction is documented, but our frozen capacity was an app adaptation gap; ADR-025 and [CARPLAY-LIMITES.md](docs/CARPLAY-LIMITES.md) explain the fix and comparisons.
+- Approximately 13 entries is not universal. The underlying restriction is documented, but our frozen capacity was an app adaptation gap; ADR-025 and [CARPLAY-LIMITS.md](docs/CARPLAY-LIMITS.md) explain the fix and comparisons.
 
 **C. Apple TV (P5.1–P5.4, P5.6)**
-Pairing/install steps for Xcode 27.2 are in [TESTES-PENDENTES.md, section 3](docs/TESTES-PENDENTES.md). tvOS has no separate iPhone-style Developer Mode switch.
+Pairing/install steps for Xcode 27.2 are in [OWNER-TEST-CHECKLIST.md, section 3](docs/OWNER-TEST-CHECKLIST.md). tvOS has no separate iPhone-style Developer Mode switch.
 1. Generate the project, select `JellyBeat-tvOS` and a physical Apple TV in Xcode; sign in with password or Quick Connect. Use the Siri Remote to visit Home, Library, Search, Now Playing and Settings.
 2. Check the six Home shelves, card focus and a long Library grid. Open an album/playlist and use Play/Shuffle; open an artist and start a mix. Check real streaming and the full queue.
 3. In Now Playing, try play/pause, previous/next, shuffle/repeat, favorite and queue selection. Focus the timeline and swipe/press left/right to seek by 10 seconds; up/down must leave the timeline.
@@ -433,7 +433,7 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P6.3 | [ ] | 2026-11-14 | Deferred: owner requested skipping Phases 6/7 before Mac P8.1. |
 | P6.4 | [ ] | 2026-11-14 | Deferred: owner requested skipping Phases 6/7 before Mac P8.1. |
 | P6.5 | [ ] | 2026-11-14 | Deferred: owner requested skipping Phases 6/7 before Mac P8.1. |
-| P8.1 | [x] | 2026-11-14 | Done: owner reports the Mac app looks good; agent ran the requested silent preview and verified navigation, transport, seek, volume, shuffle/repeat, queue, minimum and empty/long-title layouts. Native window resize to minimum was verified through the DEBUG fixture (900×652 including toolbar); a pointer-drag gesture was not independently verified. Mac XCTest UI automation still ran 0 cases because Developer mode is disabled; direct UI evidence is recorded above. App/target builds pass, iOS app 150/150, package 482 macOS and 491 iOS cases (482 passed, 9 live skipped). New icon follows the iOS artwork with no white margin. Real content/login remain P8.2/P8.5. |
+| P8.1 | [x] | 2026-11-14 | Done: owner reports the Mac app looks good; agent ran the requested silent preview and verified navigation, transport, seek, volume, shuffle/repeat, queue, minimum and empty/long-title layouts. Native window resize to minimum was verified through the DEBUG fixture (900×652 including toolbar); a pointer-drag gesture was not independently verified. Mac XCTest UI automation still ran 0 cases because Developer mode is disabled; direct UI evidence is recorded above. App/target builds pass, iOS app 150/150, package 482 macOS and 491 iOS cases (482 passed, 9 live skipped). New icon follows the iOS artwork with no white margin. Real content/login remain P8.2/P8.5. Documentation follow-up: owner checklist and CarPlay limit notes translated to English, filenames/references updated, and the English documentation convention recorded in CLAUDE.md. |
 | P8.2 | [ ] | | |
 | P8.3 | [ ] | | |
 | P8.4 | [ ] | | |

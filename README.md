@@ -67,6 +67,6 @@ read-only queue popover). Normal destinations currently show an empty state; con
 For a silent local preview, add `--ui-testing-mac` to the Mac scheme's Run Arguments; `--long-title`, `--empty-queue`
 and `--minimum-window` cover layout variants. Remove these arguments for normal use. The native Mac UI suite compiles,
 but its runner could not enable automation on this machine (Developer mode is disabled); direct UI verification is
-recorded in PLAN. The consolidated owner checklist is [docs/TESTES-PENDENTES.md](docs/TESTES-PENDENTES.md).
+recorded in PLAN. The consolidated owner checklist is [docs/OWNER-TEST-CHECKLIST.md](docs/OWNER-TEST-CHECKLIST.md).
 
-Vehicle restrictions, the pagination fix and Apple Music/Spotify comparisons are documented in [docs/CARPLAY-LIMITES.md](docs/CARPLAY-LIMITES.md). Apple TV pairing/install steps are in section 3 of the owner checklist.
+Vehicle restrictions, the pagination fix and Apple Music/Spotify comparisons are documented in [docs/CARPLAY-LIMITS.md](docs/CARPLAY-LIMITS.md). Apple TV pairing/install steps are in section 3 of the owner checklist.

@@ -732,7 +732,7 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
   browse tests fail. Both mutations were restored before final regression: iOS app **150/150** (92 hosted + 58 UI), package **482 macOS** and **491 iOS cases (482 passed, 9 live skipped)**, TV/Mac builds passed.
 - Header visibility, the real head unit's reported capacity and browsing after its restriction changes remain the
   owner's physical check. Siri/media intents remain deferred; the current alternative is bounded pages plus the
-  existing Recent/Favorites Home routes. Research and primary sources: [CARPLAY-LIMITES.md](CARPLAY-LIMITES.md).
+  existing Recent/Favorites Home routes. Research and primary sources: [CARPLAY-LIMITS.md](CARPLAY-LIMITS.md).
 
 ### Mac icon follow-up (ADR-014 / P8.1, 2026-11-14)
 - The owner accepts the Mac appearance, delegates the silent preview to the agent, and requests the same icon artwork
