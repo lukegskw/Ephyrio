@@ -19,6 +19,25 @@ import Testing
         PlayerEngine(backend: FakeBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
     }
 
+    @Test func explicitLibrarySelectionFetchesUnloadedPagesAndPreservesRepeatedSongs() async throws {
+        let duplicate = Track(id: "same", title: "Repeated", artistName: "Artist")
+        let rows: [LibraryEntry?] = [.track(first), nil, .track(second), .track(duplicate), .track(second), nil, .track(first), .track(duplicate)]
+        let list = PagedList(pageSize: 2) { start, limit in
+            LibraryPage(items: Array(rows.dropFirst(start).prefix(limit)), startIndex: start, totalCount: rows.count)
+        }
+        let library = library("selection.test") { _ in throw URLError(.badURL) }
+        let player = player()
+        let request = PlaybackRequest.librarySelection(list, indices: [7, 0, 3, 1, 7], shuffled: false)
+        #expect(try await request.perform(on: player, using: library, isCurrent: { true }))
+        #expect(player.queue.map(\.id) == ["first", "same", "same"])
+        try #require(player.queueItems.count == 3)
+        #expect(player.queueItems[1].id != player.queueItems[2].id)
+        #expect(player.currentTrack?.id == "first" && request.replacesQueue)
+        let shuffled = PlaybackRequest.librarySelection(list, indices: [0, 3, 7], shuffled: true)
+        #expect(try await shuffled.perform(on: player, using: library, isCurrent: { true }))
+        #expect(player.isShuffled && player.queue.count == 3)
+    }
+
     @Test func directPlaybackAndQueueActionsKeepTheirMeaningWithoutFetchingAnything() async throws {
         let requests = RequestRecorder()
         let library = library("dispatch-direct.test") { request in

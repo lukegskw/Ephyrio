@@ -13,6 +13,7 @@ struct MacDetailsView: View {
             default: MacCollectionDetails(item: item, workspace: workspace)
             }
         }.navigationTitle(item.title).background(Theme.ink)
+            .onAppear { if let source = item.source { workspace.select(.collection(source), item: item) } }
     }
 }
 
@@ -45,6 +46,8 @@ private struct MacCollectionDetails: View {
                 } else { ProgressView("Loading songs…") }
             }.padding(24)
         }.task { await model.loadIfNeeded() }
+        .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.reload() } } }
+        .onChange(of: workspace.playlistRevision) { _, _ in Task { await model.reload() } }
     }
 }
 
@@ -97,9 +100,14 @@ private struct MacDetailHeader: View {
                         .buttonStyle(.borderedProminent)
                     Button("Shuffle", systemImage: "shuffle") { workspace.start(.tracks(songs, startingAt: nil, shuffled: true)) }
                     Button("Add to Queue", systemImage: "text.badge.plus") { workspace.start(.addToQueue(songs)) }
+                    Button("Add to Playlist…", systemImage: "text.badge.plus") { workspace.playlistSelection = .tracks(songs) }
                 }.disabled(songs.isEmpty)
             }
         }.contextMenu { MacMusicMenu(item: item, workspace: workspace) }
+        .dropDestination(for: MacMusicTransfer.self) { values, _ in
+            guard case .playlist(let playlist) = item else { return false }
+            return workspace.dropIntoPlaylist(values, playlist: playlist)
+        }
     }
 }
 
@@ -115,6 +123,8 @@ struct MacSongList: View {
                              isPlaying: workspace.player.isPlaying)
                 }
                 .buttonStyle(.plain)
+                .modifier(MacTrackDragSource(selection: .tracks([track]), workspace: workspace))
+                .modifier(MacMusicAccessibility(item: .track(track), selection: .tracks([track]), workspace: workspace, activate: { workspace.start(.tracks(songs, startingAt: index, shuffled: false)) }))
                 .contextMenu { MacMusicMenu(item: .track(track), workspace: workspace) }
                 Divider()
             }

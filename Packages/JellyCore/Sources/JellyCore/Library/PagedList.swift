@@ -105,6 +105,22 @@ public final class PagedList {
         return (start..<end).compactMap { item(at: $0) }
     }
 
+    /// Selected server positions, in display order. Fetch every selected page; never truncate to the loaded rows.
+    public func items(at indices: [Int]) async throws -> [LibraryEntry] {
+        let ordered = Set(indices.filter { $0 >= 0 }).sorted()
+        var result: [LibraryEntry] = []
+        var position = 0
+        while position < ordered.count {
+            let start = ordered[position]
+            var end = position + 1
+            while end < ordered.count, ordered[end] == ordered[end - 1] + 1 { end += 1 }
+            result += try await items(from: start, count: end - position)
+            try Task.checkCancellation()
+            position = end
+        }
+        return result
+    }
+
     /// Ends this list for good (sign-out, or the content it showed was replaced).
     public func invalidate() {
         isActive = false

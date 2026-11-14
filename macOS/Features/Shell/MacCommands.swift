@@ -65,6 +65,22 @@ struct MacMusicCommands: Commands {
                 workspace?.showsExpanded = true; workspace?.bringWindowToFront()
             }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(workspace == nil)
         }
+        CommandMenu("Music") {
+            if let workspace, let item = workspace.selectedItem {
+                MacMusicMenu(item: item, workspace: workspace, selection: workspace.selectedMusic)
+            } else { Text("Select music to see actions") }
+        }
+        CommandMenu("Queue") {
+            Button("Move Selected Up") {
+                if let workspace, let id = workspace.selectedQueueID { MacQueueEditor(player: workspace.player).move(id, by: -1) }
+            }.keyboardShortcut(.upArrow, modifiers: [.command, .option]).disabled(workspace?.selectedQueueID == nil || workspace?.isEditingText == true)
+            Button("Move Selected Down") {
+                if let workspace, let id = workspace.selectedQueueID { MacQueueEditor(player: workspace.player).move(id, by: 1) }
+            }.keyboardShortcut(.downArrow, modifiers: [.command, .option]).disabled(workspace?.selectedQueueID == nil || workspace?.isEditingText == true)
+            Button("Remove Selected from Queue") {
+                if let workspace, let id = workspace.selectedQueueID { MacQueueEditor(player: workspace.player).remove(id) }
+            }.disabled(workspace?.selectedQueueID == nil || workspace?.isEditingText == true)
+        }
         CommandMenu("Playback") {
             Button(player?.isPlaying == true ? "Pause" : "Play", systemImage: player?.isPlaying == true ? "pause.fill" : "play.fill") {
                 perform(.playPause)

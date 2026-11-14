@@ -31,7 +31,9 @@ struct MacQueueEditor {
 }
 
 struct MacQueueInspector: View {
-    let player: PlayerEngine
+    let workspace: MacWorkspace
+    private var player: PlayerEngine { workspace.player }
+    @FocusState private var focused: UUID?
     let close: () -> Void
     private var editor: MacQueueEditor { MacQueueEditor(player: player) }
     var body: some View {
@@ -44,18 +46,19 @@ struct MacQueueInspector: View {
             Divider()
             if player.queueItems.isEmpty {
                 ContentUnavailableView("The queue is empty.", systemImage: "music.note.list")
+                    .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace.dropIntoQueue(values, before: nil) }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(player.queueItems) { entry in
                             row(entry)
-                                .draggable(MacQueueEditor.dragPrefix + entry.id.uuidString)
-                                .dropDestination(for: String.self) { values, _ in editor.drop(values, before: entry.id) }
+                                .draggable(MacMusicTransfer.queue(entry.id))
+                                .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace.dropIntoQueue(values, before: entry.id) }
                         }
                         Text("End of queue").font(.caption).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .contentShape(Rectangle())
-                            .dropDestination(for: String.self) { values, _ in editor.drop(values, before: nil) }
+                            .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace.dropIntoQueue(values, before: nil) }
                     }
                 }
             }
@@ -63,6 +66,18 @@ struct MacQueueInspector: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ink2)
         .accessibilityIdentifier("mac.queue.inspector")
+        .onChange(of: focused) { _, id in
+            workspace.selectedQueueID = id
+            if let entry = player.queueItems.first(where: { $0.id == id }) { workspace.select(.tracks([entry.track]), item: .track(entry.track)) }
+        }
+        .onDisappear { workspace.selectedQueueID = nil }
+        .onKeyPress(keys: [.upArrow, .downArrow], phases: .down) { press in
+            guard press.modifiers.isEmpty, let id = focused, let index = editor.index(id) else { return .ignored }
+            let next = index + (press.key == .upArrow ? -1 : 1)
+            guard player.queueItems.indices.contains(next) else { return .handled }
+            focused = player.queueItems[next].id
+            return .handled
+        }
     }
     private func row(_ entry: QueueItem) -> some View {
         let isCurrent = player.currentIndex.flatMap { player.queueItems.indices.contains($0) ? player.queueItems[$0].id : nil } == entry.id
@@ -90,6 +105,16 @@ struct MacQueueInspector: View {
             Divider()
             Button("Remove from Queue", role: .destructive) { editor.remove(entry.id) }
         }
+        .focusable(interactions: .activate).focused($focused, equals: entry.id)
+        .onKeyPress(.return, phases: .down) { _ in editor.jump(entry.id); return .handled }
+        .onKeyPress(.space, phases: .down) { press in
+            guard press.modifiers.isEmpty else { return .ignored }
+            workspace.handleSpace(modifiers: press.modifiers); return .handled
+        }
+        .onKeyPress(.delete, phases: .down) { _ in editor.remove(entry.id); return .handled }
+        .accessibilityAction(named: "Move Up") { editor.move(entry.id, by: -1) }
+        .accessibilityAction(named: "Move Down") { editor.move(entry.id, by: 1) }
+        .accessibilityAction(named: "Remove from Queue") { editor.remove(entry.id) }
         .accessibilityIdentifier("mac.queue.\(entry.id)")
     }
 }
@@ -121,10 +146,11 @@ struct MacExpandedNowPlaying: View {
                 if player.error != nil { Text("Playback failed. Try another song or check your connection.").foregroundStyle(.red).font(.callout) }
             }.padding(.horizontal, 24)
             Spacer(minLength: 0)
-            MacPlayerBar(player: player, showsQueue: Binding(get: { false }, set: { _ in dismiss(); showQueue() }), expand: nil)
+            MacPlayerBar(player: player, showsQueue: Binding(get: { false }, set: { _ in dismiss(); showQueue() }), workspace: workspace, expand: nil)
         }
         .frame(minWidth: 860, idealWidth: 900, minHeight: 650)
         .background(Theme.ink)
         .accessibilityIdentifier("mac.nowPlaying.expanded")
+        .modifier(MacPlaylistPresentation(workspace: workspace, fromExpanded: true))
     }
 }

@@ -22,6 +22,8 @@ public enum PlaybackRequest: Sendable {
     case artistRadio(Artist, firstSong: Track)
     /// The track at `index` of a library list, followed by the rows after it (the list's own order).
     case libraryTrack(PagedList, index: Int)
+    /// An explicit selection, including rows whose pages have not loaded yet.
+    case librarySelection(PagedList, indices: [Int], shuffled: Bool)
     /// Songs a screen already has (an album, a playlist, an artist's top songs). `startingAt` nil with `shuffled` starts anywhere.
     case tracks([Track], startingAt: Int?, shuffled: Bool)
     case playNext([Track])
@@ -62,6 +64,8 @@ extension PlaybackRequest {
             }
         case .libraryTrack(let list, let index):
             tracks = try await list.items(from: index, count: 100).compactMap(\.track)
+        case .librarySelection(let list, let indices, _):
+            tracks = try await list.items(at: indices).compactMap(\.track)
         }
         try Task.checkCancellation()
         guard isCurrent() else { throw CancellationError() }
@@ -70,6 +74,7 @@ extension PlaybackRequest {
         case .tracks(_, let index, let shuffled):
             player.play(tracks, startingAt: shuffled ? nil : index, shuffled: shuffled)
         case .shuffledCollection: player.play(tracks, shuffled: true)
+        case .librarySelection(_, _, let shuffled): player.play(tracks, startingAt: shuffled ? nil : 0, shuffled: shuffled)
         case .playNext: player.playNext(tracks)
         case .addToQueue: player.addToQueue(tracks)
         case .enqueue(_, let next): next ? player.playNext(tracks) : player.addToQueue(tracks)

@@ -8,9 +8,16 @@ struct MacLibraryContext {
     let home: HomeModel
     let library: LibraryModel
     let search: SearchModel
-    let details: DetailsProvider
+    var details: DetailsProvider
     let play: @MainActor (PlaybackRequest) async throws -> Bool
     let favorite: @MainActor (String, Bool) async -> Bool
+    var accountScope = "fixture"
+    var isCurrent: @MainActor () -> Bool = { true }
+    var transferStore = MacMusicTransferStore.shared
+    var restoresWindow = false
+    var playlists = PlaylistEditor(playlists: { [] }, add: { _, _ in }, create: { name, tracks in
+        Playlist(id: UUID().uuidString, name: name, trackCount: tracks.count)
+    })
 
     static func live(_ session: UserSession) -> Self {
         let env = AppEnvironment.shared
@@ -20,7 +27,10 @@ struct MacLibraryContext {
                     favorite: { id, wanted in
                         guard env.auth.session == session else { return false }
                         return await env.setFavorite(id: id, wanted: wanted)
-                    })
+                    }, accountScope: session.serverID + "/" + session.userID,
+                    isCurrent: { env.auth.session == session && !env.isSigningOut },
+                    restoresWindow: true,
+                    playlists: env.playlistEditor(for: session))
     }
 }
 
@@ -40,6 +50,14 @@ final class MacWorkspace {
     var showsExpanded = false
     var isEditingText = false
     var searchFocusRequest = 0
+    var sorts: [LibraryKind: LibrarySort] = [:]
+    var selectedMusic: MacTrackSelection?
+    var selectedItem: LibraryEntry?
+    var selectedQueueID: UUID?
+    var playlistSelection: MacTrackSelection?
+    var notice: String?
+    var playlistRevision = 0
+    @ObservationIgnored var edits: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored var bringWindowToFront: () -> Void = {}
     let favorites = FavoriteStore()
     @ObservationIgnored private var playTask: Task<Void, Never>?
@@ -89,6 +107,7 @@ final class MacWorkspace {
         playTask?.cancel()
         playTask = nil
         isLoadingPlayback = false
+        edits.values.forEach { $0.cancel() }; edits = [:]
     }
 
     func toggleFavorite(_ item: LibraryEntry) {
@@ -162,11 +181,15 @@ extension LibraryEntry {
 struct MacMusicMenu: View {
     let item: LibraryEntry
     let workspace: MacWorkspace
+    var selection: MacTrackSelection? = nil
     var body: some View {
         if let source = item.source {
-            Button("Play", systemImage: "play.fill") { workspace.start(.enqueuePlay(source)) }
-            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { workspace.start(.enqueue(source, next: true)) }
-            Button("Add to Queue", systemImage: "text.badge.plus") { workspace.start(.enqueue(source, next: false)) }
+            let music = selection ?? .collection(source)
+            Button("Play", systemImage: "play.fill") { workspace.playSelection(music) }
+            Button("Shuffle", systemImage: "shuffle") { workspace.playSelection(music, shuffled: true) }
+            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { workspace.enqueueSelection(music, next: true) }
+            Button("Add to Queue", systemImage: "text.badge.plus") { workspace.enqueueSelection(music, next: false) }
+            Button("Add to Playlist…", systemImage: "text.badge.plus") { workspace.playlistSelection = music }
         }
         if item.canFavorite {
             Button(workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? "Unfavorite" : "Favorite",
@@ -185,7 +208,7 @@ struct MacMusicMenu: View {
     }
 }
 
-private extension PlaybackRequest {
+extension PlaybackRequest {
     static func enqueuePlay(_ source: EnqueueSource) -> Self {
         switch source {
         case .tracks(let tracks): .tracks(tracks, startingAt: 0, shuffled: false)

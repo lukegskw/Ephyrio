@@ -25,5 +25,18 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>JellyBeat connects to your Jellyfin server, which may be on your home network.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>JellyBeat music selection</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.gigliodev.jellybeat.music-selection</string>
+		</dict>
+	</array>
 </dict>
 </plist>

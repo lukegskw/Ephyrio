@@ -22,6 +22,7 @@ struct JellyBeatApp: App {
         }
         .defaultSize(width: initialWindowSize.width, height: initialWindowSize.height)
         .windowResizability(.contentMinSize)
+        .restorationBehavior(.automatic)
         .commands { SidebarCommands(); MacMusicCommands() }
         Settings { MacSettingsRoot().jellyBeatTheme() }
     }

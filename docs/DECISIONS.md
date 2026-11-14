@@ -938,3 +938,33 @@ last window closes. Existing process-wide remote/Now Playing services remain the
 The DEBUG preview uses one shared silent graph across windows. Optional MenuBarExtra is not added. Tests exercise
 transport and menu actions, window release, repeated search focus and text-edit protection. Native UI verification
 is pending because the current desktop session does not expose Xcode/JellyBeat windows to computer-use.
+
+## ADR-030: Scoped Mac drag actions and per-window restoration
+
+**Date:** 2026-11-14
+**Status:** Accepted; native gesture/VoiceOver acceptance pending
+
+- Add a private music-selection transfer type. Only opaque process-local UUID handles go on the pasteboard; metadata,
+  server addresses and tokens do not. Track exports use an own-process NSItemProvider data representation and an
+  explicitly Sendable callback. Registry entries expire, are single-use and require the originating and destination
+  account to remain current. Queue transfers resolve occurrence UUIDs against the current queue.
+- Dragging a table cell carries the whole selection. PagedList.items(at:) groups selected server positions and fetches
+  unloaded pages without collapsing duplicate songs or malformed slots. A shared librarySelection PlaybackRequest
+  reserves AppEnvironment's playback revision before asynchronous loading, so a newer selection on another surface
+  still wins. Server sorting remains authoritative; loaded rows are never locally sorted as a partial catalog.
+- Drops append or insert before a stable queue target, or add to a playlist. The Playlists sidebar opens a paged
+  picker for a drop; real playlist cards/headers are direct targets. The picker offers creation and reads every page,
+  rather than depending on the older editor's first-200 playlist helper. Existing core writes chunk large additions.
+  No remote write is retried automatically. Successful writes invalidate playlist-list caches while other lists keep
+  their position, and open playlist details refresh.
+- Music and Queue menus expose the context actions to the keyboard. Music items have explicit focus/Return activation,
+  VoiceOver actions and favorite state; queue rows support arrows, Return, Delete and move/remove accessibility
+  actions. Space keeps its transport meaning. Native Accessibility announcements report completed edits.
+- SceneStorage saves each window's sidebar destination, detail route, queue panel, sidebar visibility and sorts,
+  versioned and tied to server/user identity. Reject another account or malformed/oversized state; sign-out clears
+  active saved state and drag handles. Credentials and audio queues are excluded. Queue/position persistence remains
+  the existing shared service; restoring navigation never starts audio. Native frame/window restoration follows the
+  system's automatic policy. The deterministic silent fixture opts out unless --restore-mac-state is supplied.
+- Tests cover actual NSItemProvider bytes, duplicate queue insertion, scope/expiry/single-use, logout during a playlist
+  load, playlist mutation/cache behavior, sparse multi-selection and account-safe state round trips. Runtime Siri
+  checks also confirm all three Objective-C selectors are present, in addition to music-provider registration.

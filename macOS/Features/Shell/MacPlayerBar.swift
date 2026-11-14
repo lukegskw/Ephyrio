@@ -4,6 +4,7 @@ import JellyCore
 struct MacPlayerBar: View {
     let player: PlayerEngine
     @Binding var showsQueue: Bool
+    var workspace: MacWorkspace? = nil
     let expand: (() -> Void)?
 
     var body: some View {
@@ -63,6 +64,7 @@ struct MacPlayerBar: View {
                     .accessibilityLabel("Queue")
                     .accessibilityValue(showsQueue ? "Shown" : "Hidden")
                     .accessibilityIdentifier("mac.player.queue")
+                    .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace?.dropIntoQueue(values, before: nil) ?? false }
             }.frame(width: 160)
         }
         .padding(.horizontal, 20).padding(.vertical, 14)

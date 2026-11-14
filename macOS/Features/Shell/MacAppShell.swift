@@ -1,4 +1,5 @@
 import SwiftUI
+import Accessibility
 import JellyCore
 
 enum MacDestination: String, CaseIterable, Identifiable {
@@ -47,6 +48,11 @@ struct MacRootView: View {
 struct MacAppShell: View {
     @State private var workspace: MacWorkspace
     @FocusState private var contentFocused: Bool
+    @SceneStorage("mac.window.v1") private var savedWindow = ""
+    @State private var visibility: NavigationSplitViewVisibility = .all
+    @State private var didRestore = false
+    @State private var restoredSelection: MacDestination?
+    @Environment(\.scenePhase) private var scenePhase
 
     init(context: MacLibraryContext) {
         _workspace = State(initialValue: MacWorkspace(context: context))
@@ -54,60 +60,114 @@ struct MacAppShell: View {
 
     var body: some View {
         @Bindable var workspace = workspace
-        VStack(spacing: 0) {
-            NavigationSplitView {
-                List(selection: $workspace.selection) {
-                    link(.home)
-                    link(.search)
-                    Section("Library") {
-                        ForEach([MacDestination.albums, .artists, .tracks, .genres, .favorites]) { link($0) }
-                    }
-                    Section { link(.playlists) }
-                }
-                .listStyle(.sidebar)
-                .navigationTitle("JellyBeat")
-                .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
-            } detail: {
-                NavigationStack(path: $workspace.path) {
-                    MacDestinationView(destination: workspace.selection ?? .home, workspace: workspace)
-                        .id(workspace.selection)
-                        .navigationDestination(for: MacRoute.self) { route in
-                            switch route {
-                            case .item(let item): MacDetailsView(item: item, workspace: workspace)
-                            case .library(let content, let title): MacLibraryView(content: content, title: title, workspace: workspace)
-                            }
-                        }
-                }
+        focusedLayout
+            .modifier(MacPlaylistPresentation(workspace: workspace, fromExpanded: false))
+            .sheet(isPresented: $workspace.showsExpanded) {
+                MacExpandedNowPlaying(workspace: workspace) { workspace.showsQueue = true }
             }
+            .overlay(alignment: .topTrailing) {
+                if workspace.isLoadingPlayback { ProgressView().controlSize(.small).padding() }
+            }
+            .overlay(alignment: .bottomTrailing) { noticeView }
+            .alert("Couldn't complete this action", isPresented: Binding(get: { workspace.error != nil && workspace.playlistSelection == nil }, set: { if !$0 { workspace.error = nil } })) {
+                Button("OK") { workspace.error = nil }
+            } message: { Text(workspace.error ?? "") }
+    }
+    private var shellLayout: some View {
+        @Bindable var workspace = workspace
+        return VStack(spacing: 0) {
+            splitNavigation
+            MacPlayerBar(player: workspace.player, showsQueue: $workspace.showsQueue, workspace: workspace) { workspace.showsExpanded = true }
+        }.frame(minWidth: 900, minHeight: 600)
+    }
+    private var splitNavigation: some View {
+        @Bindable var workspace = workspace
+        return NavigationSplitView(columnVisibility: $visibility) { sidebar } detail: { detailStack }
             .navigationSplitViewStyle(.balanced)
             .inspector(isPresented: $workspace.showsQueue) {
-                MacQueueInspector(player: workspace.player) { workspace.showsQueue = false }
+                MacQueueInspector(workspace: workspace) { workspace.showsQueue = false }
                     .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
             }
-            MacPlayerBar(player: workspace.player, showsQueue: $workspace.showsQueue) { workspace.showsExpanded = true }
+    }
+    private var sidebar: some View {
+        @Bindable var workspace = workspace
+        let library: [MacDestination] = [.albums, .artists, .tracks, .genres, .favorites]
+        return List(selection: $workspace.selection) {
+            link(.home)
+            link(.search)
+            Section("Library") { ForEach(library) { link($0) } }
+            Section { link(.playlists) }
         }
-        .frame(minWidth: 900, minHeight: 600)
-        .onChange(of: workspace.selection) { _, _ in workspace.path = [] }
-        .focusable(interactions: .edit)
-        .focusEffectDisabled()
-        .focused($contentFocused)
-        .defaultFocus($contentFocused, true)
-        .focusedSceneValue(\.macWorkspace, workspace)
-        .onKeyPress(.space, phases: .down) { press in
-            workspace.handleSpace(modifiers: press.modifiers) ? .handled : .ignored
+        .listStyle(.sidebar).navigationTitle("JellyBeat")
+        .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
+    }
+    private var detailStack: some View {
+        @Bindable var workspace = workspace
+        return NavigationStack(path: $workspace.path) {
+            MacDestinationView(destination: workspace.selection ?? .home, workspace: workspace)
+                .id(workspace.selection)
+                .navigationDestination(for: MacRoute.self) { route in
+                    switch route {
+                    case .item(let item): MacDetailsView(item: item, workspace: workspace)
+                    case .library(let content, let title): MacLibraryView(content: content, title: title, workspace: workspace)
+                    }
+                }
         }
-        .background(MacCommandWindowBridge(workspace: workspace).frame(width: 0, height: 0))
-        .onAppear { MacCommandState.shared.activate(workspace) }
-        .onDisappear { workspace.cancelPlaybackRequest(); MacCommandState.shared.release(workspace) }
-        .sheet(isPresented: $workspace.showsExpanded) {
-            MacExpandedNowPlaying(workspace: workspace) { workspace.showsQueue = true }
+    }
+    private var observedLayout: some View {
+        shellLayout
+            .onChange(of: workspace.selection) { _, now in
+                if restoredSelection != now { workspace.path = [] }
+                restoredSelection = nil
+                workspace.select(nil, item: nil)
+                saveWindow()
+            }
+            .onChange(of: workspace.notice) { _, notice in
+                if let notice { AccessibilityNotification.Announcement(notice).post() }
+            }
+            .onChange(of: workspace.path) { _, _ in saveWindow() }
+            .onChange(of: workspace.showsQueue) { _, _ in saveWindow() }
+            .onChange(of: workspace.sorts) { _, _ in saveWindow() }
+            .onChange(of: visibility) { _, _ in saveWindow() }
+            .onChange(of: scenePhase) { _, _ in saveWindow() }
+    }
+    private var focusedLayout: some View {
+        observedLayout
+            .focusable(interactions: .edit).focusEffectDisabled().focused($contentFocused)
+            .defaultFocus($contentFocused, true).focusedSceneValue(\.macWorkspace, workspace)
+            .onKeyPress(.space, phases: .down) { press in workspace.handleSpace(modifiers: press.modifiers) ? .handled : .ignored }
+            .background(MacCommandWindowBridge(workspace: workspace).frame(width: 0, height: 0))
+            .onAppear(perform: restoreWindow)
+            .onDisappear {
+                saveWindow()
+                if !workspace.context.isCurrent() { savedWindow = ""; workspace.context.transferStore.clear() }
+                workspace.cancelPlaybackRequest(); MacCommandState.shared.release(workspace)
+            }
+    }
+    @ViewBuilder private var noticeView: some View {
+        if let notice = workspace.notice {
+            HStack { Text(notice); Button("Dismiss", systemImage: "xmark") { workspace.notice = nil }.labelStyle(.iconOnly) }
+                .padding(12).background(Theme.ink2, in: RoundedRectangle(cornerRadius: 10))
+                .padding(.trailing, 16).padding(.bottom, 126)
         }
-        .overlay(alignment: .topTrailing) {
-            if workspace.isLoadingPlayback { ProgressView().controlSize(.small).padding() }
+    }
+    private func restoreWindow() {
+        if !didRestore {
+            if workspace.context.restoresWindow, let snapshot = MacWindowState.decode(savedWindow, account: workspace.context.accountScope) {
+                let destination = MacDestination(rawValue: snapshot.destination)
+                if workspace.selection != destination { restoredSelection = destination }
+                snapshot.restore(to: workspace)
+                visibility = snapshot.showsSidebar ? .all : .detailOnly
+            }
+            didRestore = true
         }
-        .alert("Couldn't complete this action", isPresented: Binding(get: { workspace.error != nil }, set: { if !$0 { workspace.error = nil } })) {
-            Button("OK") { workspace.error = nil }
-        } message: { Text(workspace.error ?? "") }
+        MacCommandState.shared.activate(workspace)
+    }
+
+    private func saveWindow() {
+        guard didRestore, workspace.context.restoresWindow else { return }
+        guard workspace.context.isCurrent() else { savedWindow = ""; return }
+        savedWindow = MacWindowState(workspace: workspace, showsSidebar: visibility != .detailOnly).encoded()
     }
 
     private func link(_ destination: MacDestination) -> some View {
@@ -116,6 +176,10 @@ struct MacAppShell: View {
                 .accessibilityIdentifier("mac.nav.\(destination.rawValue)")
         }
         .listItemTint(Theme.accent)
+        .dropDestination(for: MacMusicTransfer.self) { values, _ in
+            guard destination == .playlists else { return false }
+            return workspace.choosePlaylistForDrop(values)
+        }
     }
 }
 

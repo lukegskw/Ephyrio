@@ -63,6 +63,9 @@ import JellyCore
             switch request {
             case .track(let track): self.player.play([track])
             case .tracks(let tracks, let index, let shuffled): self.player.play(tracks, startingAt: index, shuffled: shuffled)
+            case .librarySelection(let list, let indices, let shuffled):
+                let songs = try await list.items(at: indices).compactMap(\.track)
+                self.player.play(songs, startingAt: shuffled ? nil : 0, shuffled: shuffled)
             case .libraryTrack(let list, let index):
                 let songs = try await list.items(from: index, count: 100).compactMap(\.track)
                 guard self.signedIn, !Task.isCancelled else { throw CancellationError() }

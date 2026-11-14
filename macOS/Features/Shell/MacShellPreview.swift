@@ -70,6 +70,7 @@ import JellyCore
                 case .track(let song): selected = [song]
                 case .tracks(let values, let start, let shuffled): selected = values; index = start; shuffle = shuffled
                 case .libraryTrack(let list, let start): selected = try await list.items(from: start, count: 100).compactMap(\.track)
+                case .librarySelection(let list, let indices, let shuffled): selected = try await list.items(at: indices).compactMap(\.track); shuffle = shuffled; index = shuffled ? nil : 0
                 case .playNext(let values): engine.playNext(values); return !values.isEmpty
                 case .addToQueue(let values): engine.addToQueue(values); return !values.isEmpty
                 case .enqueue(_, let next): next ? engine.playNext(songs) : engine.addToQueue(songs); return true
@@ -80,7 +81,10 @@ import JellyCore
                 guard !selected.isEmpty else { return false }
                 engine.play(selected, startingAt: index, shuffled: shuffle)
                 return true
-            }, favorite: { id, wanted in engine.setFavorite(wanted, forTrackID: id); return true })
+            }, favorite: { id, wanted in engine.setFavorite(wanted, forTrackID: id); return true },
+            accountScope: "preview", restoresWindow: args.contains("--restore-mac-state"),
+            playlists: PlaylistEditor(playlists: { playlists }, add: { _, _ in },
+                                      create: { name, tracks in Playlist(id: UUID().uuidString, name: name, trackCount: tracks.count) }))
     }
 }
 

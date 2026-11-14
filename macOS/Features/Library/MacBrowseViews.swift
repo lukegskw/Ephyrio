@@ -65,6 +65,7 @@ struct MacEntryCard: View {
     let item: LibraryEntry
     let workspace: MacWorkspace
     var remembersSearch = false
+    @State private var dropTargeted = false
     var body: some View {
         Button { workspace.open(item, rememberSearch: remembersSearch) } label: {
             Group {
@@ -82,6 +83,13 @@ struct MacEntryCard: View {
         }
         .buttonStyle(.plain).help(item.title)
         .contextMenu { MacMusicMenu(item: item, workspace: workspace) }
+        .modifier(MacMusicAccessibility(item: item, selection: item.source.map(MacTrackSelection.collection) ?? .tracks([]), workspace: workspace, activate: { workspace.open(item, rememberSearch: remembersSearch) }))
+        .onDrag { item.source.map { workspace.dragProvider(.collection($0)) } ?? NSItemProvider() }
+        .dropDestination(for: MacMusicTransfer.self) { values, _ in
+            guard case .playlist(let playlist) = item else { return false }
+            return workspace.dropIntoPlaylist(values, playlist: playlist)
+        } isTargeted: { dropTargeted = $0 }
+        .overlay { if dropTargeted, case .playlist = item { RoundedRectangle(cornerRadius: 10).stroke(Theme.accent, lineWidth: 3).allowsHitTesting(false) } }
         .accessibilityIdentifier("mac.item.\(item.id)")
     }
 }
@@ -108,7 +116,9 @@ struct MacLibraryView: View {
     let workspace: MacWorkspace
     @State private var jumpError = false
     init(content: LibraryContent, title: String, workspace: MacWorkspace) {
-        _content = State(initialValue: content)
+        var initial = content
+        initial.sort = workspace.sorts[content.kind] ?? content.sort
+        _content = State(initialValue: initial)
         self.title = title
         self.workspace = workspace
     }
@@ -158,12 +168,13 @@ struct MacLibraryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(title)
-        .task(id: content) { list.loadIfNeeded() }
+        .task(id: ObjectIdentifier(list)) { list.loadIfNeeded() }
+        .onChange(of: content.sort) { _, sort in workspace.sorts[content.kind] = sort }
         .toolbar {
-            if content.kind != .tracks {
+            if !sortFields.isEmpty {
                 Menu("Sort", systemImage: "arrow.up.arrow.down") {
-                    ForEach(content.kind.sortFields, id: \.self) { field in
-                        Button(sortTitle(field)) { content.sort = .natural(field) }
+                    ForEach(sortFields, id: \.self) { field in
+                        Button(sortTitle(field)) { content.sort = LibrarySort(field: field, descending: [.favorite, .dateAdded, .year, .playCount].contains(field)) }
                     }
                     Divider()
                     Toggle("Descending", isOn: $content.sort.descending)
@@ -174,6 +185,7 @@ struct MacLibraryView: View {
         }
         .alert("Couldn't jump to that letter. Try again.", isPresented: $jumpError) { Button("OK") {} }
     }
+    private var sortFields: [LibrarySort.Field] { content.kind == .tracks ? [.name, .artist, .album, .duration, .favorite] : content.kind.sortFields }
     private func sortTitle(_ field: LibrarySort.Field) -> String {
         switch field {
         case .name: "Name"

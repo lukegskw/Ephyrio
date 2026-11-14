@@ -39,6 +39,7 @@ public final class LibraryModel {
     public var segment: Segment = .albums
     public var favoriteKind: FavoriteKind = .songs
     public private(set) var sorts: [LibraryKind: LibrarySort] = [:]
+    public private(set) var revision = 0
 
     @ObservationIgnored private let loadPage: PageLoader
     @ObservationIgnored private let loadOffset: OffsetLoader
@@ -82,6 +83,7 @@ public final class LibraryModel {
 
     /// The list for `content`. The same content gives the same list, so scrolling and loaded pages are kept.
     public func list(for content: LibraryContent) -> PagedList {
+        _ = revision
         if let existing = lists[content] {
             order.removeAll { $0 == content }
             order.append(content)
@@ -105,6 +107,18 @@ public final class LibraryModel {
     public var listCapacity: Int { capacity }
 
     public var currentList: PagedList { list(for: content) }
+
+    /// After a server write, active views get new pages while unrelated lists keep their place.
+    public func reloadLists(of kind: LibraryKind) {
+        guard isActive else { return }
+        let keys = order.filter { $0.kind == kind }
+        for key in keys {
+            lists.removeValue(forKey: key)?.invalidate()
+            offsets[key] = nil
+        }
+        order.removeAll { $0.kind == kind }
+        revision &+= 1
+    }
 
     /// Where the first row starting at `letter` sits in the list. Remembered per list, so a letter is looked up once.
     public func letterOffset(for content: LibraryContent, letter: Character) async throws -> Int {

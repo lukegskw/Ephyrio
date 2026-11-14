@@ -64,6 +64,9 @@ struct ShellPreview: View {
                     else if case .enqueue(_, let next) = request {
                         if next { player.playNext(songs) } else { player.addToQueue(songs) }
                     }
+                case .librarySelection(let list, let indices, let shuffled):
+                    let songs = try await list.items(at: indices).compactMap(\.track)
+                    player.play(songs, startingAt: shuffled ? nil : 0, shuffled: shuffled)
                 case .libraryTrack(let list, let index):
                     let tracks = try await list.items(from: index, count: 100).compactMap(\.track)
                     player.play(tracks)

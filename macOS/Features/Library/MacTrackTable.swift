@@ -35,47 +35,22 @@ struct MacTrackTable: View {
     }
 
     var body: some View {
-        Table(rows, selection: $selection, sortOrder: $sortOrder) {
-            TableColumn("Title", value: \.title) { row in
-                HStack(spacing: 8) {
-                    if let track = row.track {
-                        ArtworkView(image: track.image, pixelWidth: 96).frame(width: 28, height: 28)
-                        Text(track.title).lineLimit(1)
-                        if workspace.player.currentTrack?.id == track.id {
-                            Image(systemName: "speaker.wave.2.fill").foregroundStyle(Theme.accent)
-                        }
-                    } else { MacLoadingSlot(list: list, index: row.id) }
-                }
-                .frame(height: 34)
-                .onAppear { list.willDisplay(index: row.id) }
-            }.width(min: 150, ideal: 240)
-            TableColumn("Artist", value: \.artist) { row in
-                Text(row.artist).lineLimit(1).onAppear { list.willDisplay(index: row.id) }
-            }.width(min: 90, ideal: 160)
-            TableColumn("Album", value: \.album) { row in
-                Text(row.album).lineLimit(1).onAppear { list.willDisplay(index: row.id) }
-            }.width(min: 90, ideal: 160)
-            TableColumn("Time", value: \.duration) { row in
-                Text(row.track.map { macDuration($0.duration) } ?? "…").monospacedDigit()
-                    .onAppear { list.willDisplay(index: row.id) }
-            }.width(60)
-            TableColumn("Favorite", value: \.favorite) { row in
-                Group {
-                    if let track = row.track {
-                        let item = LibraryEntry.track(track)
-                        Button { workspace.toggleFavorite(item) } label: {
-                            Image(systemName: workspace.favorites.isFavorite(track.id, fallback: track.isFavorite) ? "heart.fill" : "heart")
-                        }.buttonStyle(.borderless).help("Toggle favorite")
-                    } else { Text("…") }
-                }.onAppear { list.willDisplay(index: row.id) }
-            }.width(65)
-        }
+        songTable
+        .accessibilityLabel("Songs")
         .accessibilityIdentifier("mac.tracks.table")
         .contextMenu(forSelectionType: Int.self) { indices in
             if let index = indices.sorted().first, let track = list.item(at: index)?.track {
-                MacMusicMenu(item: .track(track), workspace: workspace)
+                MacMusicMenu(item: .track(track), workspace: workspace, selection: .library(list, indices: indices.sorted()))
             }
         } primaryAction: { indices in play(indices) }
+        .onChange(of: selection) { _, indices in
+            workspace.select(indices.isEmpty ? nil : .library(list, indices: indices.sorted()),
+                             item: indices.sorted().compactMap { list.item(at: $0) }.first)
+        }
+        .onKeyPress(.return, phases: .down) { _ in
+            guard !selection.isEmpty else { return .ignored }
+            workspace.playSelection(.library(list, indices: selection.sorted())); return .handled
+        }
         .onChange(of: sortOrder) { _, order in
             guard let first = order.first else { return }
             let field: LibrarySort.Field
@@ -88,15 +63,73 @@ struct MacTrackTable: View {
             }
             content.sort = LibrarySort(field: field, descending: first.order == .reverse)
         }
-        .toolbar {
-            Button("Play selected", systemImage: "play.fill") { play(selection) }
-                .disabled(!selection.contains { list.item(at: $0)?.track != nil })
+        .toolbar { playSelectedButton }
+    }
+    private var playSelectedButton: some View {
+        Button { workspace.playSelection(.library(list, indices: selection.sorted())) } label: { Label("Play selected", systemImage: "play.fill") }
+            .disabled(selection.isEmpty)
+    }
+    private var songTable: some View {
+        Table(rows, selection: $selection, sortOrder: $sortOrder) {
+            titleColumn.width(min: 150, ideal: 240)
+            artistColumn.width(min: 90, ideal: 160)
+            albumColumn.width(min: 90, ideal: 160)
+            timeColumn.width(60)
+            favoriteColumn.width(65)
         }
+    }
+
+    // Keep the column types concrete for the compiler and give every cell the same drag selection.
+    private typealias Column = TableColumn<Row, KeyPathComparator<Row>, AnyView, Text>
+    private var titleColumn: Column {
+        Column("Title", sortUsing: KeyPathComparator(\Row.title)) { AnyView(titleCell($0).modifier(dragSource($0))) }
+    }
+    private var artistColumn: Column {
+        Column("Artist", sortUsing: KeyPathComparator(\Row.artist)) { row in
+            AnyView(Text(row.artist).lineLimit(1).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).contentShape(Rectangle()).onAppear { list.willDisplay(index: row.id) }.modifier(dragSource(row)))
+        }
+    }
+    private var albumColumn: Column {
+        Column("Album", sortUsing: KeyPathComparator(\Row.album)) { row in
+            AnyView(Text(row.album).lineLimit(1).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).contentShape(Rectangle()).onAppear { list.willDisplay(index: row.id) }.modifier(dragSource(row)))
+        }
+    }
+    private var timeColumn: Column {
+        Column("Time", sortUsing: KeyPathComparator(\Row.duration)) { AnyView(timeCell($0).modifier(dragSource($0))) }
+    }
+    private var favoriteColumn: Column {
+        Column("Favorite", sortUsing: KeyPathComparator(\Row.favorite)) { AnyView(favoriteCell($0).modifier(dragSource($0))) }
+    }
+    private func dragSource(_ row: Row) -> MacTrackDragSource {
+        MacTrackDragSource(selection: .library(list, indices: selection.contains(row.id) ? selection.sorted() : [row.id]), workspace: workspace)
+    }
+    private func titleCell(_ row: Row) -> some View {
+        HStack(spacing: 8) {
+            if let track = row.track {
+                ArtworkView(image: track.image, pixelWidth: 96).frame(width: 28, height: 28)
+                Text(track.title).lineLimit(1)
+                if workspace.player.currentTrack?.id == track.id { Image(systemName: "speaker.wave.2.fill").foregroundStyle(Theme.accent) }
+            } else { MacLoadingSlot(list: list, index: row.id) }
+        }.frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).contentShape(Rectangle()).onAppear { list.willDisplay(index: row.id) }
+    }
+    private func timeCell(_ row: Row) -> some View {
+        let time: String = row.track.map { macDuration($0.duration) } ?? "…"
+        return Text(time).monospacedDigit().onAppear { list.willDisplay(index: row.id) }
+    }
+    private func favoriteCell(_ row: Row) -> some View {
+        Group {
+            if let track = row.track {
+                Button { workspace.toggleFavorite(.track(track)) } label: {
+                    Image(systemName: workspace.favorites.isFavorite(track.id, fallback: track.isFavorite) ? "heart.fill" : "heart")
+                }.buttonStyle(.borderless).help("Toggle favorite").accessibilityLabel("Favorite \(track.title)")
+            } else { Text("…") }
+        }.onAppear { list.willDisplay(index: row.id) }
     }
     private var rows: [Row] { (0..<list.totalCount).map { Row(id: $0, track: list.item(at: $0)?.track) } }
     private func play(_ indices: Set<Int>) {
-        guard let index = indices.sorted().first, list.item(at: index)?.track != nil else { return }
-        workspace.start(.libraryTrack(list, index: index))
+        guard let index = indices.sorted().first else { return }
+        if indices.count > 1 { workspace.playSelection(.library(list, indices: indices.sorted())) }
+        else if list.item(at: index)?.track != nil { workspace.start(.libraryTrack(list, index: index)) }
     }
 }
 

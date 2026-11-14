@@ -98,6 +98,10 @@ targets:
     info:
       path: macOS/Info.plist
       properties:
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.gigliodev.jellybeat.music-selection
+            UTTypeDescription: JellyBeat music selection
+            UTTypeConformsTo: [public.data]
         NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
