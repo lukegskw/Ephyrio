@@ -7,15 +7,16 @@ struct NoticeBanner: View {
     var body: some View {
         if let notice = center.notice {
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
-                Text(notice.message).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.gold).accessibilityHidden(true)
+                Text(notice.message).foregroundStyle(Theme.text).font(.callout).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if notice.canRetry { Button("Retry") { Task { await center.retry() } }.accessibilityIdentifier("notice.retry") }
                 Button { center.dismiss() } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("Dismiss message").accessibilityIdentifier("notice.dismiss")
-            }.foregroundStyle(Theme.text).padding(.horizontal, 16).padding(.vertical, 8).background(Theme.ink3)
+            }.padding(.horizontal, 16).padding(.vertical, 8).background(Theme.ink3)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("notice.banner")
                 .task(id: notice.message) { AccessibilityNotification.Announcement(notice.message).post() }
+                .jellyBeatTheme()
         }
     }
 }

@@ -21,16 +21,15 @@ struct NowPlayingView: View {
             topBar
             if showsQueue {
                 QueueList(player: player)
-                playerControls
             } else if dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact {
-                ScrollView {
-                    VStack(spacing: 12) { artworkAndTitle; playerControls }
-                }.accessibilityIdentifier("nowPlaying.scroll")
+                ScrollView { artworkAndTitle }.accessibilityIdentifier("nowPlaying.scroll")
             } else {
                 artworkAndTitle
-                Spacer(minLength: 8)
-                playerControls
             }
+            Spacer(minLength: 8)
+            ScrubBar(player: player).padding(.horizontal, 28)
+            transport.padding(.top, 8)
+            bottomBar.padding(.horizontal, 36).padding(.vertical, 14)
         }
         .foregroundStyle(Theme.text)
         .background {
@@ -46,14 +45,6 @@ struct NowPlayingView: View {
         }
         .onChange(of: player.currentTrack == nil) { _, empty in if empty { close() } }
         // No identifier on this container: it would replace the identifiers of everything inside it.
-    }
-
-    private var playerControls: some View {
-        VStack(spacing: 0) {
-            ScrubBar(player: player).padding(.horizontal, 28)
-            transport.padding(.top, 8)
-            bottomBar.padding(.horizontal, 36).padding(.vertical, 14)
-        }
     }
 
     // MARK: Pieces
@@ -149,7 +140,7 @@ struct NowPlayingView: View {
                 .accessibilityLabel("AirPlay")
                 .accessibilityIdentifier("nowPlaying.airplay")
             Spacer()
-            Button { withAnimation(.snappy) { showsQueue.toggle() } } label: {
+            Button { showsQueue.toggle() } label: {
                 Image(systemName: "list.bullet").font(.title3)
                     .foregroundStyle(showsQueue ? Theme.accent : Theme.text)
                     .frame(width: 44, height: 44)
@@ -228,22 +219,29 @@ private struct ScrubBar: View {
 /// reorders and a swipe (or the minus button) removes.
 private struct QueueList: View {
     let player: PlayerEngine
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
         let items = player.queueItems
         List {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                Button { player.jump(to: index) } label: {
+                let row = Button { player.jump(to: index) } label: {
                     TrackRow(track: item.track, isCurrent: index == player.currentIndex, isPlaying: player.isPlaying)
                 }
                 .accessibilityLabel("\(item.track.title) by \(item.track.artistName)")
                 .accessibilityValue(index == player.currentIndex ? (player.isPlaying ? "Playing" : "Paused") : "")
-                .accessibilityAction(named: "Remove from queue") { player.removeFromQueue(at: index) }
-                .accessibilityAction(named: "Move up") { if index > 0 { player.moveInQueue(from: index, to: index - 1) } }
-                .accessibilityAction(named: "Move down") { if index + 1 < items.count { player.moveInQueue(from: index, to: index + 1) } }
                 .accessibilityIdentifier("nowPlaying.queue.row.\(index)")
                 .listRowBackground(Color.clear)
                 .listRowSeparatorTint(Theme.line)
+                if voiceOver {
+                    row.accessibilityActions {
+                        Button("Remove from queue") { player.removeFromQueue(at: index) }
+                        if index > 0 { Button("Move up") { player.moveInQueue(from: index, to: index - 1) } }
+                        if index + 1 < items.count { Button("Move down") { player.moveInQueue(from: index, to: index + 1) } }
+                    }
+                } else {
+                    row
+                }
             }
             .onMove { player.moveInQueue(fromOffsets: $0, toOffset: $1) }
             .onDelete { offsets in for index in offsets.sorted(by: >) { player.removeFromQueue(at: index) } }

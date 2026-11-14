@@ -118,21 +118,42 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["nowPlaying.queue.row.1"].label.contains("Harbor Lights"), "the next one moved up; saw \(app.buttons["nowPlaying.queue.row.1"].label)")
     }
 
-    func testDraggingAQueueEntryReordersTheQueue() {
+    func testDraggingAQueueEntryReordersTheQueue() async {
         let app = openPlayer()
         app.buttons["nowPlaying.queue"].tap()
         let first = app.buttons["nowPlaying.queue.row.0"]
         XCTAssertTrue(first.waitForExistence(timeout: 3))
-        let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'")).firstMatch
-        XCTAssertTrue(handle.waitForExistence(timeout: 3), "edit mode shows a drag handle on each row; saw \(app.buttons.allElementsBoundByIndex.map(\.label))")
-        // Drag the first row's handle below the last row.
-        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let last = app.buttons["nowPlaying.queue.row.2"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 1.6))
-        // Slow and with a pause at the end: a quick drag is lost when several simulators share the machine.
-        start.press(forDuration: 1.0, thenDragTo: last, withVelocity: .slow, thenHoldForDuration: 0.5)
+        let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder Low Tide'")).firstMatch
+        XCTAssertTrue(handle.waitForExistence(timeout: 3), "edit mode exposes the selected song's drag handle")
+        let queue = app.descendants(matching: .any)["nowPlaying.queueList"]
+        let deadline = ContinuousClock.now + .seconds(5)
+        var geometryReady = false
+        while ContinuousClock.now < deadline {
+            let bounds = queue.frame, control = handle.frame
+            if bounds.origin.x.isFinite, bounds.origin.y.isFinite, bounds.width > 0, bounds.height > 0,
+               control.origin.x.isFinite, control.origin.y.isFinite, control.width > 0, control.height > 0,
+               bounds.contains(CGPoint(x: control.midX, y: control.midY)) { geometryReady = true; break }
+            await Task.yield()
+        }
+        XCTAssertTrue(geometryReady, "the native list must finish laying out its reorder control before the drag")
+        func drag() {
+            let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let last = app.buttons["nowPlaying.queue.row.2"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 1.6))
+            start.press(forDuration: 1.0, thenDragTo: last, withVelocity: .slow, thenHoldForDuration: 0.5)
+        }
+        drag()
+        // The simulator sometimes drops the first native drag. Retry only if every row is still in its initial
+        // position; partial/wrong moves must fail, and the final order assertions below are unchanged.
+        if !waitForLabel(app.buttons["nowPlaying.queue.row.2"], containing: "Low Tide"),
+           app.buttons["nowPlaying.queue.row.0"].label.contains("Low Tide"),
+           app.buttons["nowPlaying.queue.row.1"].label.contains("Glass Tides"),
+           app.buttons["nowPlaying.queue.row.2"].label.contains("Harbor Lights") {
+            drag()
+        }
         XCTAssertTrue(app.buttons["nowPlaying.queue.row.2"].label.contains("Low Tide") || waitForLabel(app.buttons["nowPlaying.queue.row.2"], containing: "Low Tide"),
                       "the dragged entry is now last; saw \(app.buttons["nowPlaying.queue.row.2"].label)")
         XCTAssertTrue(app.buttons["nowPlaying.queue.row.0"].label.contains("Glass Tides"), "the others moved up; saw \(app.buttons["nowPlaying.queue.row.0"].label)")
+        XCTAssertFalse(app.buttons["nowPlaying.next"].isEnabled, "the playing occurrence moved to the end in the engine too")
     }
 
     /// The menu actions that need a sheet or a message must work from inside the player too.

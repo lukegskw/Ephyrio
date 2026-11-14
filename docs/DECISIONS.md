@@ -1011,8 +1011,7 @@ Use `NoticeCenter` and the shared accessible banner for global playback, sync, o
 **Date:** 2026-11-14. **Status:** Accepted; device/screen-reader acceptance pending.
 
 Keep accepted normal-size layouts, but let accessibility-size library rows/cards wrap and grow. Preserve fixed scaled
-row heights for normal-size A–Z accuracy. At large text sizes or compact height, Now Playing scrolls its artwork,
-metadata and transport so controls remain reachable; explicitly pass the text-size environment into its presentation.
+row heights for normal-size A–Z accuracy. At large text sizes or compact height, Now Playing scrolls its artwork/metadata and keeps transport controls visible; explicitly pass the text-size environment into its presentation.
 Collection actions fall back to a vertical layout. Queue and download actions have named accessibility alternatives
 to dragging/swiping. The existing A–Z strip remains one adjustable control. Images stay decorative when a parent
 provides the title. Current playback has a waveform/pause indicator as well as color.
@@ -1050,3 +1049,18 @@ Recent-search keys now include the server address as well as server/user IDs, co
 Clearing cache cancels the repository's active scan before waiting for it, rechecks account ownership, and schedules
 Home/catalog rebuilding in the background so Settings does not wait for server responses. Downloaded audio remains
 separate. Legacy queue/recents can reset once when upgrading to the stronger account scope.
+
+
+### P6.5 native queue follow-up
+
+Keep the accepted normal player hierarchy and native editing-list layout. Large/compact layouts scroll metadata
+while retaining transport controls. Switch Queue without the implicit transition animation; attach extra row actions
+only while VoiceOver is active. A now-playing badge preserves the original row's text geometry. TV recovery banners
+use the platform theme so focused buttons retain native contrasting labels.
+
+The full iOS run exposed dropped reorder gestures in automation. The original player baseline passed, while some
+reorder snapshots reported an invalid activation point. The test now waits for finite list/control geometry and retries
+once only when all three rows remain in their initial order. Final order and engine-position assertions remain strict.
+Two restored runs passed; replacing the onMove operation with a no-op made the test fail even with that retry. Final
+player/large-text regression results are recorded in the phase verification below. Physical drag and VoiceOver speech
+remain owner checks.

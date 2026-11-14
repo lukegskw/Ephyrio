@@ -15,6 +15,13 @@ struct TrackRow: View {
             if showsArtwork {
                 ArtworkView(image: track.image, cornerRadius: 8, pixelWidth: 160)
                     .frame(width: 48, height: 48)
+                    .overlay(alignment: .bottomTrailing) {
+                        if isCurrent {
+                            Image(systemName: isPlaying ? "waveform" : "pause.fill")
+                                .font(.caption2).foregroundStyle(Theme.text).padding(3)
+                                .background(Theme.ink2, in: Circle()).accessibilityHidden(true)
+                        }
+                    }
             } else {
                 Group {
                     if isCurrent {
@@ -30,13 +37,10 @@ struct TrackRow: View {
                 .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if isCurrent { Image(systemName: isPlaying ? "waveform" : "pause.fill").accessibilityHidden(true) }
-                    Text(track.title)
+                Text(track.title)
                     .font(.body.weight(.medium))
                     .foregroundStyle(isCurrent ? Theme.accent : Theme.text)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                }
                 Text(track.artistName)
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)

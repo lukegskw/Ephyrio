@@ -136,8 +136,8 @@ The stronger server/account scope can reset an older saved queue or recent-searc
 ### P6.5 — accessibility
 
 1. On iPhone, enable the largest Accessibility Text Size and Bold Text. Check Home cards, Library rows, details/actions,
-   Downloads, Settings, playlist picker and Now Playing. Long titles should wrap, and player controls must remain
-   reachable by scrolling. Also check a small phone/iPad and landscape.
+   Downloads, Settings, playlist picker and Now Playing. Long titles should wrap in the scrollable metadata area, and player controls must remain
+   reachable. Also check a small phone/iPad and landscape.
 2. Enable VoiceOver. Navigate from song/album/playlist menus to Downloads; read progress and offline state; cancel,
    retry and remove using actions without requiring a swipe. Read the current song, favorite/shuffle/repeat states,
    adjust seek, and move/remove queue entries through actions. The A–Z index is one adjustable control.

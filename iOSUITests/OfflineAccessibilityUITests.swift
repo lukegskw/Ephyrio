@@ -35,8 +35,8 @@ import XCTest
             if !app.buttons["nowPlaying.next"].isHittable { scroll.swipeUp() }
             app.buttons["nowPlaying.next"].tap()
         }
-        scroll.swipeDown()
         let title = app.staticTexts["nowPlaying.title"]
+        if title.frame.minY < scroll.frame.minY { scroll.swipeDown() }
         XCTAssertEqual(title.label, "Harbor Lights over the Northern Coast")
         XCTAssertGreaterThan(title.frame.height, 100, "large text must wrap rather than retain a clipped single line")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Largest text Now Playing"; shot.lifetime = .keepAlways; add(shot)
