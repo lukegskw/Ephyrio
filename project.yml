@@ -87,16 +87,17 @@ targets:
   JellyBeat-macOS:
     type: application
     platform: macOS
-    # Mac uses its own shell. Onboarding/Settings are added in P8.5.
+    # Mac uses its own shell and the shared onboarding.
     sources:
       - path: Shared
-        excludes: [Onboarding, RootView.swift]
+        excludes: [RootView.swift]
       - macOS
     dependencies:
       - package: JellyCore
     info:
       path: macOS/Info.plist
       properties:
+        NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     entitlements:

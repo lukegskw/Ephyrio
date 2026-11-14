@@ -20,6 +20,7 @@ struct JellyBeatApp: App {
         }
         .defaultSize(width: initialWindowSize.width, height: initialWindowSize.height)
         .windowResizability(.contentMinSize)
+        Settings { MacSettingsRoot().jellyBeatTheme() }
     }
 
     private var initialWindowSize: CGSize {

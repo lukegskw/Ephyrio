@@ -27,7 +27,14 @@ struct MacRootView: View {
         #if DEBUG
         let _ = StartupTrace.rootBody()
         #endif
-        MacAppShell(player: environment.player)
+        Group {
+            if let session = environment.auth.session {
+                MacAppShell(player: environment.player).id(session.serverID + "/" + session.userID)
+            } else {
+                OnboardingView(auth: environment.auth)
+                    .frame(minWidth: 900, minHeight: 600)
+            }
+        }
             .environment(\.artworkStore, environment.auth.session.map { environment.artworkStore(for: $0) })
             .jellyBeatTheme()
             .launchAnimation()

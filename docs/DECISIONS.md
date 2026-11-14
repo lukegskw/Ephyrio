@@ -873,3 +873,13 @@ Keep a disabled informational row in signed-in empty/error Search lists so the n
 No fake Siri button or unsupported keyboard customization is added. Signed-out lists still remove the assistant.
 The hosted suite passes 107 cases; restoring the zero-item restricted root failed both the existing keyboard-limit
 case and the new repeated Limited/Normal regression. Native head-unit visibility and Siri voice remain owner checks.
+
+## ADR-028: Native Mac account and browsing surfaces
+
+**Date:** 2026-11-14
+**Status:** Accepted; owner Mac server acceptance pending
+
+Use shared onboarding and the existing process-wide AppEnvironment on Mac. Keychain authentication, streaming quality,
+account rejection, playback reporting and queue persistence keep the same services. Add a native Settings scene,
+using the existing stream-quality store; Mac uses the Wi-Fi/Ethernet choice. Do not create another player per window.
+The silent DEBUG fixture stays isolated from authentication, real streams and reports. Existing Mac icons are retained.

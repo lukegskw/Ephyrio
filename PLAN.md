@@ -478,7 +478,7 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P8.2 | [ ] | | |
 | P8.3 | [ ] | | |
 | P8.4 | [ ] | | |
-| P8.5 | [ ] | | |
+| P8.5 | [~] | 2026-11-14 | Built Mac onboarding (shared password/Quick Connect, Keychain) and native Settings scene (Cmd-comma): account/server, quality, cache/recents clearing, sign-out. Mac build passes. Cross-platform checks and fresh-start timing follow with P8.2/P8.3; waiting for owner real-server Mac login and persistence. |
 | P8.6 | [ ] | | |
 
 ### Latest owner follow-up (2026-11-14)
