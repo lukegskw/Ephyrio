@@ -39,7 +39,8 @@ struct RootView: View {
                 }, signOut: { await AppEnvironment.shared.signOut() })
                     .environment(\.artworkStore, AppEnvironment.shared.artworkStore(for: session))
                 #elseif os(tvOS)
-                SignedInPlaceholder(auth: auth, session: session)
+                TVAppShell(context: .live(session: session))
+                    .id(session.serverID + ":" + session.userID)
                     .environment(\.artworkStore, AppEnvironment.shared.artworkStore(for: session))
                 #endif
             } else {
@@ -54,27 +55,3 @@ struct RootView: View {
         }
     }
 }
-
-#if os(tvOS)
-private struct SignedInPlaceholder: View {
-    let auth: AuthService
-    let session: UserSession
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Text("Signed in").font(.largeTitle.bold())
-            Text("\(session.userName) on \(session.serverURL.host() ?? session.serverURL.absoluteString)")
-                .foregroundStyle(.secondary)
-            Text("Your TV music library is coming soon.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Button("Sign out") { Task { await AppEnvironment.shared.signOut() } }
-                .buttonStyle(.bordered)
-            #if DEBUG
-            DebugPlayerPanel()
-            #endif
-        }
-        .padding()
-    }
-}
-#endif

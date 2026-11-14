@@ -50,8 +50,8 @@ final class AppEnvironment {
         Task { await endSession(expired: true) }
     }
 
-    #if os(iOS)
-    /// Shared by the phone and CarPlay: a newer play request supersedes a collection still loading elsewhere.
+    #if os(iOS) || os(tvOS)
+    /// Shared by the phone, TV and CarPlay: a newer play request supersedes a collection still loading elsewhere.
     func play(_ request: PlaybackRequest, for session: UserSession,
               isCurrent: @escaping @MainActor () -> Bool = { true }) async throws -> Bool {
         guard auth.session == session, !isSigningOut, isCurrent() else { throw CancellationError() }

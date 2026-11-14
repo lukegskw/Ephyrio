@@ -645,3 +645,17 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
 - The owner's approximately 13 items while moving, with full lists while stopped, matches the documented vehicle-imposed
   automatic list shortening (guide p. 51). Apple does not promise that numeric cap. It is separate from our server paging;
   do not invent a hard-coded driving limit or circumvent the system restriction. Manet's implementation was not inspected.
+
+## ADR-023: Native tvOS tabs consume the shared account services
+
+**Date:** 2026-11-14
+**Status:** Accepted
+
+- Replace the signed-in TV placeholder/developer panel with a five-tab SwiftUI shell: Home, Library, Search, Now Playing,
+  Settings. Each browsing tab has its own NavigationStack. UI and focus styling stay under tvOS/Features.
+- TVContext supplies the existing HomeModel, sparse paged LibraryModel, SearchModel, DetailsProvider, settings and one
+  PlayerEngine. AppEnvironment.play now also compiles for tvOS, preserving the same session/cancellation/request guards.
+- Album/playlist/artist navigation on TV opens a detail page with Play/Shuffle, songs and artist albums/mix. Home shares
+  all six phone shelves. Library reads on demand; Settings uses the existing quality/cache/sign-out paths.
+- Playback errors are generic, never server/stream URLs. Sign-out invalidates the shared models; a session identity change
+  destroys the TV navigation state. Physical Apple TV, Siri Remote, dictation and television layout remain owner checks.
