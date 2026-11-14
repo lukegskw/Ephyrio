@@ -5,6 +5,13 @@ import UIKit
 /// Native CarPlay templates only. Each tab is a separate root, so CarPlay keeps its navigation stack when switching.
 @MainActor
 enum CarPlayTemplates {
+    /// Keep Siri first on every audio list that exposes it, independent of content and vehicle restrictions.
+    static func configureAssistant(on template: CPListTemplate, signedIn: Bool) {
+        template.assistantCellConfiguration = signedIn
+            ? CPAssistantCellConfiguration(position: .top, visibility: .always, assistantAction: .playMedia)
+            : nil
+    }
+
     static func home(in root: CPTemplate) -> CPListTemplate? {
         if let bar = root as? CPTabBarTemplate { return bar.templates.first as? CPListTemplate }
         return root as? CPListTemplate

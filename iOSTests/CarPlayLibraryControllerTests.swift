@@ -553,3 +553,26 @@ private final class FakeCarLibrary: @unchecked Sendable {
         #expect(f.selections.isEmpty)
     }
 }
+
+@MainActor @Suite struct CarPlayAssistantPlacementTests {
+    @Test(arguments: [false, true]) func libraryAndPlaylistsKeepSiriFirstAcrossLimitChangesAndClearItOnSignOut(playlists: Bool) async throws {
+        let f = try CarLibraryFixture()
+        var capacity = 40
+        let controller = f.controller(maximumItems: nil, rootList: playlists ? .playlists : nil, capacity: { capacity })
+        controller.start()
+        defer { controller.stop() }
+        #expect(f.root.assistantCellConfiguration?.position == .top)
+        #expect(f.root.assistantCellConfiguration?.visibility == .always)
+        #expect(f.root.assistantCellConfiguration?.assistantAction == .playMedia)
+        for limited in [true, false, true, false] {
+            // Simulate the vehicle rebuilding its assistant placement when the limit changes.
+            f.root.assistantCellConfiguration = CPAssistantCellConfiguration(position: .bottom, visibility: .always, assistantAction: .playMedia)
+            capacity = limited ? 13 : 40
+            controller.updateVehicleLimits(limited ? .lists : [])
+            #expect(f.root.assistantCellConfiguration?.position == .top)
+        }
+        f.account.session = nil
+        #expect(await libEventually { f.root.assistantCellConfiguration == nil })
+        #expect(f.selections.isEmpty)
+    }
+}

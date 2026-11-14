@@ -188,14 +188,14 @@ public struct CarPlayLibrary: Sendable {
         let rows: [CarPlayRow]
         if let group, CarPlayIndexKind.groups.indices.contains(group) {
             rows = [indexBack(kind)] + CarPlayIndexKind.groups[group].map {
-                CarPlayRow(title: $0 == "#" ? "# · Numbers and symbols" : String($0), symbol: "textformat.abc",
+                CarPlayRow(title: $0 == "#" ? "# · Numbers and symbols" : String($0), symbol: "list.bullet",
                            action: .replace(.letter(kind, $0)))
             }
         } else {
             rows = [CarPlayRow(title: "All \(kind.title)", symbol: "list.bullet", action: .replace(kind.all))]
                 + CarPlayIndexKind.groups.enumerated().map { index, letters in
                     CarPlayRow(title: letters == "#" ? "# · Numbers and symbols" : "\(letters.first!)–\(letters.last!)",
-                               symbol: "textformat.abc", action: .replace(.index(kind, group: index)))
+                               symbol: "list.bullet", action: .replace(.index(kind, group: index)))
                 }
         }
         let slice = CarPlayPaging.slice(rows, page: page, maximumItems: maximumItems)
@@ -203,7 +203,7 @@ public struct CarPlayLibrary: Sendable {
     }
 
     private static func indexBack(_ kind: CarPlayIndexKind) -> CarPlayRow {
-        CarPlayRow(title: "A–Z Index", symbol: "textformat.abc", action: .replace(.index(kind)))
+        CarPlayRow(title: "A–Z Index", symbol: "list.bullet", action: .replace(.index(kind)))
     }
 
     private static func letterPage(_ client: LibraryClient, kind: CarPlayIndexKind, letter: Character,

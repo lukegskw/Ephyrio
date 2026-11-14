@@ -22,16 +22,16 @@ an optional convenience, not the primary way to reach the library.
   capacity. Twelve is a conservative app presentation choice, not a claim about every vehicle. Previous/Next rows
   come before content in this mode, so truncating the tail cannot hide Next. Changes reset to page zero and preserve
   playback. Normal mode continues to use native capacity.
-- **Siri:** ask for a named song, album, artist or playlist on JellyBeat. The Library root offers the system assistant
-  cell. Enable Siri from JellyBeat's iPhone Settings when needed. In-app `INPlayMediaIntent` handling uses the same
+- **Siri:** ask for a named song, album, artist or playlist on JellyBeat. The Library, Playlists and Search roots (plus grouped Search Results) offer the system assistant
+  cell first, with the same placement after vehicle-limit changes. Enable Siri from JellyBeat's iPhone Settings when needed. In-app `INPlayMediaIntent` handling uses the same
   authenticated library and player as the phone/CarPlay. Duplicate names are disambiguated; selected identifiers are
   temporary and account-scoped. A newer phone/CarPlay play request supersedes a pending Siri lookup. Albums/playlists preserve their complete queue and support shuffle; artists use the existing Most Played route. A nameless request
   resumes an existing queue. Authentication/network failures return a Siri error rather than starting unrelated music.
 - Recent/Favorites on Home remain quick routes. Typed Search still depends on permission to use the keyboard.
 
 Siri currently supports named music and queue resumption; genre/mood requests, queue insertion, speed changes,
-Spotlight indexing and interaction donations are outside this follow-up. Voice recognition, first-use authorization
-and the actual restricted head unit still need the owner's check. Automated tests exercise matching, ambiguity,
+Spotlight indexing and interaction donations are outside this follow-up. The owner accepts A–Z browsing/paging in CarPlay Simulator; Siri voice recognition and first-use authorization
+will be checked in the car. Automated tests exercise matching, ambiguity,
 account changes, superseded requests, intent dispatch, bounded index pages and all catalog windows.
 
 Apple's [in-app SiriKit configuration](https://developer.apple.com/documentation/xcode/configuring-siri-support)

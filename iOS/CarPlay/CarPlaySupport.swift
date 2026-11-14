@@ -27,8 +27,10 @@ enum CarPlayArtwork {
             let icon = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 48))?
                 .withTintColor(.white, renderingMode: .alwaysOriginal)
             if let icon {
-                let side = min(64, icon.size.width * 64 / max(icon.size.height, 1))
-                icon.draw(in: CGRect(x: (size.width - side) / 2, y: 32, width: side, height: 64))
+                let scale = min(64 / max(icon.size.width, 1), 64 / max(icon.size.height, 1))
+                let fitted = CGSize(width: icon.size.width * scale, height: icon.size.height * scale)
+                icon.draw(in: CGRect(x: (size.width - fitted.width) / 2, y: (size.height - fitted.height) / 2,
+                                     width: fitted.width, height: fitted.height))
             }
         }
     }

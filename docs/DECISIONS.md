@@ -826,3 +826,22 @@ contains another JellyBeat copy; there was no pinned JellyBeat item in the inspe
 was touched/re-registered with Launch Services and the silent preview reopened, without clearing global caches or
 changing user data. An older/cached Dock rendering is the likely explanation; the owner's Dock image was not directly
 recaptured. The checklist explains a full quit/current-build relaunch and re-adding a stale pinned item if necessary.
+
+
+### P4.10 presentation follow-up (2026-11-14)
+
+- The owner accepts A–Z/paging in CarPlay Simulator and the corrected Mac icon. Siri voice is explicitly deferred to
+  their next real-car test; this does not reopen accepted browsing or unrelated phases.
+- The previous Siri configuration explicitly used `.bottom` and was only applied after the Library-only branch;
+  Playlists returned before it. Share a `.top`/`.always`/`.playMedia` policy across Library, Playlists and Search roots
+  and Search Results. Reapply it on vehicle-limit updates; remove it on sign-out/disconnect. The native keyboard keeps
+  automatic activation and is not modified with an unsupported assistant cell. Apple's
+  [assistant position API](https://developer.apple.com/documentation/carplay/cplistitem/assistantcellposition)
+  exposes the top/bottom choice; the system still owns the cell's text and rendering.
+- Replace A–Z's wide textformat.abc glyph with list.bullet. Fix the underlying placeholder renderer to fit both width
+  and height while preserving aspect ratio; the previous calculation forced wide symbols into a square. Rendered-pixel
+  tests compare source/displayed glyph proportions for wide, list and narrow symbols. Controller tests cover repeated
+  Limited/Normal changes, both Library/Playlists roots, Search/Results with and without keyboard support, and sign-out.
+- Forcing square glyphs and a bottom assistant made the hosted regression fail (106 cases ran, 36 issues). Both
+  mutations were restored; the final iOS app run passed 164/164 (106 hosted + 58 UI), with full evidence in PLAN. Native placement and the new icon appearance remain
+  a short owner presentation check; voice acceptance remains the real-car check.

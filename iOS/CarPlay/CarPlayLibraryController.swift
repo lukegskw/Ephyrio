@@ -143,6 +143,7 @@ final class CarPlayLibraryController {
         let capacity = maximumItems
         guard capacity != observedMaximumItems || restricted != wasLimited else { return }
         observedMaximumItems = capacity
+        CarPlayTemplates.configureAssistant(on: root, signedIn: observedSession != nil)
         for presenter in presenters {
             guard isCurrent(presenter.session, lifetime: presenter.lifetime) else { continue }
             // Page numbers have a different meaning at a different capacity; start at the first page.
@@ -204,6 +205,7 @@ final class CarPlayLibraryController {
             root.emptyViewSubtitleVariants = [sessionExpired() ? "Open JellyBeat on your iPhone to sign in again." : "Open JellyBeat on your iPhone to connect your server."]
             return
         }
+        CarPlayTemplates.configureAssistant(on: root, signedIn: true)
         let lifetime = generation
         if let rootList {
             let presenter = Presenter(list: rootList, session: session, lifetime: lifetime, template: root)
@@ -211,9 +213,8 @@ final class CarPlayLibraryController {
             show(presenter, page: 0)
             return
         }
-        root.assistantCellConfiguration = CPAssistantCellConfiguration(position: .bottom, visibility: .always, assistantAction: .playMedia)
         let entries: [(CarPlayList, String)] = [(.artists, "music.mic"), (.albums, "square.stack.fill"),
-                                                   (.index(.artists), "textformat.abc"), (.index(.albums), "textformat.abc")]
+                                                   (.index(.artists), "list.bullet"), (.index(.albums), "list.bullet")]
         let items = entries.map { list, symbol in
             let item = CPListItem(text: list.title, detailText: nil, image: CarPlayArtwork.placeholder(symbol: symbol),
                                   accessoryImage: nil, accessoryType: .disclosureIndicator)

@@ -404,3 +404,28 @@ private actor SearchProbe {
     }
 
 }
+
+@MainActor @Suite struct CarPlaySearchAssistantTests {
+    @Test(arguments: [false, true]) func siriIsFirstInSearchAndResultsEvenWithoutKeyboardSupport(supportsSearch: Bool) async {
+        let f = SearchFixture()
+        let controller = f.controller(supportsSearch: supportsSearch)
+        controller.start()
+        defer { controller.stop() }
+        #expect(f.root.assistantCellConfiguration?.position == .top)
+        #expect(controller.resultsTemplate.assistantCellConfiguration?.position == .top)
+        if supportsSearch {
+            f.type("Music", into: controller)
+            #expect(await searchEventually { f.answers.count == 1 })
+        }
+        for limits: CPLimitableUserInterface in [.keyboard, [.keyboard, .lists], [], .lists, []] {
+            f.root.assistantCellConfiguration = CPAssistantCellConfiguration(position: .bottom, visibility: .always, assistantAction: .playMedia)
+            controller.updateVehicleLimits(limits)
+            #expect(f.root.assistantCellConfiguration?.position == .top)
+            #expect(controller.resultsTemplate.assistantCellConfiguration?.position == .top)
+            #expect(f.root.assistantCellConfiguration?.assistantAction == .playMedia)
+        }
+        f.account.session = nil
+        #expect(await searchEventually { f.root.assistantCellConfiguration == nil && controller.resultsTemplate.assistantCellConfiguration == nil })
+        #expect(f.requests.isEmpty)
+    }
+}

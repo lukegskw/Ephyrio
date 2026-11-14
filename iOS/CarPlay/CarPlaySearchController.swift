@@ -150,6 +150,8 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         query = ""
         searchTemplate.delegate = nil
         root.updateSections([])
+        root.assistantCellConfiguration = nil
+        resultsTemplate.assistantCellConfiguration = nil
         resultsTemplate.updateSections([])
         resultsTemplate.trailingNavigationBarButtons = []
         if #available(iOS 18.4, *) { resultsTemplate.showsSpinnerWhileEmpty = false }
@@ -199,6 +201,8 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
     }
 
     private func renderRoot() {
+        CarPlayTemplates.configureAssistant(on: root, signedIn: observedSession != nil)
+        CarPlayTemplates.configureAssistant(on: resultsTemplate, signedIn: observedSession != nil)
         root.updateSections([])
         guard let session = observedSession else {
             root.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to JellyBeat"]
@@ -242,7 +246,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         }
         root.emptyViewTitleVariants = [keyboardLimited ? "Keyboard unavailable" : "Search your music"]
         root.emptyViewSubtitleVariants = [keyboardLimited
-            ? "New searches are unavailable. Use Home, Library or Playlists."
+            ? "Use Siri to choose music, or open your existing results."
             : "Find songs, albums, artists and playlists."]
         root.updateSections(items.isEmpty ? [] : [CPListSection(items: Array(items.prefix(maximumItems)),
                                                               header: keyboardLimited ? "Keyboard unavailable" : nil,
