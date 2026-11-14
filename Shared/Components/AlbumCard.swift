@@ -5,6 +5,8 @@ import JellyCore
 struct AlbumCard: View {
     let album: Album
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ArtworkView(image: album.image)
@@ -27,7 +29,7 @@ struct AlbumCard: View {
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
             }
-            .lineLimit(1)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())

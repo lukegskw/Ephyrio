@@ -8,6 +8,8 @@ struct TrackRow: View {
     var isPlaying = false
     var showsArtwork = true
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         HStack(spacing: 12) {
             if showsArtwork {
@@ -28,14 +30,18 @@ struct TrackRow: View {
                 .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(track.title)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if isCurrent { Image(systemName: isPlaying ? "waveform" : "pause.fill").accessibilityHidden(true) }
+                    Text(track.title)
                     .font(.body.weight(.medium))
                     .foregroundStyle(isCurrent ? Theme.accent : Theme.text)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                }
                 Text(track.artistName)
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                if dynamicTypeSize.isAccessibilitySize { durationLabel }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if track.isFavorite {
@@ -44,15 +50,17 @@ struct TrackRow: View {
                     .foregroundStyle(Theme.gold)
                     .accessibilityHidden(true)
             }
-            Text(Duration.seconds(track.duration.isFinite ? max(track.duration, 0) : 0)
-                .formatted(.time(pattern: .minuteSecond)))
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(Theme.muted)
+            if !dynamicTypeSize.isAccessibilitySize { durationLabel }
         }
         .padding(.vertical, 8)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityValue(accessibilityStatus)
+    }
+
+    private var durationLabel: some View {
+        Text(Duration.seconds(track.duration.isFinite ? max(track.duration, 0) : 0).formatted(.time(pattern: .minuteSecond)))
+            .font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
     }
 
     private var accessibilityStatus: String {

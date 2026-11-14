@@ -1,5 +1,6 @@
 import SwiftUI
 import JellyCore
+import Accessibility
 
 enum DetailAction {
     case play
@@ -32,7 +33,7 @@ struct DetailHeader<Subtitle: View, Actions: View>: View {
             Text(title)
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
-                .accessibilityIdentifier("detail.title")
+                .accessibilityIdentifier("detail.title").accessibilityAddTraits(.isHeader)
             subtitle()
             if !details.isEmpty {
                 Text(details).font(.footnote).foregroundStyle(Theme.muted).accessibilityIdentifier("detail.details")
@@ -66,19 +67,32 @@ struct DetailActionBar: View {
     let perform: (DetailAction) -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { primaryButton; secondaryButton; moreButton }
+            VStack(spacing: 12) { primaryButton; secondaryButton; moreButton }
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.5)
+    }
+
+    private var primaryButton: some View {
             Button { perform(.play) } label: {
                 Label("Play", systemImage: "play.fill").fontWeight(.semibold)
                     .padding(.horizontal, 22).padding(.vertical, 12)
-                    .foregroundStyle(Theme.ink).background(Theme.accent, in: Capsule())
+                    .foregroundStyle(Theme.onAccent).background(Theme.accent, in: Capsule())
             }
             .accessibilityIdentifier("detail.play")
+    }
+    private var secondaryButton: some View {
             Button { perform(.secondary) } label: {
                 Label(secondaryTitle, systemImage: secondarySymbol).fontWeight(.semibold)
                     .padding(.horizontal, 18).padding(.vertical, 12)
                     .foregroundStyle(Theme.text).background(Theme.ink3, in: Capsule())
             }
             .accessibilityIdentifier("detail.\(secondaryIdentifier)")
+    }
+    private var moreButton: some View {
             Menu {
                 Button("Play next", systemImage: "text.insert") { perform(.playNext) }
                     .accessibilityIdentifier("detail.playNext")
@@ -91,10 +105,6 @@ struct DetailActionBar: View {
             }
             .accessibilityLabel("More")
             .accessibilityIdentifier("detail.more")
-        }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.5)
     }
 }
 
@@ -162,6 +172,8 @@ struct DetailTrackRows: View {
 /// A short confirmation ("Added to queue") that fades by itself.
 struct ActionToast: ViewModifier {
     @Binding var message: String?
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var bottomPadding: CGFloat = 16
 
     /// Long enough to read. UI tests (the DEBUG preview shell) keep it longer: they only look once the app is idle, and
@@ -183,16 +195,17 @@ struct ActionToast: ViewModifier {
                         .background(Theme.ink3, in: Capsule())
                         .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }
                         .padding(.bottom, bottomPadding)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         .accessibilityIdentifier("detail.toast")
                 }
             }
-            .animation(.snappy, value: message)
+            .animation(reduceMotion ? nil : .snappy, value: message)
             .sensoryFeedback(.success, trigger: message) { _, new in new != nil }
             .task(id: message) {
-                guard message != nil else { return }
-                try? await Task.sleep(for: Self.visibleFor)
-                if !Task.isCancelled { message = nil }
+                guard let message else { return }
+                AccessibilityNotification.Announcement(message).post()
+                try? await Task.sleep(for: voiceOver ? .seconds(8) : Self.visibleFor)
+                if !Task.isCancelled { self.message = nil }
             }
     }
 }
@@ -225,7 +238,7 @@ struct DetailStatus: View {
             } description: {
                 Text("Check your connection and try again.")
             } actions: {
-                Button("Retry", action: retry).buttonStyle(.borderedProminent).accessibilityIdentifier("detail.retry")
+                Button("Retry", action: retry).jellyProminentButton().accessibilityIdentifier("detail.retry")
             }
             .padding(.vertical, 20)
         case .empty(let title, let symbol, let text):

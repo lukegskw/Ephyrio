@@ -4,6 +4,8 @@ import JellyCore
 struct ArtistCircle: View {
     let artist: Artist
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(spacing: 8) {
             ArtworkView(image: artist.image, cornerRadius: 0, placeholderSymbol: "person.fill")
@@ -11,7 +13,7 @@ struct ArtistCircle: View {
             Text(artist.name)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Theme.text)
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .frame(maxWidth: .infinity)
         }
         .contentShape(Rectangle())

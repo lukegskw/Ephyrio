@@ -12,6 +12,7 @@ struct SectionCarousel<Content: View>: View {
         self.content = content()
     }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
@@ -23,7 +24,7 @@ struct SectionCarousel<Content: View>: View {
                 LazyHStack(alignment: .top, spacing: 14) {
                     Group(subviews: content) { subviews in
                         ForEach(subviews) { subview in
-                            subview.frame(width: itemWidth)
+                            subview.frame(width: dynamicTypeSize.isAccessibilitySize ? max(itemWidth, 230) : itemWidth)
                         }
                     }
                 }

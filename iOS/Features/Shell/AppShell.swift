@@ -19,6 +19,8 @@ struct AppShell: View {
     var download: (@MainActor (EnqueueSource) async throws -> Void)? = nil
 
     private enum AppTab: Hashable { case home, search, library, downloads }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection: AppTab = AppShell.startTab
     @State private var isLoading = false
     @State private var loadError: String?
@@ -36,6 +38,7 @@ struct AppShell: View {
     @State private var playlistSource: PlaylistSource?
 
     var body: some View {
+        let textSize = dynamicTypeSize
         TabView(selection: $selection) {
             tab(title: "Home", path: $homePath) {
                 HomeView(model: home, player: player, isStartingPlayback: isLoading, playbackError: loadError, play: startPlayback)
@@ -71,6 +74,7 @@ struct AppShell: View {
             actions.open = { destination in showsNowPlaying = false; open(destination) }
             actions.addToPlaylist = { coverPlaylistSource = $0 }
             return NowPlayingView(player: player) { showsNowPlaying = false }
+                .environment(\.dynamicTypeSize, textSize)
                 .environment(\.itemActions, actions)
                 .sheet(item: $coverPlaylistSource) { source in
                     PlaylistPickerView(source: source, editor: editor, details: details, done: { name in
@@ -94,6 +98,7 @@ struct AppShell: View {
         }
         .sheet(isPresented: $showsSettings) {
             SettingsView(context: settingsContext, signOut: beginSignOut, close: { showsSettings = false })
+                .environment(\.dynamicTypeSize, textSize)
                 .jellyBeatTheme()
         }
         // While the player is up it shows the message itself (below); two copies would confuse people and tests.
@@ -101,7 +106,7 @@ struct AppShell: View {
         .environment(\.itemActions, itemActions)
         .environment(\.favoriteStore, favorites)
         .onDisappear { loadTask?.cancel() }
-        .animation(.snappy, value: player.currentTrack == nil)
+        .animation(reduceMotion ? nil : .snappy, value: player.currentTrack == nil)
     }
 
     /// DEBUG only: `--start-tab library` opens the preview shell on that tab (for screenshots and UI tests).

@@ -93,11 +93,13 @@ private final class SelectionCounter: @unchecked Sendable {
         let next = try #require(fixture.template.sections[0].items.last as? CPListItem)
         #expect(next.text == "Next page")
         let done = SelectionCounter()
-        try #require(next.handler)(next) { done.increment() }
+        let nextHandler = try #require(next.handler)
+        nextHandler(next) { done.increment() }
         #expect(await carEventually { done.value == 1 })
         let song = try #require(fixture.template.sections[0].items[1] as? CPListItem)
         #expect(song.text == "Offline 10")
-        try #require(song.handler)(song) { done.increment() }
+        let songHandler = try #require(song.handler)
+        songHandler(song) { done.increment() }
         #expect(await carEventually { done.value == 2 })
         guard case .tracks(let tracks, let index, let shuffled) = fixture.selections.first else {
             Issue.record("Expected offline queue"); return

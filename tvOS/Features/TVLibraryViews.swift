@@ -134,7 +134,7 @@ struct TVLibraryPage: View {
                 }.focusSection().padding(70)
             }
         }.navigationTitle(content.favoritesOnly ? "Favorites" : content.kind.rawValue.capitalized)
-            .task { list.loadIfNeeded() }
+            .task(id: ObjectIdentifier(list)) { list.loadIfNeeded() }
     }
 }
 

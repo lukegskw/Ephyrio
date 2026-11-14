@@ -8,6 +8,8 @@ struct NowPlayingView: View {
     let player: PlayerEngine
     let close: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.itemActions) private var actions
 
     @Environment(\.artworkStore) private var store
@@ -19,17 +21,16 @@ struct NowPlayingView: View {
             topBar
             if showsQueue {
                 QueueList(player: player)
+                playerControls
+            } else if dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact {
+                ScrollView {
+                    VStack(spacing: 12) { artworkAndTitle; playerControls }
+                }.accessibilityIdentifier("nowPlaying.scroll")
             } else {
                 artworkAndTitle
+                Spacer(minLength: 8)
+                playerControls
             }
-            Spacer(minLength: 8)
-            ScrubBar(player: player)
-                .padding(.horizontal, 28)
-            transport
-                .padding(.top, 8)
-            bottomBar
-                .padding(.horizontal, 36)
-                .padding(.vertical, 14)
         }
         .foregroundStyle(Theme.text)
         .background {
@@ -45,6 +46,14 @@ struct NowPlayingView: View {
         }
         .onChange(of: player.currentTrack == nil) { _, empty in if empty { close() } }
         // No identifier on this container: it would replace the identifiers of everything inside it.
+    }
+
+    private var playerControls: some View {
+        VStack(spacing: 0) {
+            ScrubBar(player: player).padding(.horizontal, 28)
+            transport.padding(.top, 8)
+            bottomBar.padding(.horizontal, 36).padding(.vertical, 14)
+        }
     }
 
     // MARK: Pieces
@@ -80,15 +89,16 @@ struct NowPlayingView: View {
             VStack(spacing: 22) {
                 ArtworkView(image: track.image, cornerRadius: 18, pixelWidth: 900)
                     .aspectRatio(1, contentMode: .fit)
+                    .frame(maxHeight: dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact ? 160 : 360)
                     .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
                     .padding(.horizontal, 36)
                     .padding(.top, 12)
                     .accessibilityHidden(true)
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(track.title).font(.title3.bold()).lineLimit(2)
+                        Text(track.title).font(.title3.bold()).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                             .accessibilityIdentifier("nowPlaying.title")
-                        Text(track.artistName).font(.body).foregroundStyle(Theme.muted).lineLimit(1)
+                        Text(track.artistName).font(.body).foregroundStyle(Theme.muted).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             .accessibilityIdentifier("nowPlaying.artist")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -227,7 +237,10 @@ private struct QueueList: View {
                     TrackRow(track: item.track, isCurrent: index == player.currentIndex, isPlaying: player.isPlaying)
                 }
                 .accessibilityLabel("\(item.track.title) by \(item.track.artistName)")
-                .accessibilityValue(index == player.currentIndex ? "Playing" : "")
+                .accessibilityValue(index == player.currentIndex ? (player.isPlaying ? "Playing" : "Paused") : "")
+                .accessibilityAction(named: "Remove from queue") { player.removeFromQueue(at: index) }
+                .accessibilityAction(named: "Move up") { if index > 0 { player.moveInQueue(from: index, to: index - 1) } }
+                .accessibilityAction(named: "Move down") { if index + 1 < items.count { player.moveInQueue(from: index, to: index + 1) } }
                 .accessibilityIdentifier("nowPlaying.queue.row.\(index)")
                 .listRowBackground(Color.clear)
                 .listRowSeparatorTint(Theme.line)

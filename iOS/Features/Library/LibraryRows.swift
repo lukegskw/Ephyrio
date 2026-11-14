@@ -11,13 +11,15 @@ struct LibraryRow: View {
     var isFavorite = false
     var showsChevron = false
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         HStack(spacing: 12) {
-            artwork.frame(width: 56, height: 56)
+            artwork.frame(width: 56, height: 56).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
+                Text(title).font(.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 if !subtitle.isEmpty {
-                    Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+                    Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

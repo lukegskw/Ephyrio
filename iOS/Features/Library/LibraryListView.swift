@@ -13,6 +13,7 @@ struct LibraryListView: View {
     let play: (PlaybackRequest) -> Void
 
     @State private var list: PagedList
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var jump: Task<Void, Never>?
     /// Every row, placeholder or real, is exactly this tall (it grows with the text size). A long list only knows
     /// where row N is if the rows have one height: skeletons of another height than the real rows made the jump land elsewhere.
@@ -42,7 +43,7 @@ struct LibraryListView: View {
                 } description: {
                     Text("Check your connection and try again.")
                 } actions: {
-                    Button("Retry") { list.retry() }.buttonStyle(.borderedProminent)
+                    Button("Retry") { list.retry() }.jellyProminentButton()
                         .accessibilityIdentifier("library.retry")
                 }
             case .loaded where list.totalCount == 0:
@@ -52,7 +53,8 @@ struct LibraryListView: View {
                 rows
             }
         }
-        .task { list.loadIfNeeded() }
+        .task(id: ObjectIdentifier(list)) { list.loadIfNeeded() }
+        .onChange(of: model.revision) { _, _ in list = model.list(for: content) }
         .onDisappear { jump?.cancel() }
     }
 
@@ -62,7 +64,8 @@ struct LibraryListView: View {
                 List {
                     ForEach(0..<list.totalCount, id: \.self) { index in
                         row(list.slot(at: index), index: index)
-                            .frame(height: rowHeight)
+                            .frame(height: dynamicTypeSize.isAccessibilitySize ? nil : rowHeight)
+                            .frame(minHeight: rowHeight)
                             .listRowBackground(Theme.ink)
                             .listRowSeparatorTint(Theme.line)
                             // Keep the separators off the A to Z strip.

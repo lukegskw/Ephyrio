@@ -35,7 +35,7 @@ struct SearchView: View {
                 } description: {
                     Text("Check your connection and try again.")
                 } actions: {
-                    Button("Retry") { model.retry() }.buttonStyle(.borderedProminent)
+                    Button("Retry") { model.retry() }.jellyProminentButton()
                         .accessibilityIdentifier("search.retry")
                 }
             default:

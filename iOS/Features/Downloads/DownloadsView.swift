@@ -57,15 +57,17 @@ struct DownloadsView: View {
                         }.buttonStyle(.plain).disabled(manager.localURL(for: record.track) == nil)
                         switch record.state {
                         case .queued, .downloading:
-                            if let progress = record.progress { ProgressView(value: progress).accessibilityLabel("Download progress") }
+                            if let progress = record.progress { ProgressView(value: progress).accessibilityLabel("Download of \(record.track.title)") }
                             HStack {
                                 Text(record.state == .queued ? "Queued" : "Downloading…").font(.caption)
                                 Spacer()
                                 Button("Cancel") { manager.cancel(record.id) }.buttonStyle(.borderless)
+                                    .accessibilityLabel("Cancel download of \(record.track.title)").accessibilityIdentifier("downloads.cancel.\(record.track.id)")
                             }
                         case .failed, .cancelled:
                             Text(record.message ?? "Cancelled").font(.caption).foregroundStyle(Theme.muted)
                             Button("Retry") { manager.retry(record.id) }.buttonStyle(.borderless)
+                                .accessibilityLabel("Retry download of \(record.track.title)").accessibilityIdentifier("downloads.retry.\(record.track.id)")
                         case .complete:
                             Label(manager.localURL(for: record.track) == nil ? "File missing — download again" : "Available offline",
                                   systemImage: manager.localURL(for: record.track) == nil ? "exclamationmark.circle" : "checkmark.circle")
@@ -74,6 +76,8 @@ struct DownloadsView: View {
                         }
                     }.swipeActions { Button("Remove", role: .destructive) { manager.remove(record.id) } }
                         .accessibilityElement(children: .contain)
+                        .accessibilityAction(named: "Remove download") { manager.remove(record.id) }
+                        .contextMenu { Button("Remove download", role: .destructive) { manager.remove(record.id) } }
                 }
             }.listRowBackground(Theme.ink2)
             if !manager.records.isEmpty {

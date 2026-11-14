@@ -47,7 +47,7 @@ struct PlaylistPickerView: View {
                     ContentUnavailableView {
                         Label("Couldn't load your playlists", systemImage: "wifi.exclamationmark")
                     } actions: {
-                        Button("Retry") { Task { await load() } }.buttonStyle(.borderedProminent)
+                        Button("Retry") { Task { await load() } }.jellyProminentButton()
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -11,7 +11,7 @@ final class MenuUITests: XCTestCase {
         for item in ["Play next", "Add to queue", "Go to album", "Go to artist", "Add to playlist…", "Favorite", "Download"] {
             XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 3), "the song menu has no \(item)")
         }
-        XCTAssertFalse(app.buttons["Download"].isEnabled, "downloads arrive in a later phase")
+        XCTAssertTrue(app.buttons["Download"].isEnabled, "a signed-in song can be downloaded")
         capture(app, name: "Song menu")
     }
 

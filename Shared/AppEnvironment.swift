@@ -329,8 +329,9 @@ final class AppEnvironment {
         )
         reporter = PlaybackReporter(
             engine: player,
-            playMethod: { [network] track in
-                StreamURLBuilder.playMethod(for: track, quality: streaming.quality(for: network.kind))
+            playMethod: { [network, localAudio] track in
+                if localAudio(track) != nil { return .directPlay }
+                return StreamURLBuilder.playMethod(for: track, quality: streaming.quality(for: network.kind))
             },
             deliveryFailed: { [notices, auth, network] sender in
                 guard let session = auth.session, network.isConnected,

@@ -1005,3 +1005,26 @@ Retry transient GET/HEAD failures at most twice, after 300 ms and 1 s. Respect s
 Playback reports retain serial start/progress/stop order and reuse the play-session identifier on bounded retry. A stopped/failed account cannot send newly dequeued reports with a later account's token. Logout waits at most three seconds for reporting, then continues; queued clients reject further work once their original session is no longer current. Reports are not a durable offline outbox: exhausted failures and plays made while offline may not reach Jellyfin or count as listens. Delivery after an ambiguous network failure cannot promise exactly-once server accounting. These limits are explicit rather than claiming full offline history synchronization.
 
 Use `NoticeCenter` and the shared accessible banner for global playback, sync, offline and storage failures, retaining native inline retry/confirmation toasts where the action occurred. Error presentation never includes raw NSError text (which can contain an authenticated URL). A monotonic player failure event survives successful skip-to-next so a failed track does not silently disappear. Retry actions recheck account/request ownership. Existing CarPlay template alerts remain native.
+
+## ADR-034: Accessible offline and recovery surfaces (P6.5)
+
+**Date:** 2026-11-14. **Status:** Accepted; device/screen-reader acceptance pending.
+
+Keep accepted normal-size layouts, but let accessibility-size library rows/cards wrap and grow. Preserve fixed scaled
+row heights for normal-size A–Z accuracy. At large text sizes or compact height, Now Playing scrolls its artwork,
+metadata and transport so controls remain reachable; explicitly pass the text-size environment into its presentation.
+Collection actions fall back to a vertical layout. Queue and download actions have named accessibility alternatives
+to dragging/swiping. The existing A–Z strip remains one adjustable control. Images stay decorative when a parent
+provides the title. Current playback has a waveform/pause indicator as well as color.
+
+Use dark `Theme.onAccent` text on solid green controls. Hosted tests calculate sRGB contrast from the actual resolved
+SwiftUI colors and require 4.5:1 for normal text on every opaque surface and on the accent. Notice/toast announcements
+use AccessibilityNotification, with longer toast visibility for VoiceOver and reduced motion where appropriate.
+Native TV focus styling and the existing neutral palette remain. Additional translations are outside the Phase 6
+accessibility acceptance criteria; documentation remains English.
+
+Silent download fixtures exercise real UI progress/cancel/retry/removal and completed-download navigation without a
+server, OS background session or audible playback. UI audits cover descriptions/traits at the largest text size and
+contrast/text clipping on the empty Downloads screen. They do not prove all-screen speech, every text-size combination
+or physical TV focus. A hosted presentation test also verifies that a visible iPhone Library replaces its invalidated
+list after cache sync; TV loading tasks are keyed to the list instance for the same reason.

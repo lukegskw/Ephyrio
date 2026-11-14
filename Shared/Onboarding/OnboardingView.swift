@@ -102,7 +102,7 @@ private struct ServerStep: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .jellyProminentButton()
             .disabled(!canContinue)
         }
     }
@@ -197,7 +197,7 @@ private struct PasswordForm: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .jellyProminentButton()
             .disabled(model.isBusy)
         }
     }
@@ -211,7 +211,7 @@ private struct QuickConnectPanel: View {
             switch model.quickConnect {
             case .idle:
                 Button("Get a new code") { model.startQuickConnect() }
-                    .buttonStyle(.borderedProminent)
+                    .jellyProminentButton()
             case .starting:
                 ProgressView("Requesting a code…")
             case .waiting(let code):

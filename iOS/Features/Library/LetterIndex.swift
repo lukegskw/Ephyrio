@@ -17,7 +17,7 @@ struct LetterIndex: View {
                 ForEach(letters, id: \.self) { letter in
                     Text(String(letter))
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(active == letter ? Theme.ink : Theme.accent)
+                        .foregroundStyle(active == letter ? Theme.onAccent : Theme.accent)
                         .frame(maxWidth: .infinity)
                         .frame(height: height)
                         .background { if active == letter { Circle().fill(Theme.accent) } }

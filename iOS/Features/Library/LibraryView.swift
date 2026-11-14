@@ -106,7 +106,7 @@ private struct SegmentChips: View {
                         Text(segment.title)
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14).padding(.vertical, 8)
-                            .foregroundStyle(selection == segment ? Theme.ink : Theme.text)
+                            .foregroundStyle(selection == segment ? Theme.onAccent : Theme.text)
                             .background(selection == segment ? Theme.accent : Theme.ink3, in: Capsule())
                     }
                     .buttonStyle(.plain)

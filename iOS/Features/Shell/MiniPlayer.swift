@@ -8,6 +8,8 @@ struct MiniPlayer: View {
     /// Called after the user swiped the player away to the left or the right (the shell stops the music).
     var onDismiss: () -> Void = {}
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragX: CGFloat = 0
 
     var body: some View {
@@ -26,7 +28,7 @@ struct MiniPlayer: View {
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
                     }
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .contentShape(Rectangle())
@@ -93,6 +95,7 @@ struct MiniPlayer: View {
 
     /// Slides the player off the side it was swiped to, then tells the shell to take it away.
     private func dismiss(toward direction: CGFloat) {
+        if reduceMotion { onDismiss(); return }
         withAnimation(.easeIn(duration: 0.18)) { dragX = direction * 500 }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(180))

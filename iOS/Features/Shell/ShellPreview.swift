@@ -12,6 +12,12 @@ struct ShellPreview: View {
     @State private var streaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
     @State private var cacheBytes = 38_000_000
     @State private var signedOut = false
+    @State private var downloads = DownloadManager(
+        store: DownloadFileStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("download-preview-" + UUID().uuidString)),
+        transport: PreviewDownloadTransport(finishes: ProcessInfo.processInfo.arguments.contains("--downloads-ready")), validate: { _ in true })
+    private static var session: UserSession {
+        try! JSONDecoder().decode(UserSession.self, from: Data("{\"serverURL\":\"https://preview.invalid\",\"serverID\":\"preview\",\"userID\":\"fixture\",\"userName\":\"Preview\",\"accessToken\":\"fictional\"}".utf8))
+    }
 
     init(queued: Bool) {
         _player = State(initialValue: Self.player(queued: queued))
@@ -25,6 +31,11 @@ struct ShellPreview: View {
 
     var body: some View {
         content.launchAnimation(enabled: Self.showsLaunchAnimation)
+            .environment(\.dynamicTypeSize, ProcessInfo.processInfo.arguments.contains("--accessibility-large-text") ? .accessibility5 : .large)
+            .task {
+                await downloads.activate(Self.session, client: ClientInfo(deviceName: "Preview", deviceId: "fixture", version: "1"))
+                if ProcessInfo.processInfo.arguments.contains("--downloads-ready") { downloads.enqueue(ComponentPreviewData.tracks) }
+            }
     }
 
     @ViewBuilder
@@ -77,7 +88,18 @@ struct ShellPreview: View {
                 home.clear()
                 library.invalidate()
                 search.invalidate()
+                downloads.deactivate()
                 signedOut = true
+            }, downloads: downloads, download: { source in
+                let tracks: [Track]
+                let collection: DownloadCollection?
+                switch source {
+                case .tracks(let songs): tracks = songs; collection = nil
+                case .album(let album): tracks = try await DetailPreviewData.provider.albumTracks(album); collection = DownloadCollection(source: .album(album), tracks: tracks)
+                case .playlist(let playlist): tracks = try await DetailPreviewData.provider.playlistTracks(playlist); collection = DownloadCollection(source: .playlist(playlist), tracks: tracks)
+                case .artist: tracks = []; collection = nil
+                }
+                downloads.enqueue(tracks, collection: collection)
             })
             .environment(\.artworkStore, ComponentPreviewData.artwork)
         }

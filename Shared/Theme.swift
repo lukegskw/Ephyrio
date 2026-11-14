@@ -3,6 +3,7 @@ import SwiftUI
 /// ADR-001: one palette for iOS, tvOS and macOS. Green is an accent; surfaces stay graphite.
 enum Theme {
     static let ink = color(0x0d100e)
+    static let onAccent = ink
     static let ink2 = color(0x141815)
     static let ink3 = color(0x1c211e)
     static let line = color(0x28302b)
@@ -20,6 +21,14 @@ enum Theme {
 }
 
 extension View {
+    func jellyProminentButton() -> some View {
+        #if os(tvOS)
+        buttonStyle(.borderedProminent)
+        #else
+        buttonStyle(.borderedProminent).foregroundStyle(Theme.onAccent)
+        #endif
+    }
+
     func jellyBeatTheme() -> some View {
         #if os(tvOS)
         // Native focused rows turn light. Let their labels adopt the system's contrasting foreground.
