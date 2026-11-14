@@ -37,13 +37,18 @@ struct TVAppShell: View {
     @State private var message: String?
     @State private var playTask: Task<Void, Never>?
 
+    init(context: TVContext, initialTab: TVTab = .home) {
+        self.context = context
+        _tab = State(initialValue: initialTab)
+    }
+
     var body: some View {
         TabView(selection: $tab) {
             stack { TVHomeView(model: context.home, request: start) }
                 .tabItem { Label("Home", systemImage: "house.fill") }.tag(TVTab.home)
             stack { TVLibraryView() }
                 .tabItem { Label("Library", systemImage: "rectangle.stack.fill") }.tag(TVTab.library)
-            stack { Text("Search your music").font(.title) }
+            stack { TVSearchView(model: context.search, request: start) }
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(TVTab.search)
             NavigationStack { TVNowPlayingView(context: context) }
                 .tabItem { Label("Now Playing", systemImage: "play.circle.fill") }.tag(TVTab.nowPlaying)
@@ -102,6 +107,7 @@ private struct TVSettingsView: View {
                         Text(quality == .original ? "Original quality" : "\(quality.rawValue) kbps").tag(quality)
                     }
                 }
+                .accessibilityIdentifier("tv.settings.quality")
                 Text("Changes apply to the next song.").foregroundStyle(Theme.muted)
             }
             Section("Storage") {

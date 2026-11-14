@@ -10,7 +10,15 @@ struct JellyBeatApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing-tv") {
+                TVPreviewView()
+            } else {
+                RootView(auth: AppEnvironment.shared.auth)
+            }
+            #else
             RootView(auth: AppEnvironment.shared.auth)
+            #endif
         }
     }
 }

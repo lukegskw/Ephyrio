@@ -103,6 +103,17 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+  JellyBeatUITests-tvOS:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [tvOSUITests]
+    dependencies:
+      - target: JellyBeat-tvOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat.tvuitests
+        PRODUCT_NAME: JellyBeatTVUITests
+        TEST_TARGET_NAME: JellyBeat-tvOS
   JellyBeatTests-iOS:
     type: bundle.unit-test
     platform: iOS
@@ -156,6 +167,9 @@ schemes:
     build:
       targets:
         JellyBeat-tvOS: all
+    test:
+      targets:
+        - JellyBeatUITests-tvOS
   JellyBeat-macOS:
     build:
       targets:

@@ -1,0 +1,113 @@
+#if DEBUG
+import SwiftUI
+import Observation
+import JellyCore
+
+/// Local, silent fixtures. This branch never creates AppEnvironment, signs in or sends reports to a server.
+@MainActor @Observable final class TVPreviewData {
+    var signedIn = true
+    let player: PlayerEngine
+    let home: HomeModel
+    let library: LibraryModel
+    let search: SearchModel
+    let details: DetailsProvider
+    let streaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
+    private let tracks: [Track]
+
+    init() {
+        let tracks = ComponentPreviewData.tracks
+        self.tracks = tracks
+        let albums = ComponentPreviewData.albums
+        let artists = ComponentPreviewData.artists
+        let playlists = [Playlist(id: "evening", name: "Evening mix", trackCount: tracks.count)]
+        let feed = HomeSnapshot(recentlyPlayed: tracks, recentlyAdded: albums, favorites: [.track(tracks[1])],
+                                artists: artists, mixes: [artists[0]], randomAlbums: albums)
+        home = HomeModel(store: TVPreviewStore(snapshot: feed)) { HomeLoadResult(snapshot: feed) }
+        let albumEntries = albums.map(LibraryEntry.album) + (4..<1200).map {
+            .album(Album(id: "large-\($0)", title: String(format: "Album %04d", $0), artistName: "Fixture artist"))
+        }
+        library = LibraryModel(pageSize: 20, loadPage: { content, start, limit in
+            let entries: [LibraryEntry]
+            switch content.kind {
+            case .albums: entries = albumEntries
+            case .artists: entries = artists.map(LibraryEntry.artist)
+            case .tracks: entries = tracks.map(LibraryEntry.track)
+            case .playlists: entries = playlists.map(LibraryEntry.playlist)
+            case .genres: entries = [.genre(Genre(id: "ambient", name: "Ambient"))]
+            }
+            let filtered = content.favoritesOnly ? entries.filter {
+                switch $0 { case .track(let t): t.isFavorite; case .album(let a): a.isFavorite; case .artist(let a): a.isFavorite; default: false }
+            } : entries
+            return LibraryPage(items: Array(filtered.dropFirst(start).prefix(limit)), startIndex: start, totalCount: filtered.count)
+        }, loadOffset: { _, _ in 0 })
+        details = DetailsProvider(albumTracks: { _ in tracks }, artistContent: { _ in ArtistContent(topTracks: tracks, albums: albums) },
+                                  playlistTracks: { _ in tracks })
+        search = SearchModel { term in
+            if term == "offline" { throw URLError(.notConnectedToInternet) }
+            if term == "empty" { return SearchResults() }
+            return SearchResults(tracks: tracks, albums: albums, artists: artists, playlists: playlists)
+        }
+        player = PlayerEngine(backend: TVSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
+        if !ProcessInfo.processInfo.arguments.contains("--tv-empty-queue") { player.play(tracks); player.pause() }
+        if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--tv-query"),
+           ProcessInfo.processInfo.arguments.indices.contains(index + 1) {
+            search.setQuery(ProcessInfo.processInfo.arguments[index + 1])
+            search.submit()
+        }
+    }
+
+    var context: TVContext {
+        TVContext(player: player, home: home, library: library, search: search, details: details, streaming: streaming,
+                  userName: "TV Preview", serverName: "Local fixture", play: { [weak self] request in
+            guard let self, self.signedIn, !Task.isCancelled else { throw CancellationError() }
+            switch request {
+            case .track(let track): self.player.play([track])
+            case .tracks(let tracks, let index, let shuffled): self.player.play(tracks, startingAt: index, shuffled: shuffled)
+            case .libraryTrack(let list, let index):
+                let songs = try await list.items(from: index, count: 100).compactMap(\.track)
+                guard self.signedIn, !Task.isCancelled else { throw CancellationError() }
+                self.player.play(songs)
+            default: self.player.play(self.tracks)
+            }
+            return self.player.currentTrack != nil
+        }, favorite: { [weak self] id, wanted in self?.player.setFavorite(wanted, forTrackID: id); return true },
+                  clearCaches: { [home] in await home.clearAndReload() }, signOut: { [weak self] in
+            self?.player.stop(); self?.home.invalidate(); self?.library.invalidate(); self?.search.invalidate(); self?.signedIn = false
+        })
+    }
+}
+
+private struct TVPreviewStore: HomeSnapshotStore {
+    let snapshot: HomeSnapshot
+    func load() -> HomeSnapshot? { snapshot }
+    func save(_ snapshot: HomeSnapshot) {}
+    func clear() {}
+}
+
+@MainActor private final class TVSilentBackend: PlaybackBackend {
+    var onEvent: (@MainActor (PlaybackEvent) -> Void)?
+    func load(current: URL, next: URL?, autoplay: Bool) {}
+    func setNext(_ url: URL?) {}
+    func play() {}
+    func pause() {}
+    func seek(to seconds: TimeInterval) async {}
+    func stop() {}
+}
+
+struct TVPreviewView: View {
+    @State private var data = TVPreviewData()
+    private var initialTab: TVTab {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "--tv-tab"), args.indices.contains(index + 1) else { return .home }
+        return TVTab(rawValue: args[index + 1]) ?? .home
+    }
+    var body: some View {
+        Group {
+            if data.signedIn {
+                TVAppShell(context: data.context, initialTab: initialTab)
+                    .environment(\.artworkStore, ComponentPreviewData.artwork)
+            } else { Text("Signed out").font(.largeTitle).accessibilityIdentifier("tv.signedOut") }
+        }.jellyBeatTheme()
+    }
+}
+#endif

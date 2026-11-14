@@ -9,8 +9,8 @@ struct TVMediaLabel: View {
             ArtworkView(image: entry.tvImage, cornerRadius: 14, placeholderSymbol: entry.tvSymbol)
                 .frame(width: 220, height: 220)
             Text(entry.tvTitle).font(.headline).lineLimit(1)
-            Text(entry.tvSubtitle).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
-        }.frame(width: 220, alignment: .leading).padding(12)
+            Text(entry.tvSubtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }.frame(width: 220, height: 340, alignment: .topLeading).padding(12)
     }
 }
 
@@ -123,9 +123,11 @@ struct TVLibraryPage: View {
                                     Button { request(.libraryTrack(list, index: index)) } label: { TVMediaLabel(entry: entry) }
                                         .buttonStyle(.card).accessibilityIdentifier("tv.item.\(entry.id)")
                                 } else { TVMediaLink(entry: entry, request: request) }
+                            } else if case .empty = list.slot(at: index) {
+                                Text("Unavailable item").frame(width: 244, height: 364)
                             } else {
                                 Button(list.failedPages.contains(index / list.pageSize) ? "Retry loading" : "Loading…") { list.retry() }
-                                    .frame(width: 244, height: 305)
+                                    .frame(width: 244, height: 364)
                             }
                         }.onAppear { list.willDisplay(index: index) }
                     }
@@ -181,7 +183,7 @@ struct TVDetailView: View {
                     if value.tracks.isEmpty && value.albums.isEmpty { Text("No music here yet.").padding(.horizontal, 70) }
                     ForEach(Array(value.tracks.enumerated()), id: \.offset) { index, track in
                         Button { request(.tracks(value.tracks, startingAt: index, shuffled: false)) } label: {
-                            HStack { Text(track.title); Spacer(); Text(track.artistName).foregroundStyle(Theme.muted) }.padding(24)
+                            HStack { Text(track.title); Spacer(); Text(track.artistName).foregroundStyle(.secondary) }.padding(24)
                         }.padding(.horizontal, 70).accessibilityIdentifier("tv.detail.track.\(index)")
                     }
                     TVShelf(title: "Albums", entries: value.albums.map(LibraryEntry.album), request: request)

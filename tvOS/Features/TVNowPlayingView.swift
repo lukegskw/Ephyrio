@@ -46,8 +46,7 @@ struct TVNowPlayingView: View {
                                 }.padding(20)
                             }
                             .focused($focus, equals: .timeline)
-                            .accessibilityLabel("Playback position")
-                            .accessibilityValue(clock(player.elapsed))
+                            .accessibilityLabel("Playback position, " + clock(player.elapsed))
                             .accessibilityIdentifier("tv.player.position")
                             .onMoveCommand { direction in
                                 switch direction {
@@ -118,7 +117,7 @@ private struct TVQueueView: View {
                             ArtworkView(image: entry.track.image).frame(width: 72, height: 72)
                             VStack(alignment: .leading) {
                                 Text(entry.track.title)
-                                Text(entry.track.artistName).font(.caption).foregroundStyle(Theme.muted)
+                                Text(entry.track.artistName).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if let index = player.currentIndex, player.queueItems.indices.contains(index),

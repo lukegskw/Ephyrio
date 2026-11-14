@@ -21,9 +21,16 @@ enum Theme {
 
 extension View {
     func jellyBeatTheme() -> some View {
+        #if os(tvOS)
+        // Native focused rows turn light. Let their labels adopt the system's contrasting foreground.
+        self.tint(Theme.accent)
+            .background(Theme.ink)
+            .preferredColorScheme(.dark)
+        #else
         foregroundStyle(Theme.text)
             .tint(Theme.accent)
             .background(Theme.ink)
             .preferredColorScheme(.dark)
+        #endif
     }
 }

@@ -603,7 +603,7 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
   server URLs or tokens. Search does not create a player, alter the phone search, or clear it on disconnect.
 - Recent terms and dictation/Siri integration are not part of this task. The keyboard may be unavailable while driving.
 - Template unit tests cannot verify the actual keyboard/presentation on a car display. Device Hub acceptance and the
-  real-car test remain with the owner; P4.7 is deferred as requested.
+  real-car test initially remained with the owner; P4.7 was subsequently accepted on 2026-11-14.
 
 ### P4.9 follow-up: vehicle keyboard restrictions (2026-11-13)
 - The same [Apple guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf), p. 51, explains that
@@ -629,7 +629,7 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
   playlists with covers/counts and a 35-song playlist's Play Playlist, Shuffle and songs. Further playlist visual tests
   were left to the owner at their request.
 - This used the simulator's **Limited/Full** signal through a real iPhone; no actual moving car or head unit was tested.
-  P4.7 remains deferred. The exact restriction timing and list truncation on the owner's vehicle remain unverified.
+  P4.7 was subsequently accepted by the owner on 2026-11-14; list truncation while moving is covered in the follow-up below.
 - Final checks for this follow-up: iOS app **145/145** (87 hosted + 58 UI), macOS package **479/479**, signed-device,
   tvOS and macOS builds passed. The full iOS package run encountered CoreAudio output startup error 35 in two existing
   real-audio tests; after restarting that simulator, the isolated RealPlaybackTests run passed **3/3** in 13.9 s.
@@ -659,3 +659,21 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
   all six phone shelves. Library reads on demand; Settings uses the existing quality/cache/sign-out paths.
 - Playback errors are generic, never server/stream URLs. Sign-out invalidates the shared models; a session identity change
   destroys the TV navigation state. Physical Apple TV, Siri Remote, dictation and television layout remain owner checks.
+
+### TV focus, playback and verification
+- Native `.card` buttons/navigation links and focus sections adapt shared shelves to TV. Artwork and sparse page
+  placeholders use fixed dimensions. The TV theme leaves the foreground to the system so focused light rows have
+  contrasting labels; phone/Mac colours are unchanged.
+- Now Playing observes the shared engine: transport/shuffle/repeat, favorite via the existing server-first callback,
+  timeline left/right seeking in 10-second steps, and a queue sheet resolving stable entry IDs at selection time.
+  Up/down leave the timeline. The shell handles the Siri Remote play/pause command on every tab.
+- The existing retained NowPlayingService/SystemNowPlayingPublisher and RemoteCommandService already publish title,
+  artwork, position and playback state on tvOS. The new shell uses their engine; no parallel publication path is needed.
+  A real Apple TV Control Center remains an owner acceptance check.
+- Search uses native `.searchable`/submit and the same per-account SearchModel (debounce, cancellation, recents,
+  grouped results and retry). Native keyboard/dictation availability is system-owned; dictation was not tested on hardware.
+- A DEBUG-only TV fixture avoids AppEnvironment/auth/network/reporting and uses one silent player plus local artwork.
+  The TV scheme includes XCUIRemote tests for all five tabs, album detail/playback, Search results, transport, timeline
+  seeking and queue selection. Fixtures prove UI wiring, not real Jellyfin streaming or system Control Center.
+- Optional Top Shelf is deferred. Real Apple TV layout, streaming, dictation and system playback controls are listed
+  explicitly in the owner checklist; built tasks stay waiting for those checks.
