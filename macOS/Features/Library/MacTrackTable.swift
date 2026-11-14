@@ -49,18 +49,25 @@ struct MacTrackTable: View {
                 .frame(height: 34)
                 .onAppear { list.willDisplay(index: row.id) }
             }.width(min: 150, ideal: 240)
-            TableColumn("Artist", value: \.artist) { row in Text(row.artist).lineLimit(1) }.width(min: 90, ideal: 160)
-            TableColumn("Album", value: \.album) { row in Text(row.album).lineLimit(1) }.width(min: 90, ideal: 160)
+            TableColumn("Artist", value: \.artist) { row in
+                Text(row.artist).lineLimit(1).onAppear { list.willDisplay(index: row.id) }
+            }.width(min: 90, ideal: 160)
+            TableColumn("Album", value: \.album) { row in
+                Text(row.album).lineLimit(1).onAppear { list.willDisplay(index: row.id) }
+            }.width(min: 90, ideal: 160)
             TableColumn("Time", value: \.duration) { row in
-                if let track = row.track { Text(macDuration(track.duration)).monospacedDigit() }
+                Text(row.track.map { macDuration($0.duration) } ?? "…").monospacedDigit()
+                    .onAppear { list.willDisplay(index: row.id) }
             }.width(60)
             TableColumn("Favorite", value: \.favorite) { row in
-                if let track = row.track {
-                    let item = LibraryEntry.track(track)
-                    Button { workspace.toggleFavorite(item) } label: {
-                        Image(systemName: workspace.favorites.isFavorite(track.id, fallback: track.isFavorite) ? "heart.fill" : "heart")
-                    }.buttonStyle(.borderless).help("Toggle favorite")
-                }
+                Group {
+                    if let track = row.track {
+                        let item = LibraryEntry.track(track)
+                        Button { workspace.toggleFavorite(item) } label: {
+                            Image(systemName: workspace.favorites.isFavorite(track.id, fallback: track.isFavorite) ? "heart.fill" : "heart")
+                        }.buttonStyle(.borderless).help("Toggle favorite")
+                    } else { Text("…") }
+                }.onAppear { list.willDisplay(index: row.id) }
             }.width(65)
         }
         .accessibilityIdentifier("mac.tracks.table")
