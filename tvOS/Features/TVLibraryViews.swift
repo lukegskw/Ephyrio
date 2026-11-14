@@ -26,7 +26,7 @@ struct TVMediaLink: View {
             default: NavigationLink(value: TVRoute.item(entry)) { TVMediaLabel(entry: entry) }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .accessibilityIdentifier("tv.item.\(entry.id)")
     }
 }
@@ -43,7 +43,7 @@ struct TVShelf: View {
                     LazyHStack(spacing: 36) {
                         ForEach(entries) { TVMediaLink(entry: $0, request: request) }
                     }.padding(.horizontal, 70).padding(.vertical, 24)
-                }.scrollClipDisabled()
+                }.scrollClipDisabled().focusSection()
             }
         }
     }
@@ -74,10 +74,10 @@ struct TVHomeView: View {
                                 LazyHStack(spacing: 36) {
                                     ForEach(feed.mixes) { artist in
                                         Button { request(.artistMix(artist)) } label: { TVMediaLabel(entry: .artist(artist)) }
-                                            .buttonStyle(.plain)
+                                            .buttonStyle(.card)
                                     }
                                 }.padding(.horizontal, 70).padding(.vertical, 24)
-                            }.scrollClipDisabled()
+                            }.scrollClipDisabled().focusSection()
                         }
                     }
                     TVShelf(title: "Explore Your Albums", entries: feed.randomAlbums.map(LibraryEntry.album), request: request)
@@ -121,7 +121,7 @@ struct TVLibraryPage: View {
                             if let entry = list.item(at: index) {
                                 if case .track = entry {
                                     Button { request(.libraryTrack(list, index: index)) } label: { TVMediaLabel(entry: entry) }
-                                        .buttonStyle(.plain).accessibilityIdentifier("tv.item.\(entry.id)")
+                                        .buttonStyle(.card).accessibilityIdentifier("tv.item.\(entry.id)")
                                 } else { TVMediaLink(entry: entry, request: request) }
                             } else {
                                 Button(list.failedPages.contains(index / list.pageSize) ? "Retry loading" : "Loading…") { list.retry() }
@@ -129,7 +129,7 @@ struct TVLibraryPage: View {
                             }
                         }.onAppear { list.willDisplay(index: index) }
                     }
-                }.padding(70)
+                }.focusSection().padding(70)
             }
         }.navigationTitle(content.favoritesOnly ? "Favorites" : content.kind.rawValue.capitalized)
             .task { list.loadIfNeeded() }
