@@ -1,0 +1,196 @@
+import SwiftUI
+import JellyCore
+
+struct MacHomeView: View {
+    let workspace: MacWorkspace
+    private var model: HomeModel { workspace.context.home }
+    var body: some View {
+        ScrollView {
+            if let feed = model.snapshot, !feed.isEmpty {
+                VStack(alignment: .leading, spacing: 28) {
+                    shelf("Recently played", entries: feed.recentlyPlayed.map(LibraryEntry.track))
+                    shelf("Recently added", entries: feed.recentlyAdded.map(LibraryEntry.album))
+                    shelf("Favorites", entries: feed.favorites.map { favorite in
+                        switch favorite {
+                        case .track(let v): .track(v)
+                        case .album(let v): .album(v)
+                        case .artist(let v): .artist(v)
+                        }
+                    })
+                    shelf("Your artists", entries: feed.artists.map(LibraryEntry.artist))
+                    if !feed.mixes.isEmpty {
+                        Text("Made for you").font(.title2.bold())
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 20) {
+                                ForEach(feed.mixes) { artist in
+                                    Button { workspace.start(.artistMix(artist)) } label: {
+                                        VStack { ArtistCircle(artist: artist); Label("Start mix", systemImage: "shuffle").font(.caption) }
+                                            .frame(width: 140)
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    shelf("Discover albums", entries: feed.randomAlbums.map(LibraryEntry.album))
+                    if !model.failedSections.isEmpty {
+                        Label("Some shelves couldn't load. Refresh to try again.", systemImage: "wifi.exclamationmark")
+                            .foregroundStyle(.secondary)
+                    }
+                }.padding(24)
+            } else if model.isRefreshing { ProgressView("Loading your music…").padding(40) }
+            else {
+                ContentUnavailableView {
+                    Label(model.failedSections.isEmpty ? "Your music" : "Couldn't load Home", systemImage: "music.note")
+                } description: { Text("Refresh to load your library.") } actions: {
+                    Button("Refresh") { Task { await model.refresh() } }
+                }
+            }
+        }
+        .task { await model.loadIfNeeded() }
+        .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }.disabled(model.isRefreshing) }
+    }
+    @ViewBuilder private func shelf(_ title: String, entries: [LibraryEntry]) -> some View {
+        if !entries.isEmpty {
+            Text(title).font(.title2.bold())
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 20) {
+                    ForEach(entries) { MacEntryCard(item: $0, workspace: workspace).frame(width: 160) }
+                }.padding(.bottom, 6)
+            }
+        }
+    }
+}
+
+struct MacEntryCard: View {
+    let item: LibraryEntry
+    let workspace: MacWorkspace
+    var body: some View {
+        Button { workspace.open(item) } label: {
+            Group {
+                switch item {
+                case .album(let album): AlbumCard(album: album)
+                case .artist(let artist): ArtistCircle(artist: artist)
+                default:
+                    VStack(alignment: .leading, spacing: 8) {
+                        ArtworkView(image: item.image, placeholderSymbol: item.track == nil ? "music.note.list" : "music.note")
+                        Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(item.subtitle).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                    }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain).help(item.title)
+        .contextMenu { MacMusicMenu(item: item, workspace: workspace) }
+        .accessibilityIdentifier("mac.item.\(item.id)")
+    }
+}
+
+struct MacFavoritesView: View {
+    let workspace: MacWorkspace
+    @State private var kind: LibraryKind = .tracks
+    var body: some View {
+        MacLibraryView(content: LibraryContent(kind: kind, favoritesOnly: true), title: "Favorites", workspace: workspace)
+            .id(kind)
+            .toolbar {
+                Picker("Favorites", selection: $kind) {
+                    Text("Songs").tag(LibraryKind.tracks)
+                    Text("Albums").tag(LibraryKind.albums)
+                    Text("Artists").tag(LibraryKind.artists)
+                }.pickerStyle(.segmented).frame(width: 250)
+            }
+    }
+}
+
+struct MacLibraryView: View {
+    @State private var content: LibraryContent
+    let title: String
+    let workspace: MacWorkspace
+    @State private var jumpError = false
+    init(content: LibraryContent, title: String, workspace: MacWorkspace) {
+        _content = State(initialValue: content)
+        self.title = title
+        self.workspace = workspace
+    }
+    var body: some View {
+        let list = workspace.context.library.list(for: content)
+        Group {
+            if list.phase == .failed && list.totalCount == 0 {
+                ContentUnavailableView {
+                    Label("Couldn't load \(title.lowercased())", systemImage: "wifi.exclamationmark")
+                } actions: { Button("Retry") { list.retry() } }
+            } else if list.isEmpty {
+                ContentUnavailableView("No \(title.lowercased())", systemImage: "music.note")
+            } else if list.totalCount == 0 {
+                ProgressView("Loading…")
+            } else if content.kind == .tracks {
+                MacTrackTable(list: list, content: $content, workspace: workspace).id(content)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 145, maximum: 210), spacing: 22)], alignment: .leading, spacing: 24) {
+                            ForEach(0..<list.totalCount, id: \.self) { index in
+                                Group {
+                                    if let item = list.item(at: index) { MacEntryCard(item: item, workspace: workspace) }
+                                    else { MacLoadingSlot(list: list, index: index).frame(height: 190) }
+                                }.id(index).onAppear { list.willDisplay(index: index) }
+                            }
+                        }.padding(24)
+                    }
+                    .toolbar {
+                        if content.supportsLetterIndex {
+                            Menu("Jump to letter", systemImage: "list.bullet") {
+                                ForEach(LibraryIndex.letters, id: \.self) { letter in
+                                    Button(String(letter)) {
+                                        Task {
+                                            do {
+                                                let index = try await workspace.context.library.letterOffset(for: content, letter: letter)
+                                                if index < list.totalCount { proxy.scrollTo(index, anchor: .top) }
+                                            } catch { jumpError = true }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle(title)
+        .task(id: content) { list.loadIfNeeded() }
+        .toolbar {
+            if content.kind != .tracks {
+                Menu("Sort", systemImage: "arrow.up.arrow.down") {
+                    ForEach(content.kind.sortFields, id: \.self) { field in
+                        Button(sortTitle(field)) { content.sort = .natural(field) }
+                    }
+                    Divider()
+                    Toggle("Descending", isOn: $content.sort.descending)
+                }
+            }
+            Text("\(list.totalCount) items").foregroundStyle(.secondary).font(.caption).accessibilityIdentifier("mac.library.count")
+            Button("Retry failed pages", systemImage: "arrow.clockwise") { list.retry() }
+        }
+        .alert("Couldn't jump to that letter. Try again.", isPresented: $jumpError) { Button("OK") {} }
+    }
+    private func sortTitle(_ field: LibrarySort.Field) -> String {
+        switch field {
+        case .name: "Name"
+        case .dateAdded: "Date added"
+        case .year: "Year"
+        default: field.rawValue.capitalized
+        }
+    }
+}
+
+struct MacLoadingSlot: View {
+    let list: PagedList
+    let index: Int
+    var body: some View {
+        if case .failed = list.slot(at: index) {
+            Button("Retry loading") { list.retry() }.frame(maxWidth: .infinity)
+        } else if case .empty = list.slot(at: index) {
+            Text("Unavailable item").foregroundStyle(.secondary)
+        } else { ProgressView().frame(maxWidth: .infinity) }
+    }
+}

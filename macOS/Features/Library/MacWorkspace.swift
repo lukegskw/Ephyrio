@@ -1,0 +1,180 @@
+import SwiftUI
+import JellyCore
+
+/// Account-scoped services; previews supply the same interface without authentication or audio.
+@MainActor
+struct MacLibraryContext {
+    let player: PlayerEngine
+    let home: HomeModel
+    let library: LibraryModel
+    let search: SearchModel
+    let details: DetailsProvider
+    let play: @MainActor (PlaybackRequest) async throws -> Bool
+    let favorite: @MainActor (String, Bool) async -> Bool
+
+    static func live(_ session: UserSession) -> Self {
+        let env = AppEnvironment.shared
+        return Self(player: env.player, home: env.homeModel(for: session), library: env.libraryModel(for: session),
+                    search: env.searchModel(for: session), details: env.detailsProvider(for: session),
+                    play: { try await env.play($0, for: session) },
+                    favorite: { id, wanted in
+                        guard env.auth.session == session else { return false }
+                        return await env.setFavorite(id: id, wanted: wanted)
+                    })
+    }
+}
+
+enum MacRoute: Hashable {
+    case item(LibraryEntry)
+    case library(LibraryContent, title: String)
+}
+
+@MainActor @Observable
+final class MacWorkspace {
+    let context: MacLibraryContext
+    var selection: MacDestination? = .home
+    var path: [MacRoute] = []
+    var error: String?
+    var isLoadingPlayback = false
+    let favorites = FavoriteStore()
+    @ObservationIgnored private var playTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
+
+    init(context: MacLibraryContext) { self.context = context }
+    var player: PlayerEngine { context.player }
+
+    func open(_ item: LibraryEntry) {
+        context.search.rememberCurrentQuery()
+        if case .track(let track) = item { start(.track(track)) }
+        else { path.append(.item(item)) }
+    }
+
+    func start(_ request: PlaybackRequest) {
+        generation += 1
+        let revision = generation
+        playTask?.cancel()
+        isLoadingPlayback = true
+        playTask = Task { [weak self, context] in
+            do {
+                let played = try await context.play(request)
+                guard let self, self.generation == revision, !Task.isCancelled else { return }
+                if !played { self.error = "This selection has no playable songs." }
+            } catch is CancellationError {} catch {
+                guard let self, self.generation == revision, !Task.isCancelled else { return }
+                self.error = "Couldn't load this music. Check your connection and try again."
+            }
+            if let self, self.generation == revision { self.isLoadingPlayback = false }
+        }
+    }
+
+    func cancelPlaybackRequest() {
+        generation += 1
+        playTask?.cancel()
+        playTask = nil
+        isLoadingPlayback = false
+    }
+
+    func toggleFavorite(_ item: LibraryEntry) {
+        guard item.canFavorite else { return }
+        let wanted = !favorites.isFavorite(item.entityID, fallback: item.isFavorite)
+        Task {
+            if await context.favorite(item.entityID, wanted) { favorites.record(item.entityID, isFavorite: wanted) }
+            else { error = "Couldn't change this favorite. Try again." }
+        }
+    }
+}
+
+extension LibraryEntry {
+    var title: String {
+        switch self {
+        case .track(let v): v.title
+        case .album(let v): v.title
+        case .artist(let v): v.name
+        case .playlist(let v): v.name
+        case .genre(let v): v.name
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .track(let v): v.artistName
+        case .album(let v): v.artistName
+        case .artist(let v): v.albumCount.map { "\($0) albums" } ?? "Artist"
+        case .playlist(let v): v.trackCount.map { "\($0) songs" } ?? "Playlist"
+        case .genre: "Genre"
+        }
+    }
+    var image: ImageRef? {
+        switch self {
+        case .track(let v): v.image
+        case .album(let v): v.image
+        case .artist(let v): v.image
+        case .playlist(let v): v.image
+        case .genre(let v): v.image
+        }
+    }
+    var entityID: String {
+        switch self {
+        case .track(let v): v.id
+        case .album(let v): v.id
+        case .artist(let v): v.id
+        case .playlist(let v): v.id
+        case .genre(let v): v.id
+        }
+    }
+    var isFavorite: Bool {
+        switch self {
+        case .track(let v): v.isFavorite
+        case .album(let v): v.isFavorite
+        case .artist(let v): v.isFavorite
+        case .playlist(let v): v.isFavorite
+        case .genre: false
+        }
+    }
+    var canFavorite: Bool { if case .genre = self { false } else { true } }
+    var source: EnqueueSource? {
+        switch self {
+        case .track(let v): .tracks([v])
+        case .album(let v): .album(v)
+        case .artist(let v): .artist(v)
+        case .playlist(let v): .playlist(v)
+        case .genre: nil
+        }
+    }
+}
+
+struct MacMusicMenu: View {
+    let item: LibraryEntry
+    let workspace: MacWorkspace
+    var body: some View {
+        if let source = item.source {
+            Button("Play", systemImage: "play.fill") { workspace.start(.enqueuePlay(source)) }
+            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { workspace.start(.enqueue(source, next: true)) }
+            Button("Add to Queue", systemImage: "text.badge.plus") { workspace.start(.enqueue(source, next: false)) }
+        }
+        if item.canFavorite {
+            Button(workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? "Unfavorite" : "Favorite",
+                   systemImage: "heart") { workspace.toggleFavorite(item) }
+        }
+        if case .track(let track) = item {
+            if let album = track.album {
+                Button("Go to Album") { workspace.open(.album(Album(id: album.id, title: album.name, artistName: track.artistName))) }
+            }
+            ForEach(track.artists) { artist in
+                Button("Go to \(artist.name)") { workspace.open(.artist(Artist(id: artist.id, name: artist.name))) }
+            }
+        } else {
+            Button("Open") { workspace.open(item) }
+        }
+    }
+}
+
+private extension PlaybackRequest {
+    static func enqueuePlay(_ source: EnqueueSource) -> Self {
+        switch source {
+        case .tracks(let tracks): .tracks(tracks, startingAt: 0, shuffled: false)
+        case .album(let album): .album(album)
+        case .playlist(let playlist): .playlist(playlist)
+        case .artist(let artist): .artist(artist)
+        }
+    }
+}

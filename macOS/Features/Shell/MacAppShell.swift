@@ -29,7 +29,7 @@ struct MacRootView: View {
         #endif
         Group {
             if let session = environment.auth.session {
-                MacAppShell(player: environment.player).id(session.serverID + "/" + session.userID)
+                MacAppShell(context: .live(session)).id(session.serverID + "/" + session.userID)
             } else {
                 OnboardingView(auth: environment.auth)
                     .frame(minWidth: 900, minHeight: 600)
@@ -45,13 +45,17 @@ struct MacRootView: View {
 }
 
 struct MacAppShell: View {
-    let player: PlayerEngine
-    @State private var selection: MacDestination? = .home
+    @State private var workspace: MacWorkspace
+
+    init(context: MacLibraryContext) {
+        _workspace = State(initialValue: MacWorkspace(context: context))
+    }
 
     var body: some View {
+        @Bindable var workspace = workspace
         VStack(spacing: 0) {
             NavigationSplitView {
-                List(selection: $selection) {
+                List(selection: $workspace.selection) {
                     link(.home)
                     link(.search)
                     Section("Library") {
@@ -63,17 +67,29 @@ struct MacAppShell: View {
                 .navigationTitle("JellyBeat")
                 .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
             } detail: {
-                if let selection {
-                    MacDestinationView(destination: selection)
-                        .id(selection)
-                } else {
-                    ContentUnavailableView("Choose your music", systemImage: "music.note")
+                NavigationStack(path: $workspace.path) {
+                    MacDestinationView(destination: workspace.selection ?? .home, workspace: workspace)
+                        .id(workspace.selection)
+                        .navigationDestination(for: MacRoute.self) { route in
+                            switch route {
+                            case .item(let item): MacDetailsView(item: item, workspace: workspace)
+                            case .library(let content, let title): MacLibraryView(content: content, title: title, workspace: workspace)
+                            }
+                        }
                 }
             }
             .navigationSplitViewStyle(.balanced)
-            MacPlayerBar(player: player)
+            MacPlayerBar(player: workspace.player)
         }
         .frame(minWidth: 900, minHeight: 600)
+        .onChange(of: workspace.selection) { _, _ in workspace.path = [] }
+        .onDisappear { workspace.cancelPlaybackRequest() }
+        .overlay(alignment: .topTrailing) {
+            if workspace.isLoadingPlayback { ProgressView().controlSize(.small).padding() }
+        }
+        .alert("Couldn't complete this action", isPresented: Binding(get: { workspace.error != nil }, set: { if !$0 { workspace.error = nil } })) {
+            Button("OK") { workspace.error = nil }
+        } message: { Text(workspace.error ?? "") }
     }
 
     private func link(_ destination: MacDestination) -> some View {
@@ -85,20 +101,29 @@ struct MacAppShell: View {
     }
 }
 
-/// Browsing content is added in P8.2; route identity and the persistent footer are established here.
 private struct MacDestinationView: View {
     let destination: MacDestination
+    let workspace: MacWorkspace
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: destination.symbol).font(.system(size: 44)).foregroundStyle(Theme.accent)
-            Text(destination.title).font(.largeTitle.bold()).accessibilityIdentifier("mac.destination.title")
-            Text("Your music will appear here when your library is connected.")
-                .foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+        Group {
+            switch destination {
+            case .home: MacHomeView(workspace: workspace)
+            case .search: MacSearchView(workspace: workspace)
+            case .favorites: MacFavoritesView(workspace: workspace)
+            default:
+                MacLibraryView(content: LibraryContent(kind: kind), title: destination.title, workspace: workspace)
+            }
         }
-        .padding(32)
-        .accessibilityElement(children: .contain)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ink)
         .navigationTitle(destination.title)
+    }
+    private var kind: LibraryKind {
+        switch destination {
+        case .artists: .artists
+        case .tracks: .tracks
+        case .genres: .genres
+        case .playlists: .playlists
+        default: .albums
+        }
     }
 }

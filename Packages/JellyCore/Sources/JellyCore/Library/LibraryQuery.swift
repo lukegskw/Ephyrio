@@ -17,7 +17,7 @@ public enum LibraryKind: String, Codable, Hashable, Sendable, CaseIterable {
 
 public struct LibrarySort: Codable, Hashable, Sendable {
     public enum Field: String, Codable, Hashable, Sendable, CaseIterable {
-        case name, dateAdded, year, playCount
+        case name, dateAdded, year, playCount, artist, album, duration, favorite
     }
 
     public var field: Field
@@ -42,6 +42,10 @@ public struct LibrarySort: Codable, Hashable, Sendable {
         case .dateAdded: "DateCreated,SortName"
         case .year: "ProductionYear,SortName"
         case .playCount: "PlayCount,SortName"
+        case .artist: "Artist,Name"
+        case .album: "Album,Name"
+        case .duration: "Runtime,Name"
+        case .favorite: "IsFavoriteOrLiked,Name"
         }
     }
     var serverSortOrder: String { descending ? "Descending" : "Ascending" }

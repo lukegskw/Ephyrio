@@ -7,6 +7,10 @@ extension LibrarySort.Field {
         case .dateAdded: "Date added"
         case .year: "Year"
         case .playCount: "Play count"
+        case .artist: "Artist"
+        case .album: "Album"
+        case .duration: "Time"
+        case .favorite: "Favorite"
         }
     }
 }
@@ -19,6 +23,10 @@ extension LibrarySort {
         case .dateAdded: descending ? "Recently added" : "Oldest first"
         case .year: descending ? "Newest first" : "Oldest first"
         case .playCount: descending ? "Most played" : "Least played"
+        case .artist: descending ? "Artist Z–A" : "Artist A–Z"
+        case .album: descending ? "Album Z–A" : "Album A–Z"
+        case .duration: descending ? "Longest first" : "Shortest first"
+        case .favorite: descending ? "Favorites first" : "Favorites last"
         }
     }
 }

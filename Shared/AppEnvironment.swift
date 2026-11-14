@@ -52,8 +52,7 @@ final class AppEnvironment {
         Task { await endSession(expired: true) }
     }
 
-    #if os(iOS) || os(tvOS)
-    /// Shared by the phone, TV and CarPlay: a newer play request supersedes a collection still loading elsewhere.
+    /// Shared by the phone, TV, Mac and CarPlay: a newer play request supersedes a collection still loading elsewhere.
     func play(_ request: PlaybackRequest, for session: UserSession, expectedRevision: Int? = nil,
               isCurrent: @escaping @MainActor () -> Bool = { true }) async throws -> Bool {
         guard auth.session == session, !isSigningOut, isCurrent(),
@@ -66,7 +65,6 @@ final class AppEnvironment {
                 && (!request.replacesQueue || self.playbackRequestGeneration == generation)
         }
     }
-    #endif
 
     func homeModel(for session: UserSession) -> HomeModel {
         if homeSession == session, let home { return home }
@@ -108,6 +106,7 @@ final class AppEnvironment {
         guard let session = auth.session else { return false }
         do {
             try await libraryClient(for: session).setFavorite(trackID: id, isFavorite: wanted)
+            guard auth.session == session, !isSigningOut else { return false }
             player.setFavorite(wanted, forTrackID: id)        // a no-op for anything that is not a queued song
             return true
         } catch {

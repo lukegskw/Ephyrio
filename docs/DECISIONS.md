@@ -883,3 +883,14 @@ Use shared onboarding and the existing process-wide AppEnvironment on Mac. Keych
 account rejection, playback reporting and queue persistence keep the same services. Add a native Settings scene,
 using the existing stream-quality store; Mac uses the Wi-Fi/Ethernet choice. Do not create another player per window.
 The silent DEBUG fixture stays isolated from authentication, real streams and reports. Existing Mac icons are retained.
+
+### Mac content (P8.2)
+
+Mac views reuse HomeModel, LibraryModel/PagedList, SearchModel and DetailsProvider. Albums/playlists navigate to
+complete song lists before Play/Shuffle. The native Table represents every server position, including unloaded or
+malformed rows; visible rows request bounded pages. Column sorting changes the server query (Artist/Album/Runtime/
+IsFavoriteOrLiked, then Name) across the whole catalog. Existing phone sort menus keep their current choices.
+Each window has presentation state but shares AppEnvironment's player and account models. Async playback goes through
+the same account/revision gate as phone/CarPlay; stale UI errors are suppressed after replacement/window closure.
+The DEBUG fixture adds 12,000 fictional songs and never opens a stream. Hosted Mac tests run in an empty host scene
+when XCTestConfigurationFilePath is set, avoiding the owner's authentication/player graph.

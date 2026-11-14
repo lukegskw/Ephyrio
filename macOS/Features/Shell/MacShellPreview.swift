@@ -6,6 +6,7 @@ import JellyCore
 /// A separate local graph: never authenticates, opens streams or sends playback reports.
 @MainActor private final class MacPreviewData {
     let player: PlayerEngine
+    let context: MacLibraryContext
     init() {
         player = PlayerEngine(backend: MacSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
         let args = ProcessInfo.processInfo.arguments
@@ -13,7 +14,79 @@ import JellyCore
             player.play(ComponentPreviewData.tracks, startingAt: args.contains("--long-title") ? 2 : 0)
             player.pause()
         }
+        let albums = ComponentPreviewData.albums
+        let artists = ComponentPreviewData.artists
+        let songs = ComponentPreviewData.tracks
+        let playlists = [Playlist(id: "coast", name: "Coastal evenings", trackCount: songs.count)]
+        let catalog = (0..<12_000).map { index in
+            Track(id: "catalog-\(index)", title: String(format: "Song %05d", index),
+                  artistName: artists[index % artists.count].name,
+                  album: EntityRef(id: albums[index % albums.count].id, name: albums[index % albums.count].title),
+                  duration: Double(120 + index % 240), isFavorite: index.isMultiple(of: 5))
+        }
+        let home = HomeModel(store: MacPreviewHomeStore()) {
+            HomeLoadResult(snapshot: HomeSnapshot(recentlyPlayed: songs, recentlyAdded: albums,
+                favorites: [.track(songs[1]), .album(albums[0])], artists: artists, mixes: [artists[0]], randomAlbums: albums))
+        }
+        let library = LibraryModel(loadPage: { content, start, limit in
+            var items: [LibraryEntry]
+            switch content.kind {
+            case .albums: items = albums.map(LibraryEntry.album)
+            case .artists: items = artists.map(LibraryEntry.artist)
+            case .tracks: items = catalog.map(LibraryEntry.track)
+            case .playlists: items = playlists.map(LibraryEntry.playlist)
+            case .genres: items = [LibraryEntry.genre(Genre(id: "ambient", name: "Ambient"))]
+            }
+            if content.favoritesOnly { items = items.filter(\.isFavorite) }
+            items.sort { left, right in
+                let order: Bool
+                switch content.sort.field {
+                case .artist: order = left.subtitle == right.subtitle ? left.title < right.title : left.subtitle < right.subtitle
+                case .album: order = (left.track?.album?.name ?? "") == (right.track?.album?.name ?? "") ? left.title < right.title : (left.track?.album?.name ?? "") < (right.track?.album?.name ?? "")
+                case .duration: order = (left.track?.duration ?? 0) == (right.track?.duration ?? 0) ? left.title < right.title : (left.track?.duration ?? 0) < (right.track?.duration ?? 0)
+                case .favorite: order = left.isFavorite == right.isFavorite ? left.title < right.title : !left.isFavorite
+                default: order = left.title < right.title
+                }
+                return order
+            }
+            if content.sort.descending { items.reverse() }
+            return LibraryPage(items: Array(items.dropFirst(start).prefix(limit)), startIndex: start, totalCount: items.count)
+        }, loadOffset: { _, _ in 0 })
+        let search = SearchModel(store: InMemoryRecentSearches(["Nova", "Glass"])) { query in
+            SearchResults(tracks: songs.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.artistName.localizedCaseInsensitiveContains(query) },
+                albums: albums.filter { $0.title.localizedCaseInsensitiveContains(query) },
+                artists: artists.filter { $0.name.localizedCaseInsensitiveContains(query) }, playlists: playlists)
+        }
+        let engine = player
+        context = MacLibraryContext(player: engine, home: home, library: library, search: search,
+            details: DetailsProvider(albumTracks: { _ in songs }, artistContent: { _ in ArtistContent(topTracks: songs, albums: albums) },
+                                     playlistTracks: { _ in songs }),
+            play: { request in
+                let selected: [Track]
+                var index: Int? = 0
+                var shuffle = false
+                switch request {
+                case .track(let song): selected = [song]
+                case .tracks(let values, let start, let shuffled): selected = values; index = start; shuffle = shuffled
+                case .libraryTrack(let list, let start): selected = try await list.items(from: start, count: 100).compactMap(\.track)
+                case .playNext(let values): engine.playNext(values); return !values.isEmpty
+                case .addToQueue(let values): engine.addToQueue(values); return !values.isEmpty
+                case .enqueue(_, let next): next ? engine.playNext(songs) : engine.addToQueue(songs); return true
+                case .shuffledCollection: selected = songs; shuffle = true; index = nil
+                default: selected = songs
+                }
+                try Task.checkCancellation()
+                guard !selected.isEmpty else { return false }
+                engine.play(selected, startingAt: index, shuffled: shuffle)
+                return true
+            }, favorite: { id, wanted in engine.setFavorite(wanted, forTrackID: id); return true })
     }
+}
+
+private struct MacPreviewHomeStore: HomeSnapshotStore {
+    func load() -> HomeSnapshot? { nil }
+    func save(_ snapshot: HomeSnapshot) {}
+    func clear() {}
 }
 
 @MainActor private final class MacSilentBackend: PlaybackBackend {
@@ -30,7 +103,7 @@ import JellyCore
 struct MacShellPreview: View {
     @State private var data = MacPreviewData()
     var body: some View {
-        MacAppShell(player: data.player)
+        MacAppShell(context: data.context)
             .environment(\.artworkStore, ComponentPreviewData.artwork)
             .jellyBeatTheme()
             .background(MacPreviewWindowProbe().frame(width: 0, height: 0))

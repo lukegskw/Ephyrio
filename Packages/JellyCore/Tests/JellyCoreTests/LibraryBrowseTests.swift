@@ -111,6 +111,14 @@ private func serve(_ host: String, body: Data, recorder: FullRequestRecorder) {
         (LibraryKind.tracks, LibrarySort(field: .dateAdded, descending: true), "DateCreated,SortName", "Descending"),
         (LibraryKind.tracks, LibrarySort(field: .year, descending: true), "ProductionYear,SortName", "Descending"),
         (LibraryKind.tracks, LibrarySort(field: .playCount, descending: true), "PlayCount,SortName", "Descending"),
+        (LibraryKind.tracks, LibrarySort(field: .artist), "Artist,Name", "Ascending"),
+        (LibraryKind.tracks, LibrarySort(field: .artist, descending: true), "Artist,Name", "Descending"),
+        (LibraryKind.tracks, LibrarySort(field: .album), "Album,Name", "Ascending"),
+        (LibraryKind.tracks, LibrarySort(field: .album, descending: true), "Album,Name", "Descending"),
+        (LibraryKind.tracks, LibrarySort(field: .duration), "Runtime,Name", "Ascending"),
+        (LibraryKind.tracks, LibrarySort(field: .duration, descending: true), "Runtime,Name", "Descending"),
+        (LibraryKind.tracks, LibrarySort(field: .favorite), "IsFavoriteOrLiked,Name", "Ascending"),
+        (LibraryKind.tracks, LibrarySort(field: .favorite, descending: true), "IsFavoriteOrLiked,Name", "Descending"),
     ])
     func sortingMapsToTheServersFields(kind: LibraryKind, sort: LibrarySort, sortBy: String, order: String) async throws {
         // Songs by name use `Name`: the owner's server orders songs by `SortName` by track number first.
