@@ -64,8 +64,9 @@ struct MacHomeView: View {
 struct MacEntryCard: View {
     let item: LibraryEntry
     let workspace: MacWorkspace
+    var remembersSearch = false
     var body: some View {
-        Button { workspace.open(item) } label: {
+        Button { workspace.open(item, rememberSearch: remembersSearch) } label: {
             Group {
                 switch item {
                 case .album(let album): AlbumCard(album: album)

@@ -52,7 +52,7 @@ struct MacSearchView: View {
         if !items.isEmpty {
             Text(title).font(.title2.bold())
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 145, maximum: 210), spacing: 20)], spacing: 20) {
-                ForEach(items) { MacEntryCard(item: $0, workspace: workspace) }
+                ForEach(items) { MacEntryCard(item: $0, workspace: workspace, remembersSearch: true) }
             }
         }
     }

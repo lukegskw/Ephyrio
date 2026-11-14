@@ -43,8 +43,8 @@ final class MacWorkspace {
     init(context: MacLibraryContext) { self.context = context }
     var player: PlayerEngine { context.player }
 
-    func open(_ item: LibraryEntry) {
-        context.search.rememberCurrentQuery()
+    func open(_ item: LibraryEntry, rememberSearch: Bool = false) {
+        if rememberSearch { context.search.rememberCurrentQuery() }
         if case .track(let track) = item { start(.track(track)) }
         else { path.append(.item(item)) }
     }

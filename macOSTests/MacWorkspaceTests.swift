@@ -4,6 +4,16 @@ import JellyCore
 @testable import JellyBeat
 
 @MainActor @Suite struct MacWorkspaceTests {
+    @Test func browsingDoesNotRememberAnAbandonedSearchButSelectingAResultDoes() {
+        let workspace = makeWorkspace()
+        workspace.context.search.setQuery("Glass")
+        let album = LibraryEntry.album(Album(id: "a", title: "Album", artistName: "Artist"))
+        workspace.open(album)
+        #expect(workspace.context.search.recents.isEmpty)
+        workspace.open(album, rememberSearch: true)
+        #expect(workspace.context.search.recents == ["Glass"])
+    }
+
     @Test func collectionNavigationKeepsPlaybackUntilAnExplicitPlay() async {
         var calls = 0
         let workspace = makeWorkspace { _ in calls += 1; return true }
