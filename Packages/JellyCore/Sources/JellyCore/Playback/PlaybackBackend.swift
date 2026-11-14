@@ -23,6 +23,8 @@ public enum PlaybackEvent: Sendable, Equatable {
 @MainActor
 public protocol PlaybackBackend: AnyObject {
     var onEvent: (@MainActor (PlaybackEvent) -> Void)? { get set }
+    /// App-local gain, independent of the device's system volume.
+    var volume: Float { get set }
 
     /// Replaces everything with `current`, plus an optional preloaded `next`.
     func load(current: URL, next: URL?, autoplay: Bool)

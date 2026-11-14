@@ -5,6 +5,7 @@ import Testing
 /// Records what the engine asks of the audio layer, and lets a test play the part of the audio layer.
 @MainActor
 final class FakeBackend: PlaybackBackend {
+    var volume: Float = 1
     struct Load: Equatable { let current: URL; let next: URL?; let autoplay: Bool }
 
     var onEvent: (@MainActor (PlaybackEvent) -> Void)?

@@ -677,3 +677,32 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
   seeking and queue selection. Fixtures prove UI wiring, not real Jellyfin streaming or system Control Center.
 - Optional Top Shelf is deferred. Real Apple TV layout, streaming, dictation and system playback controls are listed
   explicitly in the owner checklist; built tasks stay waiting for those checks.
+
+## ADR-024: Mac shell and persistent player share the process engine (P8.1)
+
+**Date:** 2026-11-14
+**Status:** Accepted
+
+- At the owner's request, defer Phases 6/7 and implement P8.1 before further work. Replace the Mac Hello screen with
+  a native NavigationSplitView: Home, Search, Library (Albums, Artists, Tracks, Genres, Favorites) and Playlists.
+  Each window owns its navigation selection; the process retains the existing AppEnvironment and one PlayerEngine.
+- The bottom player is a sibling of the split view, so sidebar/detail navigation and collapsing the sidebar cannot
+  replace or cover it. Default content size is 1100×720; minimum content size is 900×600, enforced by SwiftUI's
+  contentMinSize window resizability. Long track metadata truncates within its column and has a full-text help label.
+- Bind transport, shuffle/repeat, timeline and queue state directly to the engine. The queue toggle opens a read-only
+  popover; the editable inspector and expanded player remain P8.3. New track/session identity resets the scrubber.
+  Scene inactivity flushes the existing queue persister; closing a window does not stop or create another player.
+- P8.1 needs app-local volume. PlaybackBackend exposes gain, AVQueuePlayerBackend forwards it to AVQueuePlayer.volume,
+  and PlayerEngine owns observable Double volume with a finite-value guard and 0…1 clamp. Gain survives track changes
+  and stops for the process; it is not system volume and is not added to saved playback state. Silent/fake backends
+  implement the same property. This adds no UI/platform imports to JellyCore.
+- Route content is scaffolding in P8.1. Real Home/Library/Search/detail browsing remains P8.2, login/Settings P8.5,
+  global shortcuts/media keys and Mac output changes P8.4. The normal app does not show fictional catalog data.
+- DEBUG-only --ui-testing-mac builds an isolated local/silent graph, with --empty-queue and --long-title variants.
+  It never creates AppEnvironment, authenticates, requests streams or reports plays. --minimum-window applies the
+  actual NSWindow.minSize after attachment (defaultSize alone can be overridden by native window restoration).
+  --window-diagnostics logs geometry only. Release always uses the live graph.
+  The native Mac UI target includes checks for all routes, persistent transport, seeking/volume, queue visibility,
+  empty state and minimum window geometry. It compiles, but this machine could not enable XCTest automation
+  (DevToolsSecurity reports Developer mode disabled): no Mac UI test executed. Direct native UI checks are recorded
+  separately in PLAN. Real Mac server streaming is not an acceptance claim of the fixture.

@@ -85,6 +85,7 @@ private struct TVPreviewStore: HomeSnapshotStore {
 }
 
 @MainActor private final class TVSilentBackend: PlaybackBackend {
+    var volume: Float = 1
     var onEvent: (@MainActor (PlaybackEvent) -> Void)?
     func load(current: URL, next: URL?, autoplay: Bool) {}
     func setNext(_ url: URL?) {}

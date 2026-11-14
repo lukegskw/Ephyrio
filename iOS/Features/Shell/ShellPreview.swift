@@ -90,6 +90,7 @@ struct ShellPreview: View {
 
 @MainActor
 private final class PreviewPlaybackBackend: PlaybackBackend {
+    var volume: Float = 1
     var onEvent: (@MainActor (PlaybackEvent) -> Void)?
     func load(current: URL, next: URL?, autoplay: Bool) {}
     func setNext(_ url: URL?) {}

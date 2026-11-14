@@ -45,6 +45,8 @@ public final class PlayerEngine {
     public private(set) var elapsed: TimeInterval = 0
     /// Seconds. Starts as the track's tagged length and is replaced by the real one once the audio reports it.
     public private(set) var duration: TimeInterval = 0
+    /// App-local gain, kept across track changes and stops for this process.
+    public private(set) var volume: Double
     public private(set) var error: PlayerError?
     /// Changes whenever the playback position jumps instead of flowing (new track, seek, restart, replay). The lock
     /// screen watches it to resync its own clock; ordinary ticks of `elapsed` do not change it.
@@ -69,6 +71,7 @@ public final class PlayerEngine {
     ///   - streamURL: how to reach a track's audio right now (signed-in server, quality for the network).
     public init(backend: PlaybackBackend, session: AudioSessionController? = nil, streamURL: @escaping @MainActor (Track) -> URL?) {
         self.backend = backend
+        volume = Double(backend.volume)
         self.session = session
         self.streamURL = streamURL
         backend.onEvent = { [weak self] event in self?.handle(event) }
@@ -116,6 +119,12 @@ public final class PlayerEngine {
 
     public func togglePlayPause() {
         isPlaying ? pause() : play()
+    }
+
+    public func setVolume(_ value: Double) {
+        guard value.isFinite else { return }
+        volume = min(max(value, 0), 1)
+        backend.volume = Float(volume)
     }
 
     public func seek(to seconds: TimeInterval) async {

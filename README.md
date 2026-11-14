@@ -8,7 +8,7 @@ iOS has four tabs, a persistent mini-player, and Home carousels for listening hi
 and random albums, with a cached snapshot for fast opening. Library browsing, detail screens, Search, Now Playing,
 context menus, Settings and the launch animation are implemented and owner-confirmed. CarPlay has a registered scene
 and a native Home/Library/Playlists/Search tab bar. CarPlay Home has the same six shelves as the phone's Home (recent music, recently added albums, favorites, your artists, mixes and random albums) with covers
-and shared playback. All CarPlay tasks are owner-confirmed, including real-car tests. The follow-up opens Search immediately and starts albums/playlists on selection. tvOS now has five native tabs, shelves/paged grids, collection details, remote-controlled Now Playing, native Search and Settings; physical Apple TV checks remain open. Offline support and the Mac interface are next.
+and shared playback. All CarPlay tasks are owner-confirmed, including real-car tests. The follow-up opens Search immediately and starts albums/playlists on selection. tvOS now has five native tabs, shelves/paged grids, collection details, remote-controlled Now Playing, native Search and Settings; physical Apple TV checks remain open. Mac P8.1 now supplies the sidebar and persistent player; real Mac content and sign-in follow in P8.2/P8.5. Phases 6/7 are deferred at the owner's request.
 See `PLAN.md` ("0.1 Current state") for exactly
 where things stand and what to do next.
 
@@ -30,7 +30,7 @@ Quick Connect). Both `http://` and `https://` servers work.
 |---|---|
 | `PLAN.md` | Source of truth: scope, architecture, tasks, progress, current state and traps |
 | `CLAUDE.md` | Rules and the verification commands for agents |
-| `docs/DECISIONS.md` | Architecture decision records (ADR-001 to ADR-023) |
+| `docs/DECISIONS.md` | Architecture decision records (ADR-001 to ADR-024) |
 | `docs/design/` | HTML mockups for every platform and the logo (open `index-green.html`) |
 
 Tests against a real server are opt-in and need you to approve a Quick Connect code; see `PLAN.md` ("Live tests").
@@ -61,3 +61,10 @@ The `JellyBeat-tvOS` scheme runs remote-driven UI tests on Apple TV 4K (4th gene
 `--ui-testing-tv` fixture uses local artwork and a silent backend (`--tv-tab home|library|search|nowPlaying|settings`,
 `--tv-query Nova`, `--tv-empty-queue`). Release always uses real onboarding/account services. Physical Apple TV
 streaming, Siri Remote dictation and Control Center acceptance remain in the owner checklist in `PLAN.md`.
+
+Mac P8.1 uses `NavigationSplitView` and the shared engine for a persistent bottom player (transport, seek, app volume,
+read-only queue popover). Normal destinations currently show an empty state; content is P8.2 and login/Settings P8.5.
+For a silent local preview, add `--ui-testing-mac` to the Mac scheme's Run Arguments; `--long-title`, `--empty-queue`
+and `--minimum-window` cover layout variants. Remove these arguments for normal use. The native Mac UI suite compiles,
+but its runner could not enable automation on this machine (Developer mode is disabled); direct UI verification is
+recorded in PLAN. The consolidated owner checklist is [docs/TESTES-PENDENTES.md](docs/TESTES-PENDENTES.md).

@@ -8,6 +8,10 @@ import Foundation
 @MainActor
 public final class AVQueuePlayerBackend: PlaybackBackend {
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
+    public var volume: Float {
+        get { player.volume }
+        set { player.volume = newValue }
+    }
 
     private let player = AVQueuePlayer()
     private var currentItem: AVPlayerItem?
