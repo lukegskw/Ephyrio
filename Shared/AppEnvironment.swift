@@ -23,6 +23,11 @@ final class AppEnvironment {
     let downloads: DownloadManager
     #endif
 
+    let librarySync = LibrarySyncStatus()
+    private var repositorySession: UserSession?
+    private var repository: LibraryRepository?
+    private var syncTask: Task<Void, Never>?
+
     private var artworkSession: UserSession?
     private var artwork: ArtworkImageStore?
     private var homeSession: UserSession?
@@ -70,7 +75,48 @@ final class AppEnvironment {
     /// A reader of the library for this account. Every one that talks to the server is made here, so a rejected token is
     /// noticed whichever screen (phone, car, widget of the future) made the request.
     func libraryClient(for session: UserSession) -> LibraryClient {
-        LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
+        let raw = LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
+        if repositorySession != session || repository == nil {
+            if let repository { Task { await repository.deactivate() } }
+            syncTask?.cancel(); syncTask = nil
+            librarySync.lastSynced = nil; librarySync.error = nil; librarySync.isSyncing = false
+            repositorySession = session
+            repository = LibraryRepository(scope: AccountScope.key(session), connected: { [network] in await network.isConnected },
+                changed: { [weak self] in
+                    await MainActor.run {
+                        guard let self, self.auth.session == session else { return }
+                        for kind in LibraryKind.allCases { self.library?.reloadLists(of: kind) }
+                    }
+                }, issue: { [weak self] in
+                    await MainActor.run { self?.librarySync.error = "Couldn't update the library cache. Online music remains available." }
+                })
+        }
+        return raw.cached(using: repository!)
+    }
+
+    func synchronizeLibrary(full: Bool = false) async {
+        guard let session = auth.session, !isSigningOut, network.isConnected else { return }
+        _ = libraryClient(for: session)
+        guard let repository else { return }
+        if let syncTask { await syncTask.value; if !full { return } }
+        if !full, let date = librarySync.lastSynced, Date().timeIntervalSince(date) < 300 { return }
+        let raw = LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
+        librarySync.isSyncing = true; librarySync.error = nil
+        let task = Task { @MainActor [weak self] in
+            do {
+                try await repository.synchronize(full: full) { kind, start, limit, since in
+                    try await raw.syncPage(kind: kind, start: start, limit: limit, since: since)
+                }
+                guard let self, self.auth.session == session, !Task.isCancelled else { return }
+                self.librarySync.lastSynced = Date()
+            } catch is CancellationError {} catch {
+                guard let self, self.auth.session == session else { return }
+                self.librarySync.error = "Couldn't sync your library. Saved music is still available. Try again when connected."
+            }
+        }
+        syncTask = task
+        await task.value
+        if repositorySession == session { librarySync.isSyncing = false; syncTask = nil }
     }
 
     /// The server answered 401 to `session`'s token. If it is still the signed-in account, end the sign-in the way a
@@ -146,7 +192,13 @@ final class AppEnvironment {
     /// Settings > Clear cache: covers (memory and disk) and the saved Home feed.
     func clearCaches() async {
         artwork?.clearAll()
+        syncTask?.cancel()
+        if let syncTask { await syncTask.value }
+        syncTask = nil
+        do { try await repository?.clear() } catch { librarySync.error = "Couldn't clear the library cache. Try again." }
+        librarySync.lastSynced = nil
         await home?.clearAndReload()
+        await synchronizeLibrary(full: true)
     }
 
     /// Bytes the account's cover cache holds on disk.
@@ -184,6 +236,10 @@ final class AppEnvironment {
         defer { isSigningOut = false }
         // An expired token is of no use to the server: end it at once, so the screens change without waiting for the rest.
         if expired { auth.expireSession() }
+        syncTask?.cancel(); syncTask = nil
+        if let repository { await repository.deactivate() }
+        repository = nil; repositorySession = nil
+        librarySync.isSyncing = false; librarySync.lastSynced = nil; librarySync.error = nil
         let endingSession = homeSession
         home?.invalidate()
         library?.invalidate()

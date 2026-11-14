@@ -52,7 +52,7 @@ public struct LibrarySort: Codable, Hashable, Sendable {
 }
 
 /// What a library list shows: one kind of item, in one order, optionally only favorites or only one genre.
-public struct LibraryContent: Hashable, Sendable {
+public struct LibraryContent: Codable, Hashable, Sendable {
     public var kind: LibraryKind
     public var sort: LibrarySort
     public var favoritesOnly: Bool
@@ -77,7 +77,7 @@ public struct LibraryContent: Hashable, Sendable {
 }
 
 /// One entry of a library list, whatever its kind.
-public enum LibraryEntry: Hashable, Sendable, Identifiable {
+public enum LibraryEntry: Codable, Hashable, Sendable, Identifiable {
     case track(Track)
     case album(Album)
     case artist(Artist)
@@ -99,7 +99,7 @@ public enum LibraryEntry: Hashable, Sendable, Identifiable {
 
 /// A window of a list. `items` keeps one slot per server row, nil for a row that could not be turned into a model, so
 /// the position of every other row stays exactly what the server says it is (the A to Z index depends on that).
-public struct LibraryPage: Sendable {
+public struct LibraryPage: Codable, Sendable {
     public let items: [LibraryEntry?]
     public let startIndex: Int
     /// How many rows the whole list has.

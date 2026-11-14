@@ -178,7 +178,7 @@ struct AppShell: View {
     private var settingsContext: SettingsContext {
         SettingsContext(streaming: settings.streaming, userName: settings.userName, serverAddress: settings.serverAddress,
                         appVersion: settings.appVersion, cacheBytes: settings.cacheBytes, clearCaches: settings.clearCaches,
-                        clearRecentSearches: { search.clearRecents() })
+                        clearRecentSearches: { search.clearRecents() }, librarySync: settings.librarySync, synchronize: settings.synchronize)
     }
 
     private func beginSignOut() {

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// What a search found, grouped by kind.
-public struct SearchResults: Sendable {
+public struct SearchResults: Codable, Sendable {
     public var tracks: [Track]
     public var albums: [Album]
     public var artists: [Artist]

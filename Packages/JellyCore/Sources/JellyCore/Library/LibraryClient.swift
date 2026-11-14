@@ -13,6 +13,9 @@ public enum LibraryError: Error, Equatable, Sendable {
 /// library screens (P3.3 onward) and the cached repository (P6.3).
 public struct LibraryClient: Sendable {
     private let requester: AuthenticatedRequester
+    private var repository: LibraryRepository?
+    public func cached(using repository: LibraryRepository) -> Self { var value = self; value.repository = repository; return value }
+    public func withoutCache() -> Self { var value = self; value.repository = nil; return value }
 
     /// - Parameter onUnauthorized: called when the server rejects the session's token (an expired or revoked sign-in).
     public init(session: UserSession, client: ClientInfo, urlSession: URLSession = .shared,
@@ -118,6 +121,7 @@ public struct LibraryClient: Sendable {
 
     /// Read every page, in disc/track order, so playing an album never silently drops its later tracks.
     public func albumTracks(albumID: String) async throws -> [Track] {
+        if let repository { let raw = withoutCache(); return try await repository.value(key: "album.\(albumID)") { try await raw.albumTracks(albumID: albumID) } }
         guard !albumID.isEmpty else { throw LibraryError.invalidResponse }
         var offset = 0
         var tracks: [Track] = []
@@ -144,6 +148,10 @@ public struct LibraryClient: Sendable {
 
     /// One window of a library list, with the total size of the list. `limit` is capped to what a server handles well.
     public func libraryPage(_ content: LibraryContent, startIndex: Int, limit: Int) async throws -> LibraryPage {
+        if let repository {
+            let raw = withoutCache()
+            return try await repository.page(content, start: startIndex, limit: limit) { try await raw.libraryPage(content, startIndex: startIndex, limit: limit) }
+        }
         let start = max(startIndex, 0)
         let result = try await browse(content, extra: [
             ("SortBy", content.serverSortBy), ("SortOrder", content.sort.serverSortOrder),
@@ -163,11 +171,42 @@ public struct LibraryClient: Sendable {
         return LibraryPage(items: items, startIndex: start, totalCount: max(result.totalRecordCount ?? (start + raw.count), start + raw.count))
     }
 
+    /// Raw sync pages use the server's last-save filter only on endpoints that support it.
+    public func syncPage(kind: LibraryKind, start: Int, limit: Int, since: Date?) async throws -> LibrarySyncPage {
+        guard let since, kind == .tracks || kind == .albums else { return try await syncPageRaw(kind: kind, start: start, limit: limit, since: nil) }
+        async let metadata = syncPageRaw(kind: kind, start: start, limit: limit, since: since)
+        async let user = syncPageRaw(kind: kind, start: start, limit: limit, since: since, userChanges: true)
+        let (m, u) = try await (metadata, user)
+        var seen = Set<String>()
+        let items = (u.items + m.items).filter { seen.insert($0.entry.id).inserted }
+        return LibrarySyncPage(items: items, rawCount: max(m.rawCount, u.rawCount), total: max(m.total, u.total))
+    }
+    private func syncPageRaw(kind: LibraryKind, start: Int, limit: Int, since: Date?, userChanges: Bool = false) async throws -> LibrarySyncPage {
+        var query = [("StartIndex", String(start)), ("Limit", String(limit)), ("SortBy", kind == .tracks ? "Name" : "SortName"),
+                     ("SortOrder", "Ascending"), ("Fields", "DateCreated,SortName")]
+        if let since, kind == .tracks || kind == .albums { query.append((userChanges ? "MinDateLastSavedForUser" : "MinDateLastSaved", since.ISO8601Format())) }
+        let result = try await browse(LibraryContent(kind: kind), extra: query)
+        let raw = result.items ?? []
+        let values = raw.compactMap { dto -> LibrarySyncEntry? in
+            let entry: LibraryEntry?
+            switch kind {
+            case .tracks: entry = Track(dto).map(LibraryEntry.track)
+            case .albums: entry = Album(dto).map(LibraryEntry.album)
+            case .artists: entry = Artist(dto).map(LibraryEntry.artist)
+            case .playlists: entry = Playlist(dto).map(LibraryEntry.playlist)
+            case .genres: entry = Genre(dto).map(LibraryEntry.genre)
+            }
+            return entry.map { LibrarySyncEntry(entry: $0, sortName: kind == .tracks ? $0.name : dto.sortName, created: dto.dateCreated) }
+        }
+        return LibrarySyncPage(items: values, rawCount: raw.count, total: result.totalRecordCount ?? (start + raw.count))
+    }
+
     /// Position, in the list ordered by name, of the first row whose name sorts at or after `letter`: the number of
     /// rows that sort before it. "#" is the start of the list and needs no request. Names (and the letters) compare
     /// the way the server sorts them.
     public func libraryOffset(_ content: LibraryContent, before letter: Character) async throws -> Int {
         guard content.supportsLetterIndex else { throw LibraryError.invalidResponse }
+        if let repository, let offset = try await repository.offset(content, letter: letter) { return offset }
         if letter == "#" { return 0 }
         // For songs the server's `NameLessThan` does not compare the title (a real Jellyfin 12.4 answered "7751 of 7752
         // songs sort before B"), so the position is found by bisecting the list itself, which is what the user scrolls.
@@ -225,6 +264,7 @@ public struct LibraryClient: Sendable {
     /// Songs, albums, artists and playlists matching `term`, a handful of each, asked concurrently. One kind failing
     /// does not hide the others; only when every kind fails does the search fail (with the first error).
     public func search(_ term: String, limit: Int = 8) async throws -> SearchResults {
+        if let repository { let raw = withoutCache(); return try await repository.value(key: "search.\(term).\(limit)") { try await raw.search(term, limit: limit) } }
         let term = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return SearchResults() }
         let count = String(min(max(limit, 1), 50))
@@ -258,6 +298,7 @@ public struct LibraryClient: Sendable {
 
     /// Every track of a playlist in playlist order, in pages, so playing it never silently drops the later ones.
     public func playlistTracks(playlistID: String) async throws -> [Track] {
+        if let repository { let raw = withoutCache(); return try await repository.value(key: "playlist.\(playlistID)") { try await raw.playlistTracks(playlistID: playlistID) } }
         guard !playlistID.isEmpty else { throw LibraryError.invalidResponse }
         var offset = 0
         var tracks: [Track] = []
@@ -316,6 +357,7 @@ public struct LibraryClient: Sendable {
 
     /// Both parts of an artist's page at once. One failing leaves the other usable; only both failing throws.
     public func artistContent(artistID: String) async throws -> ArtistContent {
+        if let repository { let raw = withoutCache(); return try await repository.value(key: "artist.\(artistID)") { try await raw.artistContent(artistID: artistID) } }
         async let tracks = Result { try await artistTopTracks(artistID: artistID) }
         async let albums = Result { try await artistAlbums(artistID: artistID) }
         let (topTracks, artistAlbums) = await (tracks, albums)
@@ -433,6 +475,7 @@ public struct LibraryClient: Sendable {
             else { throw LibraryError.invalidResponse }
             try await requester.send(requester.request(url: url, method: "POST"))
         }
+        await repository?.invalidateQueries()
     }
 
     /// Creates a music playlist with these songs (`POST /Playlists`) and returns it.
@@ -450,6 +493,7 @@ public struct LibraryClient: Sendable {
         let data = try await requester.send(requester.request(url: url, method: "POST", body: body))
         struct Created: Decodable { let id: String; enum CodingKeys: String, CodingKey { case id = "Id" } }
         guard let created = try? JSONDecoder().decode(Created.self, from: data), !created.id.isEmpty else { throw LibraryError.invalidResponse }
+        await repository?.invalidateQueries()
         return Playlist(id: created.id, name: name, trackCount: trackIDs.count)
     }
 
@@ -465,5 +509,6 @@ public struct LibraryClient: Sendable {
               let url = requester.url(path: "/UserFavoriteItems/\(URLEncoding.component(trackID))", query: [("userId", requester.session.userID)])
         else { throw LibraryError.invalidResponse }
         try await requester.send(requester.request(url: url, method: isFavorite ? "POST" : "DELETE"))
+        await repository?.recordFavorite(id: trackID, wanted: isFavorite)
     }
 }

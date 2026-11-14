@@ -33,7 +33,8 @@ struct RootView: View {
                             appVersion: Self.versionText,
                             cacheBytes: { AppEnvironment.shared.imageCacheBytes },
                             clearCaches: { await AppEnvironment.shared.clearCaches() },
-                            clearRecentSearches: {}),
+                            clearRecentSearches: {}, librarySync: AppEnvironment.shared.librarySync,
+                            synchronize: { await AppEnvironment.shared.synchronizeLibrary(full: true) }),
                          favorite: { id, wanted in await AppEnvironment.shared.setFavorite(id: id, wanted: wanted) }, play: { request in
                     try await AppEnvironment.shared.play(request, for: session)
                 }, signOut: { await AppEnvironment.shared.signOut() },
@@ -49,14 +50,21 @@ struct RootView: View {
                 OnboardingView(auth: auth)
             }
         }
-        #if os(iOS)
-        .task(id: auth.session) { await AppEnvironment.shared.prepareDownloads() }
-        #endif
+        .task(id: auth.session) {
+            #if os(iOS)
+            await AppEnvironment.shared.prepareDownloads()
+            #endif
+            await AppEnvironment.shared.synchronizeLibrary()
+        }
+        .onChange(of: AppEnvironment.shared.network.isConnected) { _, connected in
+            if connected { Task { await AppEnvironment.shared.synchronizeLibrary() } }
+        }
         .jellyBeatTheme()
         .launchAnimation()
         .onChange(of: scenePhase) { _, phase in
             // Leaving the foreground may be the last chance to save the position before the system ends the app.
             if phase != .active { AppEnvironment.shared.persister.flushNow() }
+            else { Task { await AppEnvironment.shared.synchronizeLibrary() } }
         }
     }
 }

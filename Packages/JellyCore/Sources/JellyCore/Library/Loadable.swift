@@ -68,7 +68,7 @@ public final class Loadable<Value: Sendable> {
 
 /// What an artist's page shows: the songs they are most played for and their albums. The two are fetched
 /// independently, so one failing does not hide the other.
-public struct ArtistContent: Sendable, Equatable {
+public struct ArtistContent: Codable, Sendable, Equatable {
     public var topTracks: [Track]
     public var albums: [Album]
     public var topTracksFailed: Bool

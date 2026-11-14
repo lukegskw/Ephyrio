@@ -14,6 +14,8 @@ struct SettingsContext {
     /// Empties the image cache and the saved Home feed.
     let clearCaches: @MainActor () async -> Void
     let clearRecentSearches: @MainActor () -> Void
+    var librarySync: LibrarySyncStatus? = nil
+    var synchronize: (@MainActor () async -> Void)? = nil
 }
 
 extension StreamQuality {
@@ -57,6 +59,15 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.ink2)
 
+                if let sync = context.librarySync, let synchronize = context.synchronize {
+                    Section("Library cache") {
+                        if sync.isSyncing { ProgressView("Syncing library…") }
+                        if let date = sync.lastSynced { Text("Last synced \(date.formatted(date: .abbreviated, time: .shortened))").font(.footnote) }
+                        if let error = sync.error { Text(error).foregroundStyle(Theme.gold) }
+                        Button("Sync library now") { Task { await synchronize() } }.disabled(sync.isSyncing)
+                            .accessibilityIdentifier("settings.syncLibrary")
+                    }.listRowBackground(Theme.ink2)
+                }
                 Section {
                     row("Image cache", cacheText, id: "settings.cacheSize")
                     Button("Clear cache") { confirmsClear = true }
@@ -72,7 +83,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Storage")
                 } footer: {
-                    Text("Clearing removes saved covers and the Home feed. They are downloaded again when needed; your music and playlists stay on the server.")
+                    Text("Clearing removes cached covers, Home and library metadata. Downloaded audio is kept; manage it in Downloads. Your server music and playlists are unchanged.")
                 }
                 .listRowBackground(Theme.ink2)
 

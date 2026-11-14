@@ -25,7 +25,7 @@ struct MacSettingsRoot: View {
                                 server: session.serverURL.absoluteString, cacheBytes: { env.imageCacheBytes },
                                 clearCache: { await env.clearCaches() },
                                 clearRecents: { env.searchModel(for: session).clearRecents() },
-                                signOut: { await env.signOut() })
+                                signOut: { await env.signOut() }, librarySync: env.librarySync, synchronize: { await env.synchronizeLibrary(full: true) })
             } else {
                 ContentUnavailableView("Sign in to manage your account", systemImage: "person.crop.circle")
                     .frame(width: 480, height: 280)
@@ -42,6 +42,8 @@ struct MacSettingsView: View {
     let clearCache: @MainActor () async -> Void
     let clearRecents: @MainActor () -> Void
     let signOut: @MainActor () async -> Void
+    var librarySync: LibrarySyncStatus? = nil
+    var synchronize: (@MainActor () async -> Void)? = nil
     @State private var confirmsSignOut = false
     @State private var confirmsClear = false
     @State private var busy = false
@@ -61,19 +63,27 @@ struct MacSettingsView: View {
                                 Text("Changes apply to the next song that starts.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let sync = librarySync, let synchronize {
+                Section("Library cache") {
+                    if sync.isSyncing { ProgressView("Syncing library…") }
+                    if let date = sync.lastSynced { Text("Last synced \(date.formatted(date: .abbreviated, time: .shortened))").font(.caption) }
+                    if let error = sync.error { Text(error).foregroundStyle(.secondary) }
+                    Button("Sync library now") { Task { await synchronize() } }.disabled(sync.isSyncing)
+                }
+            }
             Section("Storage") {
                 LabeledContent("Cached covers", value: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
-                Button("Clear cached covers and Home feed…") { confirmsClear = true }
+                Button("Clear cached covers and library…") { confirmsClear = true }
                 Button("Clear recent searches") { clearRecents(); status = "Recent searches cleared" }
                 if let status { Text(status).font(.caption).foregroundStyle(.secondary) }
             }
         }
-        .formStyle(.grouped).frame(width: 540, height: 510).disabled(busy)
+        .formStyle(.grouped).frame(width: 540, height: 620).disabled(busy)
         .onAppear { bytes = cacheBytes() }
         .confirmationDialog("Sign out and stop playback?", isPresented: $confirmsSignOut) {
             Button("Sign out", role: .destructive) { Task { busy = true; await signOut(); busy = false } }
         }
-        .confirmationDialog("Clear cached covers and the Home feed?", isPresented: $confirmsClear) {
+        .confirmationDialog("Clear cached covers, Home and library metadata?", isPresented: $confirmsClear) {
             Button("Clear cache", role: .destructive) {
                 Task { busy = true; await clearCache(); bytes = cacheBytes(); status = "Cache cleared"; busy = false }
             }

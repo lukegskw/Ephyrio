@@ -15,6 +15,8 @@ import JellyCore
     let favorite: @MainActor (String, Bool) async -> Bool
     let clearCaches: @MainActor () async -> Void
     let signOut: @MainActor () async -> Void
+    var librarySync: LibrarySyncStatus? = nil
+    var synchronize: (@MainActor () async -> Void)? = nil
 
     static func live(session: UserSession) -> TVContext {
         let environment = AppEnvironment.shared
@@ -24,7 +26,8 @@ import JellyCore
                          userName: session.userName, serverName: session.serverURL.host() ?? "Jellyfin",
                          play: { try await environment.play($0, for: session) },
                          favorite: { await environment.setFavorite(id: $0, wanted: $1) },
-                         clearCaches: { await environment.clearCaches() }, signOut: { await environment.signOut() })
+                         clearCaches: { await environment.clearCaches() }, signOut: { await environment.signOut() }, librarySync: environment.librarySync,
+                         synchronize: { await environment.synchronizeLibrary(full: true) })
     }
 }
 
@@ -110,8 +113,15 @@ private struct TVSettingsView: View {
                 .accessibilityIdentifier("tv.settings.quality")
                 Text("Changes apply to the next song.").foregroundStyle(Theme.muted)
             }
+            if let sync = context.librarySync, let synchronize = context.synchronize {
+                Section("Library cache") {
+                    if sync.isSyncing { ProgressView("Syncing library…") }
+                    if let error = sync.error { Text(error) }
+                    Button("Sync library now") { Task { await synchronize() } }.disabled(sync.isSyncing)
+                }
+            }
             Section("Storage") {
-                Button("Clear cached covers and Home") { confirmsClear = true }
+                Button("Clear cached covers and library") { confirmsClear = true }
                 Button("Clear recent searches") { context.search.clearRecents(); status = "Recent searches cleared" }
                 if !status.isEmpty { Text(status) }
             }
