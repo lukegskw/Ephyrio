@@ -912,3 +912,15 @@ The unchanged local-file real-audio integration tests fail on Mac and iOS Simula
 timeouts. Do not infer successful Mac streaming from a silent fixture or hide that failure with a filtered green run.
 Native computer-use cannot find windows in the current desktop session, and the physical phone is unavailable.
 The current checklist and PLAN record these boundaries rather than claiming physical/visual acceptance.
+
+### Siri music-provider registration correction (P4.10)
+
+The owner's first voice test rejects JellyBeat despite Siri authorization. The app declares INPlayMediaIntent but
+omits INSupportedMediaCategories. Apple's
+[app-level category reference](https://developer.apple.com/documentation/bundleresources/information-property-list/insupportedmediacategories)
+requires supported media categories for Siri playback discovery. Register INMediaCategoryMusic at the app root in
+project.yml; XcodeGen regenerates Info.plist. In-app handling on iOS 14+ remains supported by Apple's
+[configuration guide](https://developer.apple.com/documentation/xcode/configuring-siri-support), so an extension and
+shared credentials are unnecessary for this correction. A compiled-app metadata assertion reproduces the missing
+category, then passes after the fix; previous tests covered intent dispatch but missed music-provider discovery.
+The missing declaration is a concrete defect consistent with the symptom, not proof that physical Siri now succeeds.

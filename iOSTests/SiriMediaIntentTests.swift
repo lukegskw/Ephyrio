@@ -133,6 +133,8 @@ import Testing
     @Test func applicationDeclaresAndDispatchesTheSystemMediaIntent() {
         let intents = Bundle.main.object(forInfoDictionaryKey: "INIntentsSupported") as? [String]
         #expect(intents?.contains("INPlayMediaIntent") == true)
+        let categories = Bundle.main.object(forInfoDictionaryKey: "INSupportedMediaCategories") as? [String]
+        #expect(categories == ["INMediaCategoryMusic"], "Siri must discover this app as a music provider, not just a shortcut handler")
         let delegate = JellyBeatAppDelegate()
         #expect(delegate.application(UIApplication.shared, handlerFor: SiriFixture.intent()) is SiriMediaIntentHandler)
     }
