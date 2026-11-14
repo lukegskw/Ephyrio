@@ -82,7 +82,7 @@ struct TVNowPlayingView: View {
                             if player.isBuffering {
                                 Text("Buffering…").font(.caption).foregroundStyle(Theme.muted)
                             }
-                            if let error = player.error { Text(error.message).font(.caption).foregroundStyle(Theme.gold) }
+                            if let error = player.error { Text(UserFacingError.message(error)).font(.caption).foregroundStyle(Theme.gold) }
                         }.frame(maxWidth: 950, alignment: .leading)
                     }.padding(.horizontal, 90).padding(.vertical, 30)
                 }
