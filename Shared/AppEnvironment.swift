@@ -45,11 +45,12 @@ final class AppEnvironment {
     #if os(iOS)
     func prepareDownloads() async {
         if let session = auth.session { await downloads.activate(session, client: client) }
-        else { downloads.deactivate() }
+        else { await downloads.deactivate() }
     }
     func download(_ source: EnqueueSource, for session: UserSession) async throws {
         guard auth.session == session, !isSigningOut else { throw CancellationError() }
         await downloads.activate(session, client: client)
+        guard auth.session == session, !isSigningOut else { throw CancellationError() }
         let reader = libraryClient(for: session)
         let tracks: [Track]
         let collection: DownloadCollection?
@@ -241,7 +242,7 @@ final class AppEnvironment {
         guard !isSigningOut else { return }
         isSigningOut = true
         #if os(iOS)
-        downloads.deactivate()
+        await downloads.deactivate()
         #endif
         defer { isSigningOut = false }
         // An expired token is of no use to the server: end it at once, so the screens change without waiting for the rest.
@@ -361,7 +362,7 @@ final class AppEnvironment {
         Task { @MainActor [auth, player, persister, playbackStore] in
             #if os(iOS)
             if let session = auth.session { await downloads.activate(session, client: client) }
-            else { downloads.deactivate() }
+            else { await downloads.deactivate() }
             #endif
             if let saved = playbackStore.load() {
                 if let userID = auth.session.map(AccountScope.key), saved.userID == userID {

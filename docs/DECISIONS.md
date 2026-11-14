@@ -1028,3 +1028,14 @@ server, OS background session or audible playback. UI audits cover descriptions/
 contrast/text clipping on the empty Downloads screen. They do not prove all-screen speech, every text-size combination
 or physical TV focus. A hosted presentation test also verifies that a visible iPhone Library replaces its invalidated
 list after cache sync; TV loading tasks are keyed to the list instance for the same reason.
+
+### P6.1 restoration follow-up
+
+Normal startup and the background-session delegate join one restoration task. Sign-out waits for that short local
+restoration before persisting cancellations. Attempt-named staging files and the generated installed filename recover
+a transfer interrupted between delegate delivery, audio installation and manifest save, without downloading it again.
+Late duplicate callbacks cannot delete published audio. Cancelled/unowned staging is cleaned up; staging is protected
+and excluded from backup too. URLSession owns framing/range resumption; its final Content-Length need not describe the
+assembled file. A finite playable asset is required, and local HLS/text manifests are explicitly rejected.
+Unreadable manifests are preserved and block new jobs until restoration succeeds or the owner explicitly clears them.
+Collection menus/actions cancel all unfinished members or retry missing tracks; complete shared song files are reused.

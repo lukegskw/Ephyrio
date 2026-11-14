@@ -88,7 +88,7 @@ struct ShellPreview: View {
                 home.clear()
                 library.invalidate()
                 search.invalidate()
-                downloads.deactivate()
+                await downloads.deactivate()
                 signedOut = true
             }, downloads: downloads, download: { source in
                 let tracks: [Track]

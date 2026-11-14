@@ -40,11 +40,48 @@ public struct DownloadFileStore: Sendable {
         let directory = folder(scope)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let target = directory.appendingPathComponent(name)
-        try FileManager.default.moveItem(at: temporary, to: target)
+        if temporary.standardizedFileURL != target.standardizedFileURL {
+            if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
+            try FileManager.default.moveItem(at: temporary, to: target)
+        }
         #if os(iOS)
         try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: target.path)
         #endif
         return name
+    }
+    /// Recover the short crash windows between delegate delivery, installation and manifest persistence.
+    func recoveryEvents(_ records: [DownloadRecord], scope: String) -> [DownloadEvent] {
+        let active = records.filter { $0.state == .queued || $0.state == .downloading }
+        let incoming = (try? FileManager.default.contentsOfDirectory(at: root.appendingPathComponent("incoming"), includingPropertiesForKeys: nil)) ?? []
+        let attempts = Set(active.map { $0.attempt.uuidString })
+        for url in incoming where !attempts.contains(String(url.lastPathComponent.split(separator: "_").first ?? "")) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        var result: [DownloadEvent] = []
+        for record in active {
+            let installed = folder(scope).appendingPathComponent(record.attempt.uuidString + "." + DownloadRequest.fileExtension(for: record.track))
+            let candidates = [installed] + incoming.filter { $0.lastPathComponent.hasPrefix(record.attempt.uuidString + "_") }
+            for url in candidates {
+                guard let values = try? FileManager.default.attributesOfItem(atPath: url.path),
+                      values[.type] as? FileAttributeType == .typeRegular,
+                      let bytes = (values[.size] as? NSNumber)?.int64Value, bytes > 0 else { continue }
+                result.append(.staged(record.attempt, url, bytes: bytes))
+            }
+        }
+        return result
+    }
+    func removeIncomplete(_ record: DownloadRecord, scope: String) {
+        guard record.state != .complete else { return }
+        let incoming = (try? FileManager.default.contentsOfDirectory(at: root.appendingPathComponent("incoming"), includingPropertiesForKeys: nil)) ?? []
+        for url in incoming where url.lastPathComponent.hasPrefix(record.attempt.uuidString + "_") { try? FileManager.default.removeItem(at: url) }
+        let installed = folder(scope).appendingPathComponent(record.attempt.uuidString + "." + DownloadRequest.fileExtension(for: record.track))
+        try? FileManager.default.removeItem(at: installed)
+    }
+    /// Published audio is removed only by explicit storage actions, never by an obsolete delivery callback.
+    func discardStaging(_ url: URL) {
+        if url.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL == root.standardizedFileURL,
+           valid(url.lastPathComponent) { return }
+        try? FileManager.default.removeItem(at: url)
     }
     func remove(_ record: DownloadRecord, scope: String) throws {
         if let name = record.filename, valid(name) {

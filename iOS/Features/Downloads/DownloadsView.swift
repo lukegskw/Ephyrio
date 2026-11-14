@@ -20,7 +20,10 @@ struct DownloadsView: View {
                         play(.tracks(manager.readyTracks, startingAt: 0, shuffled: false))
                     }.accessibilityIdentifier("downloads.playAll")
                 }
-                if let issue = manager.issue { Text(issue).foregroundStyle(Theme.gold).accessibilityLabel("Download error: \(issue)") }
+                if let issue = manager.issue {
+                    Text(issue).foregroundStyle(Theme.gold).accessibilityLabel("Download error: \(issue)")
+                    Button("Retry restoring downloads") { Task { await manager.restoreSavedDownloads() } }
+                }
             }.listRowBackground(Theme.ink2)
             if !manager.collections.isEmpty {
                 Section("Albums and playlists") {
@@ -38,6 +41,12 @@ struct DownloadsView: View {
                                 Text("\(available.count) of \(collection.tracks.count) tracks available offline").font(.caption).foregroundStyle(Theme.muted)
                             }
                         }
+                        .contextMenu {
+                            Button("Download missing tracks", systemImage: "arrow.down.circle") { manager.enqueue(collection.tracks, collection: collection) }
+                            Button("Cancel collection download", systemImage: "xmark.circle") { manager.cancelCollection(collection.id) }
+                        }
+                        .accessibilityAction(named: "Download missing tracks") { manager.enqueue(collection.tracks, collection: collection) }
+                        .accessibilityAction(named: "Cancel collection download") { manager.cancelCollection(collection.id) }
                     }
                 }.listRowBackground(Theme.ink2)
             }
@@ -80,7 +89,7 @@ struct DownloadsView: View {
                         .contextMenu { Button("Remove download", role: .destructive) { manager.remove(record.id) } }
                 }
             }.listRowBackground(Theme.ink2)
-            if !manager.records.isEmpty {
+            if !manager.records.isEmpty || manager.issue != nil {
                 Button("Remove all downloads", role: .destructive) { confirmsRemoval = true }.listRowBackground(Theme.ink2)
             }
         }

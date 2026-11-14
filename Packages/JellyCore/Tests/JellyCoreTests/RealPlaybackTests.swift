@@ -43,6 +43,17 @@ private func waitUntil(_ timeout: Double = 10, _ condition: @MainActor () -> Boo
 /// Integration test of the real `AVQueuePlayerBackend`: actual audio, local files, no network.
 /// It plays two short, quiet tones (you may hear them for a few seconds).
 @MainActor @Suite struct RealPlaybackTests {
+    @Test func downloadedAudioValidationAcceptsFiniteAudioAndRejectsManifestsAndTruncation() async throws {
+        let tone = try writeTone(named: "download-validation", seconds: 1, frequency: 440)
+        let invalid = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp3")
+        defer { try? FileManager.default.removeItem(at: tone); try? FileManager.default.removeItem(at: invalid) }
+        #expect(await DownloadedAudioValidator.isPlayable(tone))
+        try Data("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=128000\nhttps://segments.invalid/audio.ts".utf8).write(to: invalid)
+        #expect(!(await DownloadedAudioValidator.isPlayable(invalid)))
+        try Data("RIFFbroken".utf8).write(to: invalid)
+        #expect(!(await DownloadedAudioValidator.isPlayable(invalid)))
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func playsPausesSeeksAdvancesAndFinishes() async throws {
         let files = [

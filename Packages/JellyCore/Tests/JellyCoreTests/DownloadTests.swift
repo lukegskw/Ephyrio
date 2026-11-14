@@ -96,3 +96,108 @@ final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
         #expect(AccountScope.key(session()) != AccountScope.key(session("other")))
     }
 }
+
+private actor DownloadRestoreGate {
+    var calls = 0
+    var released = false
+    var pending: [CheckedContinuation<Void, Never>] = []
+    func wait() async {
+        calls += 1
+        if !released { await withCheckedContinuation { pending.append($0) } }
+    }
+    var waiting: Bool { !pending.isEmpty }
+    func release() { released = true; let old = pending; pending = []; old.forEach { $0.resume() } }
+}
+private struct GatedDownloadTransport: DownloadTransport {
+    let gate: DownloadRestoreGate
+    func setEvents(_ callback: @escaping @Sendable (DownloadEvent) -> Void) {}
+    func start(_ request: URLRequest, attempt: UUID) {}
+    func cancel(_ attempt: UUID) {}
+    func resume(_ attempt: UUID) {}
+    func tasks() async -> [DownloadTaskInfo] { await gate.wait(); return [] }
+}
+
+extension DownloadTests {
+    @Test func overlappingRestoresShareOneTaskAndNeverOverwriteTheManifestWithAnEmptyCatalog() async throws {
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = DownloadFileStore(root: root), gate = DownloadRestoreGate()
+        var record = DownloadRecord(track: track)
+        let staged = temporary(); try Data([1, 2, 3]).write(to: staged)
+        record.filename = try store.install(staged, record: record, scope: AccountScope.key(session()))
+        record.state = .complete; record.received = 3
+        try store.save(DownloadManifest(records: [record]), scope: AccountScope.key(session()))
+        let manager = DownloadManager(store: store, transport: GatedDownloadTransport(gate: gate), validate: { _ in true })
+        let first = Task { await manager.activate(session(), client: client) }
+        let end = ContinuousClock.now + .seconds(3)
+        while !(await gate.waiting), ContinuousClock.now < end { await Task.yield() }
+        #expect(await gate.waiting)
+        let second = Task { await manager.activate(session(), client: client) }
+        await gate.release(); await first.value; await second.value
+        #expect(await gate.calls == 1)
+        #expect(manager.readyTracks == [track] && manager.storedBytes == 3)
+        #expect(try store.load(AccountScope.key(session())).records.count == 1)
+    }
+    @Test func signingOutDuringRestorePersistsCancellationWithoutLosingCompletedFiles() async throws {
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = DownloadFileStore(root: root), gate = DownloadRestoreGate()
+        try store.save(DownloadManifest(records: [DownloadRecord(track: track)]), scope: AccountScope.key(session()))
+        let manager = DownloadManager(store: store, transport: GatedDownloadTransport(gate: gate), validate: { _ in true })
+        let first = Task { await manager.activate(session(), client: client) }
+        let end = ContinuousClock.now + .seconds(3)
+        while !(await gate.waiting), ContinuousClock.now < end { await Task.yield() }
+        let logout = Task { await manager.deactivate() }
+        await gate.release(); await first.value; await logout.value
+        #expect(manager.records.isEmpty)
+        #expect(try store.load(AccountScope.key(session())).records.first?.state == .cancelled)
+    }
+    @Test func collectionCancellationStopsEveryMemberBeforeStartingQueuedMembers() async {
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let transport = TestDownloadTransport()
+        let manager = DownloadManager(store: DownloadFileStore(root: root), transport: transport, validate: { _ in true })
+        await manager.activate(session(), client: client)
+        let tracks = (0..<8).map { Track(id: "\($0)", title: "Song \($0)", artistName: "Artist") }
+        let collection = DownloadCollection(source: .playlist(Playlist(id: "playlist", name: "Playlist")), tracks: tracks)
+        manager.enqueue(tracks, collection: collection)
+        #expect(transport.starts.count == 3)
+        manager.cancelCollection(collection.id)
+        #expect(manager.records.allSatisfy { $0.state == .cancelled } && transport.starts.count == 3)
+        manager.enqueue(tracks, collection: collection)
+        #expect(transport.starts.count == 6 && manager.records.count == 8)
+    }
+    @Test func unreadableManifestsAreNotOverwrittenByNewJobsAndCanBeExplicitlyCleared() async throws {
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = DownloadFileStore(root: root), key = AccountScope.key(session()), transport = TestDownloadTransport()
+        try FileManager.default.createDirectory(at: store.folder(key), withIntermediateDirectories: true)
+        let file = store.folder(key).appendingPathComponent("manifest.json")
+        let broken = Data("broken".utf8); try broken.write(to: file)
+        let manager = DownloadManager(store: store, transport: transport, validate: { _ in true })
+        await manager.activate(session(), client: client); manager.enqueue([track])
+        #expect(manager.issue != nil && transport.starts.isEmpty)
+        #expect(try Data(contentsOf: file) == broken)
+        manager.removeAll(); manager.enqueue([track])
+        #expect(manager.issue == nil && transport.starts.count == 1)
+    }
+}
+
+extension DownloadTests {
+    @Test func aCompletedTransferInterruptedBeforeManifestSaveIsRecoveredWithoutRedownloading() async throws {
+        for alreadyInstalled in [false, true] {
+            let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+            let store = DownloadFileStore(root: root), transport = TestDownloadTransport()
+            var record = DownloadRecord(track: track); record.state = .downloading
+            let incoming = root.appendingPathComponent("incoming")
+            try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
+            let staged = incoming.appendingPathComponent(record.attempt.uuidString + "_" + UUID().uuidString)
+            try Data([1, 2, 3]).write(to: staged)
+            if alreadyInstalled { _ = try store.install(staged, record: record, scope: AccountScope.key(session())) }
+            try store.save(DownloadManifest(records: [record]), scope: AccountScope.key(session()))
+            let manager = DownloadManager(store: store, transport: transport, validate: { _ in true })
+            await manager.activate(session(), client: client)
+            #expect(manager.readyTracks == [track] && transport.starts.isEmpty)
+            let local = try #require(manager.localURL(for: track))
+            // A second delivery after the commit must never remove the now-published audio file.
+            transport.emit(.staged(record.attempt, local, bytes: 3)); await Task.yield()
+            #expect(FileManager.default.fileExists(atPath: local.path))
+        }
+    }
+}

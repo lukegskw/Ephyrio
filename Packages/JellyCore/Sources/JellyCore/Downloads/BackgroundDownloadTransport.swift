@@ -57,15 +57,20 @@ public final class BackgroundDownloadTransport: NSObject, DownloadTransport, URL
         guard let id = downloadTask.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
         let response = downloadTask.response as? HTTPURLResponse
         let mime = response?.mimeType?.lowercased() ?? ""
-        guard let response, (200..<300).contains(response.statusCode), !mime.contains("json"), !mime.contains("html"),
-              let bytes = try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize, bytes > 0,
-              response.expectedContentLength <= 0 || response.expectedContentLength == Int64(bytes) else {
+        guard let response, (200..<300).contains(response.statusCode), !mime.contains("json"), !mime.contains("html"), !mime.contains("mpegurl"),
+              let bytes = try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize, bytes > 0 else {
             emit(.failed(id, unauthorized: response?.statusCode == 401, retryable: response.map { [408, 429, 500, 502, 503, 504].contains($0.statusCode) } ?? false, retryAfter: response?.value(forHTTPHeaderField: "Retry-After"))); return
         }
         do {
             try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
-            let staged = incoming.appendingPathComponent(UUID().uuidString)
+            var directory = incoming; var values = URLResourceValues(); values.isExcludedFromBackup = true
+            try directory.setResourceValues(values)
+            let staged = incoming.appendingPathComponent(id.uuidString + "_" + UUID().uuidString)
+            // URLSession owns transfer framing/range resumption; Content-Length may describe only the final range.
             try FileManager.default.moveItem(at: location, to: staged)
+            #if os(iOS)
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: staged.path)
+            #endif
             emit(.staged(id, staged, bytes: Int64(bytes)))
         } catch { emit(.failed(id, unauthorized: false)) }
     }
