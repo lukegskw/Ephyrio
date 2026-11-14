@@ -48,6 +48,16 @@ import Testing
 }
 
 @MainActor @Suite struct SiriMediaIntentTests {
+    @Test(arguments: [INMediaItemType.artist, .music, .unknown])
+    func ownersNamedArtistRequestDispatchesToTheSharedArtistPlayer(type: INMediaItemType) async {
+        let fixture = SiriFixture()
+        fixture.results = SearchResults(artists: [Artist(id: "anthrax", name: "Anthrax")])
+        #expect(await fixture.handler.perform(fixture.request(name: "Anthrax", type: type)) == .success)
+        #expect(fixture.queries == ["Anthrax"] && fixture.resumed == 0)
+        guard case .artist(let artist) = fixture.requests.first else { Issue.record("must play the named artist"); return }
+        #expect(artist.id == "anthrax")
+    }
+
     @Test func resolvesWithoutPlayingThenHandlesTheSelectedAlbumWithShuffle() async throws {
         let f = SiriFixture()
         guard case .choices(let choices) = await f.handler.resolve(f.request()) else { Issue.record("must resolve album"); return }
