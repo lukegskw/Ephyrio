@@ -33,6 +33,18 @@ private actor CacheFetchGate {
     func finish() { continuation?.resume(returning: [Track(id: "late", title: "Late", artistName: "Artist")]); continuation = nil }
 }
 @Suite struct LibraryRepositoryTests {
+    @Test func anOverlappingCatalogReadCannotRepopulateMemoryAfterClearing() async throws {
+        for _ in 0..<12 {
+            let repo = LibraryRepository(scope: "account", store: Task { try LibraryCacheStore.open(inMemory: true) })
+            let fixture = SyncFixture()
+            try await repo.synchronize(load: { try await fixture.load($0, $1, $2, $3) })
+            async let read = try? repo.catalogPage(LibraryContent(kind: .tracks), start: 0, limit: 100)
+            async let cleared: Void = try await repo.clear()
+            _ = await read; try await cleared
+            let after = try await repo.catalogPage(LibraryContent(kind: .tracks), start: 0, limit: 100)
+            #expect(after == nil, "an older actor read must not resurrect a cleared catalog")
+        }
+    }
     @Test func clearingCacheRejectsAnOlderFetchThatIgnoresCancellation() async throws {
         let store = Task { try LibraryCacheStore.open(inMemory: true) }
         let repo = LibraryRepository(scope: "account", store: store)

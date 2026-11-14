@@ -11,6 +11,7 @@ public actor LibraryRepository {
     private let issue: @Sendable () async -> Void
     private var active = true
     private var generation = 0
+    private var catalogRevision = 0
     private var refreshing = Set<String>()
     private var sortedCatalogs: [LibraryContent: [LibrarySyncEntry]] = [:]
     private var syncTask: Task<Void, any Error>?
@@ -79,6 +80,7 @@ public actor LibraryRepository {
     }
     public func catalogPage(_ content: LibraryContent, start: Int, limit: Int) async throws -> LibraryPage? {
         try check()
+        let revision = catalogRevision
         if let rows = sortedCatalogs[content] {
             return LibraryPage(items: rows.dropFirst(max(0, start)).prefix(min(500, max(1, limit))).map { $0.entry }, startIndex: max(0, start), totalCount: rows.count)
         }
@@ -106,6 +108,7 @@ public actor LibraryRepository {
             }
             return content.sort.descending ? !order && left.entry.id != right.entry.id : order
         }
+        guard catalogRevision == revision else { throw CancellationError() }
         if sortedCatalogs.count >= 8 { sortedCatalogs.removeAll() }
         sortedCatalogs[content] = rows
         let start = max(0, start), count = min(500, max(1, limit))
@@ -164,21 +167,32 @@ public actor LibraryRepository {
                 guard !added.isEmpty, offset < 2_000_000 else { throw LibraryError.invalidResponse }
             }
             try check()
-            sortedCatalogs = sortedCatalogs.filter { $0.key.kind != kind }
+            invalidateCatalogs(kind: kind)
             try await cache.apply(scope: scope, kind: kind, entries: entries, full: complete,
                                   stamp: LibrarySyncStamp(date: started, fullDate: complete ? started : previous!.fullDate, incrementalUnsupported: unsupported))
+            invalidateCatalogs(kind: kind)
         }
-        try check(); await changed()
+        try check(); invalidateCatalogs(); await changed()
     }
-    public func clear() async throws { generation += 1; sortedCatalogs.removeAll(); syncTask?.cancel(); if let syncTask { _ = try? await syncTask.value }; try await store.value.clear(scope: scope); await changed() }
+    private func invalidateCatalogs(kind: LibraryKind? = nil) {
+        catalogRevision &+= 1
+        if let kind { sortedCatalogs = sortedCatalogs.filter { $0.key.kind != kind } }
+        else { sortedCatalogs.removeAll() }
+    }
+    public func clear() async throws {
+        generation += 1; invalidateCatalogs(); syncTask?.cancel()
+        if let syncTask { _ = try? await syncTask.value }
+        try await store.value.clear(scope: scope)
+        invalidateCatalogs(); await changed()
+    }
     public func invalidateQueries() async {
-        generation += 1; sortedCatalogs = sortedCatalogs.filter { $0.key.kind != .playlists }
-        do { let cache = try await store.value; try await cache.invalidateQueries(scope: scope); try await cache.invalidateCatalog(scope: scope, kind: .playlists); await changed() }
+        generation += 1; invalidateCatalogs(kind: .playlists)
+        do { let cache = try await store.value; try await cache.invalidateQueries(scope: scope); try await cache.invalidateCatalog(scope: scope, kind: .playlists); invalidateCatalogs(kind: .playlists); await changed() }
         catch { await issue() }
     }
     public func recordFavorite(id: String, wanted: Bool) async {
-        generation += 1; sortedCatalogs.removeAll()
-        do { try await store.value.recordFavorite(scope: scope, id: id, wanted: wanted); await changed() }
+        generation += 1; invalidateCatalogs()
+        do { try await store.value.recordFavorite(scope: scope, id: id, wanted: wanted); invalidateCatalogs(); await changed() }
         catch { await issue() }
     }
 }

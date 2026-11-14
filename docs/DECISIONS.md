@@ -1064,3 +1064,11 @@ once only when all three rows remain in their initial order. Final order and eng
 Two restored runs passed; replacing the onMove operation with a no-op made the test fail even with that retry. Final
 player/large-text regression results are recorded in the phase verification below. Physical drag and VoiceOver speech
 remain owner checks.
+
+### P6.3 catalog publication ordering
+
+A clear/read race reproduced a false cached empty catalog after clearing. Catalog reads now snapshot a revision and
+cannot publish into the sorted-memory cache after invalidation. Sync, favorites, playlist invalidation and clear bracket
+their store changes with invalidation; completion clears cross-kind derived sorts too. The overlapping-read regression
+failed before the fix and when the revision/publication guards were deliberately removed; all 14 cache tests pass after
+restoration. This protects both clearing and reads overlapping a completed background sync.
