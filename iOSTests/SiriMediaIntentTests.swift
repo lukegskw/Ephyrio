@@ -135,6 +135,10 @@ import Testing
         #expect(intents?.contains("INPlayMediaIntent") == true)
         let categories = Bundle.main.object(forInfoDictionaryKey: "INSupportedMediaCategories") as? [String]
         #expect(categories == ["INMediaCategoryMusic"], "Siri must discover this app as a music provider, not just a shortcut handler")
+        let handler = SiriFixture().handler
+        #expect(handler.responds(to: NSSelectorFromString("handlePlayMedia:completion:")))
+        #expect(handler.responds(to: NSSelectorFromString("confirmPlayMedia:completion:")))
+        #expect(handler.responds(to: NSSelectorFromString("resolveMediaItemsForPlayMedia:withCompletion:")))
         let delegate = JellyBeatAppDelegate()
         #expect(delegate.application(UIApplication.shared, handlerFor: SiriFixture.intent()) is SiriMediaIntentHandler)
     }
