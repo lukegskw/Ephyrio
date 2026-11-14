@@ -47,6 +47,9 @@ struct RootView: View {
                 OnboardingView(auth: auth)
             }
         }
+        #if os(iOS)
+        .task(id: auth.session) { await AppEnvironment.shared.prepareDownloads() }
+        #endif
         .jellyBeatTheme()
         .launchAnimation()
         .onChange(of: scenePhase) { _, phase in

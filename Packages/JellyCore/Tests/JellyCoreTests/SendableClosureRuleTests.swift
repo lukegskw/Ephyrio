@@ -9,6 +9,7 @@ import Testing
 /// another one that calls back on its own queue.
 enum SendableClosureRule {
     static let watched = [
+        "getAllTasks {",                 // URLSession task reconciliation
         ".addTarget {",                 // MPRemoteCommand handlers
         "addObserver(forName:",         // NotificationCenter blocks
         "addPeriodicTimeObserver(",     // AVPlayer clock

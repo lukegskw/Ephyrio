@@ -19,6 +19,12 @@ final class JellyBeatAppDelegate: NSObject, UIApplicationDelegate {
         Self.configuration(for: connectingSceneSession.role)
     }
 
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        AppEnvironment.shared.downloads.handleBackgroundEvents(identifier: identifier, completion: completionHandler)
+        Task { await AppEnvironment.shared.prepareDownloads() }
+    }
+
     static func configuration(for role: UISceneSession.Role) -> UISceneConfiguration {
         // Do not return connectingSceneSession.configuration: it can already contain SwiftUI's AppSceneDelegate.
         // SwiftUI would wrap that delegate again, recursively forwarding scene callbacks to itself.

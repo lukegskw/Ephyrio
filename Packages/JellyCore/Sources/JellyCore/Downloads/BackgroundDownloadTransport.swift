@@ -1,0 +1,77 @@
+import Foundation
+
+/// URLSession delegates are nonisolated. Move temporary files before returning from the delegate callback.
+public final class BackgroundDownloadTransport: NSObject, DownloadTransport, URLSessionDownloadDelegate, @unchecked Sendable {
+    public static let identifier = "com.gigliodev.jellybeat.audio-downloads.v1"
+    private let lock = NSLock()
+    private var callback: (@Sendable (DownloadEvent) -> Void)?
+    private let incoming: URL
+    private var sessionStorage: URLSession!
+
+    public init(incoming: URL, background: Bool = true) {
+        self.incoming = incoming
+        super.init()
+        let config: URLSessionConfiguration
+        #if os(iOS)
+        config = background ? .background(withIdentifier: Self.identifier) : .default
+        config.sessionSendsLaunchEvents = true
+        config.isDiscretionary = false
+        #else
+        config = .default
+        #endif
+        config.httpMaximumConnectionsPerHost = 3
+        config.waitsForConnectivity = true
+        config.timeoutIntervalForResource = 7 * 24 * 60 * 60
+        sessionStorage = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+    }
+    public func setEvents(_ callback: @escaping @Sendable (DownloadEvent) -> Void) { lock.withLock { self.callback = callback } }
+    private func emit(_ event: DownloadEvent) { lock.withLock { callback }?(event) }
+    public func start(_ request: URLRequest, attempt: UUID) {
+        let task = sessionStorage.downloadTask(with: request)
+        task.taskDescription = attempt.uuidString
+        task.resume()
+    }
+    public func resume(_ attempt: UUID) {
+        sessionStorage.getAllTasks { @Sendable tasks in
+            tasks.filter { $0.taskDescription == attempt.uuidString && $0.state == .suspended }.forEach { $0.resume() }
+        }
+    }
+    public func cancel(_ attempt: UUID) {
+        sessionStorage.getAllTasks { @Sendable tasks in
+            tasks.filter { $0.taskDescription == attempt.uuidString }.forEach { $0.cancel() }
+        }
+    }
+    public func tasks() async -> [DownloadTaskInfo] {
+        let tasks = await sessionStorage.allTasks
+        return tasks.compactMap { task in
+            guard let id = task.taskDescription.flatMap(UUID.init(uuidString:)) else { task.cancel(); return nil }
+            return DownloadTaskInfo(attempt: id)
+        }
+    }
+    public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                           totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        guard let id = downloadTask.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
+        emit(.progress(id, received: totalBytesWritten, expected: totalBytesExpectedToWrite))
+    }
+    public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        guard let id = downloadTask.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
+        let response = downloadTask.response as? HTTPURLResponse
+        let mime = response?.mimeType?.lowercased() ?? ""
+        guard let response, (200..<300).contains(response.statusCode), !mime.contains("json"), !mime.contains("html"),
+              let bytes = try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize, bytes > 0,
+              response.expectedContentLength <= 0 || response.expectedContentLength == Int64(bytes) else {
+            emit(.failed(id, unauthorized: response?.statusCode == 401)); return
+        }
+        do {
+            try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
+            let staged = incoming.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.moveItem(at: location, to: staged)
+            emit(.staged(id, staged, bytes: Int64(bytes)))
+        } catch { emit(.failed(id, unauthorized: false)) }
+    }
+    public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        guard error != nil, let id = task.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
+        emit(.failed(id, unauthorized: (task.response as? HTTPURLResponse)?.statusCode == 401))
+    }
+    public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) { emit(.finishedBackgroundEvents) }
+}

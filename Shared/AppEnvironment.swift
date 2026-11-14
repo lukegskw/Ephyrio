@@ -19,6 +19,9 @@ final class AppEnvironment {
     let persister: PlaybackStatePersister
     /// The streaming quality for each kind of connection, edited in Settings.
     let streaming: StreamingSettingsModel
+    #if os(iOS)
+    let downloads: DownloadManager
+    #endif
 
     private var artworkSession: UserSession?
     private var artwork: ArtworkImageStore?
@@ -32,6 +35,32 @@ final class AppEnvironment {
     private var playbackRequestGeneration = 0
     /// Siri snapshots this before resolving a name, so a newer phone/car selection wins during that search too.
     var playbackRequestRevision: Int { playbackRequestGeneration }
+
+    #if os(iOS)
+    func prepareDownloads() async {
+        if let session = auth.session { await downloads.activate(session, client: client) }
+        else { downloads.deactivate() }
+    }
+    func download(_ source: EnqueueSource, for session: UserSession) async throws {
+        guard auth.session == session, !isSigningOut else { throw CancellationError() }
+        await downloads.activate(session, client: client)
+        let reader = libraryClient(for: session)
+        let tracks: [Track]
+        let collection: DownloadCollection?
+        switch source {
+        case .tracks(let values): tracks = values; collection = nil
+        case .album(let album):
+            tracks = try await reader.albumTracks(albumID: album.id)
+            collection = DownloadCollection(source: .album(album), tracks: tracks)
+        case .playlist(let playlist):
+            tracks = try await reader.playlistTracks(playlistID: playlist.id)
+            collection = DownloadCollection(source: .playlist(playlist), tracks: tracks)
+        case .artist: return
+        }
+        guard auth.session == session, !isSigningOut else { throw CancellationError() }
+        downloads.enqueue(tracks, collection: collection)
+    }
+    #endif
 
     /// What every authenticated client does when the server rejects its token: the sign-in expired or was revoked.
     nonisolated static let rejectionHandler: @Sendable (UserSession) -> Void = { session in
@@ -149,6 +178,9 @@ final class AppEnvironment {
     private func endSession(expired: Bool) async {
         guard !isSigningOut else { return }
         isSigningOut = true
+        #if os(iOS)
+        downloads.deactivate()
+        #endif
         defer { isSigningOut = false }
         // An expired token is of no use to the server: end it at once, so the screens change without waiting for the rest.
         if expired { auth.expireSession() }
@@ -200,6 +232,9 @@ final class AppEnvironment {
         self.client = client
         self.streaming = streaming
         self.network = network
+        #if os(iOS)
+        downloads = DownloadManager(rejected: { AppEnvironment.shared.sessionWasRejected($0) })
+        #endif
         #if os(iOS) || os(tvOS)
         let audioSession: AudioSessionController? = AVAudioSessionController()
         #else

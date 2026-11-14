@@ -977,3 +977,11 @@ clarifies the failed voice request was “Tocar Anthrax”. A final 108-case hos
 artist/music/unknown types; disabling artist support failed its regression, then restored tests passed. Runtime checks
 confirm the Objective-C resolve/confirm/handle selectors. The corrected signed build is installed on the iPhone;
 physical Siri parsing/routing is still unverified. Native Mac gestures/VoiceOver/visual acceptance remains pending.
+
+## ADR-031: Account-scoped background audio downloads (P6.1)
+
+**Date:** 2026-11-14. **Status:** Accepted; physical/background acceptance pending.
+
+Use one process-owned `DownloadManager` on iOS and a stable background URLSession identifier. Its nonisolated delegate moves temporary files before returning and feeds an ordered event stream to the main-actor model. Background completion waits for audio validation and the atomic manifest update. The manifest contains domain metadata and generated filenames, never authenticated URLs or headers. Account folders use a SHA-256 server/account key; signing out cancels outstanding work and removes the in-memory catalog. Completed files remain partitioned for the same account's next sign-in. Audio and manifests are excluded from backup and protected until first unlock.
+
+Download original supported containers, otherwise a finite progressive MP3 from Jellyfin (not an HLS playlist). Validate playable audio before publishing a local URL. Limit active jobs to three, default to Wi-Fi, expose cancellation and explicit retry, reconcile saved attempts with the OS session on relaunch, and ignore late callbacks from old attempts. User force-quit is subject to Apple's background-session cancellation policy; reopening reconciles unfinished jobs. Server transcoding, long background transfers, locked-device delivery and disk exhaustion require owner tests.

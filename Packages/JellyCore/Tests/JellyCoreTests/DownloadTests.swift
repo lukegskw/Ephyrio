@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+@testable import JellyCore
+
+final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var callback: (@Sendable (DownloadEvent) -> Void)?
+    private var started: [(URLRequest, UUID)] = []
+    var existing: [DownloadTaskInfo] = []
+    var starts: [(URLRequest, UUID)] { lock.withLock { started } }
+    func setEvents(_ callback: @escaping @Sendable (DownloadEvent) -> Void) { lock.withLock { self.callback = callback } }
+    func start(_ request: URLRequest, attempt: UUID) { lock.withLock { started.append((request, attempt)) } }
+    func cancel(_ attempt: UUID) {}
+    func resume(_ attempt: UUID) {}
+    func tasks() async -> [DownloadTaskInfo] { existing }
+    func emit(_ event: DownloadEvent) { lock.withLock { callback }?(event) }
+}
+
+@MainActor @Suite struct DownloadTests {
+    private let client = ClientInfo(deviceName: "Test", deviceId: "test", version: "1")
+    private let track = Track(id: "a", title: "Song", artistName: "Artist", container: "mp3")
+    private func session(_ user: String = "user") -> UserSession {
+        UserSession(serverURL: URL(string: "https://downloads.invalid/jellyfin")!, serverID: "s", userID: user,
+                    userName: "Test", accessToken: "secret-fixture")
+    }
+    private func temporary() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) }
+    private func until(_ condition: @MainActor () -> Bool) async -> Bool {
+        let end = ContinuousClock.now + .seconds(3)
+        while !condition(), ContinuousClock.now < end { await Task.yield() }
+        return condition()
+    }
+    @Test func requestsUseHeadersAndFiniteAudioRatherThanTokenURLsOrHLS() throws {
+        let original = try #require(DownloadRequest.make(track: track, session: session(), client: client))
+        #expect(original.url?.path == "/jellyfin/Items/a/Download")
+        #expect(original.value(forHTTPHeaderField: "Authorization")?.contains("secret-fixture") == true)
+        #expect(!original.url!.absoluteString.contains("secret-fixture"))
+        let opus = Track(id: "other", title: "Other", artistName: "Artist", container: "opus")
+        let transcode = try #require(DownloadRequest.make(track: opus, session: session(), client: client))
+        #expect(transcode.url?.path.hasSuffix("/stream.mp3") == true)
+        #expect(DownloadRequest.fileExtension(for: opus) == "mp3")
+    }
+    @Test func progressCancellationLateCallbacksAndAccountIsolation() async throws {
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let transport = TestDownloadTransport()
+        let manager = DownloadManager(store: DownloadFileStore(root: root), transport: transport, validate: { _ in true })
+        await manager.activate(session(), client: client)
+        manager.enqueue([track, track])
+        #expect(manager.records.count == 1 && transport.starts.count == 1)
+        let attempt = try #require(transport.starts.first?.1)
+        transport.emit(.progress(attempt, received: 30, expected: 100))
+        #expect(await until { manager.records.first?.progress == 0.3 })
+        manager.cancel(manager.records[0].id)
+        let staged = temporary(); try Data([1, 2, 3]).write(to: staged)
+        transport.emit(.staged(attempt, staged, bytes: 3))
+        #expect(await until { !FileManager.default.fileExists(atPath: staged.path) })
+        #expect(manager.records.first?.state == .cancelled)
+        manager.retry(manager.records[0].id)
+        #expect(transport.starts.count == 2 && manager.records[0].attempt != attempt)
+        await manager.activate(session("other"), client: client)
+        #expect(manager.records.isEmpty && manager.localURL(for: track) == nil)
+        let text = try String(contentsOf: root.appendingPathComponent(AccountScope.key(session())).appendingPathComponent("manifest.json"), encoding: .utf8)
+        #expect(!text.contains("secret-fixture") && !text.contains("https://"))
+    }
+    @Test func completedFilesRestorePreserveCollectionDuplicatesAndRejectMissingFiles() async throws {
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = DownloadFileStore(root: root); let transport = TestDownloadTransport()
+        let manager = DownloadManager(store: store, transport: transport, validate: { _ in true })
+        await manager.activate(session(), client: client)
+        manager.enqueue([track, track], collection: DownloadCollection(source: .album(Album(id: "al", title: "Album", artistName: "Artist")), tracks: [track, track]))
+        let staged = temporary(); try Data([1, 2, 3]).write(to: staged)
+        transport.emit(.staged(manager.records[0].attempt, staged, bytes: 3))
+        var finished = 0
+        manager.handleBackgroundEvents(identifier: BackgroundDownloadTransport.identifier) { finished += 1 }
+        transport.emit(.finishedBackgroundEvents)
+        #expect(await until { finished == 1 })
+        #expect(manager.records[0].state == .complete && manager.collections[0].tracks.count == 2)
+        let local = try #require(manager.localURL(for: track))
+        let restored = DownloadManager(store: store, transport: TestDownloadTransport(), validate: { _ in true })
+        await restored.activate(session(), client: client)
+        #expect(restored.readyTracks == [track] && restored.storedBytes == 3)
+        try FileManager.default.removeItem(at: local)
+        #expect(restored.localURL(for: track) == nil && restored.readyTracks.isEmpty)
+        restored.enqueue([track]); #expect(restored.records[0].state == .downloading)
+    }
+    @Test func unplayableFilesAndForeignFilenamesAreNeverPublished() async throws {
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let transport = TestDownloadTransport(); let store = DownloadFileStore(root: root)
+        let manager = DownloadManager(store: store, transport: transport, validate: { _ in false })
+        await manager.activate(session(), client: client); manager.enqueue([track])
+        let staged = temporary(); try Data([1]).write(to: staged)
+        transport.emit(.staged(manager.records[0].attempt, staged, bytes: 1))
+        #expect(await until { manager.records[0].state == .failed })
+        #expect(manager.localURL(for: track) == nil && !FileManager.default.fileExists(atPath: staged.path))
+        var record = DownloadRecord(track: track); record.state = .complete; record.filename = "../outside.mp3"; record.received = 1
+        #expect(store.file(record, scope: AccountScope.key(session())) == nil)
+        #expect(AccountScope.key(session()) != AccountScope.key(session("other")))
+    }
+}
