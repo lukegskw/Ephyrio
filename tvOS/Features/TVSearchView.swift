@@ -39,7 +39,6 @@ struct TVSearchView: View {
                 }
             }.padding(.vertical, 40)
         }
-        .navigationTitle("Search")
         .searchable(text: Binding(get: { model.query }, set: { model.setQuery($0) }), prompt: "Search music")
         .onSubmit(of: .search) { model.submit() }
         .onDisappear {

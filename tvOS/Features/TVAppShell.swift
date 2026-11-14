@@ -117,7 +117,6 @@ private struct TVSettingsView: View {
             }
             Button("Sign out", role: .destructive) { confirmsSignOut = true }
         }
-        .navigationTitle("Settings")
         .confirmationDialog("Clear cached data?", isPresented: $confirmsClear, titleVisibility: .visible) {
             Button("Clear cache", role: .destructive) { Task { await context.clearCaches(); status = "Cache cleared" } }
         }

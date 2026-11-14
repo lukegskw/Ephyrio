@@ -43,11 +43,9 @@ struct TVNowPlayingView: View {
                                         Spacer()
                                         Text("−" + clock(max(player.duration - player.elapsed, 0)))
                                     }.font(.caption.monospacedDigit())
-                                    Text("Left or right to seek 10 seconds").font(.caption)
-                                        .foregroundStyle(focus == .timeline ? Theme.ink.opacity(0.75) : Theme.muted)
                                 }
                                 .foregroundStyle(focus == .timeline ? Theme.ink : Theme.text)
-                                .padding(24).frame(minHeight: 150)
+                                .padding(24).frame(minHeight: 112)
                                 .background(focus == .timeline ? Theme.text : Theme.ink3,
                                             in: RoundedRectangle(cornerRadius: 20))
                                 .overlay {
@@ -59,6 +57,7 @@ struct TVNowPlayingView: View {
                             .buttonStyle(.plain)
                             .focused($focus, equals: .timeline)
                             .accessibilityLabel("Playback position, " + clock(player.elapsed))
+                            .accessibilityHint("Left or right to seek 10 seconds")
                             .accessibilityIdentifier("tv.player.position")
                             .onMoveCommand { direction in
                                 switch direction {
@@ -80,8 +79,9 @@ struct TVNowPlayingView: View {
                                     }
                                 }.disabled(favoritePending).tint(track.isFavorite ? Theme.gold : Theme.text)
                             }
-                            Text(player.isBuffering ? "Buffering…" : player.isPlaying ? "Playing" : "Paused")
-                                .font(.caption).foregroundStyle(Theme.muted).accessibilityIdentifier("tv.player.state")
+                            if player.isBuffering {
+                                Text("Buffering…").font(.caption).foregroundStyle(Theme.muted)
+                            }
                             if let error = player.error { Text(error.message).font(.caption).foregroundStyle(Theme.gold) }
                         }.frame(maxWidth: 950, alignment: .leading)
                     }.padding(.horizontal, 90).padding(.vertical, 30)
@@ -91,7 +91,6 @@ struct TVNowPlayingView: View {
                                        description: Text("Choose music from Home, Library or Search."))
             }
         }
-        .navigationTitle("Now Playing")
         .sheet(isPresented: $showsQueue) { TVQueueView(player: player) }
         .alert("Couldn't update favorite. Check your connection and retry.", isPresented: $favoriteFailed) { Button("OK", role: .cancel) {} }
     }

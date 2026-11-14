@@ -845,3 +845,20 @@ recaptured. The checklist explains a full quit/current-build relaunch and re-add
 - Forcing square glyphs and a bottom assistant made the hosted regression fail (106 cases ran, 36 issues). Both
   mutations were restored; the final iOS app run passed 164/164 (106 hosted + 58 UI), with full evidence in PLAN. Native placement and the new icon appearance remain
   a short owner presentation check; voice acceptance remains the real-car check.
+
+### P5.7 presentation cleanup (2026-11-14)
+
+- Remove only root navigationTitle values duplicating Home/Library/Search/Now Playing/Settings tab labels. Drill-down
+  titles remain. Remove the visible seek instruction and normal Playing/Paused caption, retaining useful buffering
+  and error messages. Keep the seek instruction as an accessibility hint.
+- The timeline's minimum height is now 112 points: it holds a bar and the two times rather than the previous three-row
+  content. Update the height regression to that intended layout. Remote play/pause assertions now observe the actual
+  button's Play/Pause label instead of the removed status text, retaining engine-state verification. Removing the
+  shell's hardware play/pause handler failed that adapted test; it was restored before the full five-case TV run passed.
+- Capture every tab root and the focused timeline. Reviewed screenshots of all five tab roots and the focused timeline show
+  no duplicated navigation heading or normal status/instruction, with both seek times intact. Fresh simulator startup
+  before/after is recorded in PLAN. Physical presentation remains an owner check; no new playback service is introduced.
+
+### Mac icon acceptance (2026-11-14)
+
+The owner confirms that the Mac icon is now OK. The prior icon/cache follow-up is closed.

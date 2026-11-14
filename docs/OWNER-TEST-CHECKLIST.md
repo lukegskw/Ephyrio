@@ -3,52 +3,44 @@
 Updated 2026-11-14. Previous iPhone, real-car CarPlay and physical Apple TV functional checks are accepted, apart from
 the follow-ups below. Install/run the latest build for each platform; report the action and result if something fails.
 
-## 1. Mac — accepted shell, icon cache follow-up
+## 1. Mac — accepted
 
-The source PNGs, compiled ICNS and macOS `NSWorkspace` icon for the built app contain the shared artwork without a
-white margin. The previously supplied Mac PNG did contain opaque white corners. The current registered system icon
-was inspected; it is graphite to the edge of the system mask. The built bundle was re-registered with Launch Services,
-without clearing global caches. This points to an older/cached Dock image; the owner's Dock itself was not captured.
+The owner confirms that the Mac icon is now correct (2026-11-14). P8.1, the silent preview and the icon follow-up are
+closed; no repeat is requested. Mac content, queue editing and login remain P8.2/P8.3/P8.5 and were not started.
 
-Quit JellyBeat fully with Command-Q, then run the current **JellyBeat-macOS** build. If a pinned item still shows the
-old frame, remove that Dock item and add the current app from Xcode's Products > JellyBeat > Show in Finder.
-The normal system edge highlight is expected; the old thick white frame is not in the artwork.
+## 2. CarPlay — browsing accepted, Siri voice pending
 
-P8.1 and the agent's silent preview are accepted. Mac content, queue editing and login remain P8.2/P8.3/P8.5.
+The owner accepts A–Z browsing, adaptive paging, song browsing and automatic Search in CarPlay Simulator. Siri voice
+was not tested there; the owner will try it in the car. Only the latest presentation changes need another quick look:
 
-## 2. CarPlay — new A–Z and Siri routes
+- A–Z entries now use a list icon, with correct proportions instead of squeezed “Abc” lettering.
+- The native Siri assistant is first in **Library, Playlists and Search**, including the grouped Search Results list.
+  Switch Limited/Normal: it should stay first. Search keeps its automatic keyboard; return from the keyboard or use
+  Limited mode to see the Search root's Siri option. No unsupported assistant cell is injected into the system keyboard.
+- Signed-out/disconnected templates remove the assistant. The shared intent handler and playback behavior are unchanged.
 
-Album/playlist song browsing and automatic Search activation are accepted. The owner reports that header
-Previous/Next are absent on the head unit, so use these routes in the latest iPhone build:
+For the pending real-car voice check: enable Siri in JellyBeat's iPhone Settings if needed, then use the assistant row
+or vehicle Siri button. Examples in Siri's configured language: “Play AC/DC on JellyBeat”, “Play the album Dark Asylum
+on JellyBeat”, “Play the playlist <name> on JellyBeat”. Try a song, an ambiguous name, shuffle and resuming the queue.
+Also check the phone locked after its first unlock. An expired account should require sign-in; missing content or an
+unavailable server must not start unrelated music.
 
-- **Library > Artists A–Z / Albums A–Z:** choose a group and a later letter, such as M or Z. Try `#` and an empty letter.
-  “A–Z Index” returns to the groups without adding a navigation level. Open an artist/album and its songs; browsing
-  must leave the current music alone until Play/Shuffle/a song is selected.
-- With the vehicle's **Limited** mode, Next/Previous page rows should be at the beginning of a long list. Reach a
-  later page and a later alphabet letter. Changing Limited/Normal should re-page without stopping playback. The app
-  chooses up to 12 rows while limited, also respecting any smaller native limit; this is not a universal CarPlay cap.
-- In JellyBeat's iPhone **Settings > Siri**, select **Enable Siri** if needed. Allow Siri when iOS asks. Use the system
-  assistant row in CarPlay's Library or the vehicle's Siri button. Examples, in Siri's configured language:
-  “Play AC/DC on JellyBeat”, “Play the album Dark Asylum on JellyBeat”, “Play the playlist <name> on JellyBeat”.
-  Also try a song, a duplicate album name (Siri should clarify), shuffle and resuming the existing queue.
-- Check a voice request with the phone locked after its first unlock. A signed-out/expired account should require
-  opening/signing into the app. No matching content or an unavailable server must not play an arbitrary result.
+The hosted tests verify intent/template behavior, not actual Siri voice recognition or head-unit rendering.
+[CARPLAY-LIMITS.md](CARPLAY-LIMITS.md) records the platform restrictions and implementation boundaries.
 
-Siri voice recognition and the actual head-unit restrictions cannot be established by the hosted intent/template
-tests. [CARPLAY-LIMITS.md](CARPLAY-LIMITS.md) records the documented restrictions and implementation boundaries.
+## 3. Apple TV — presentation cleanup
 
-## 3. Apple TV — accepted functionality, new visual fixes
+Existing physical TV functionality is accepted. The latest request removes:
 
-The owner reports that the physical TV functions work. Only these follow-ups need another look:
+- Repeated navigation headings below the five root tabs. Album/artist/playlist and other drill-down titles remain.
+- The visible “Left or right to seek…” instruction. The compact timeline keeps its bar and both times; left/right still
+  seeks ten seconds and up/down leaves the timeline. The instruction remains available as an accessibility hint.
+- Normal “Playing”/“Paused” text under Queue/Favorite. The play/pause button conveys its action; useful buffering/error
+  messages still appear when needed.
 
-- On the TV Home screen, JellyBeat should have its jellyfish/headphones icon instead of the placeholder. The asset now
-  contains native foreground/background layers, with the same artwork as the other platforms.
-- Now Playing controls should be neutral; green remains a small accent for progress and active shuffle/repeat.
-- Focus and leave the timeline: the bar, both times and the seek hint must remain visible. Left/right must still seek
-  ten seconds; up/down must leave the timeline. Check a long title too.
-
-The agent reviews simulator screenshots and runs real XCUIRemote tests. Physical visual acceptance of these changes
-remains open. Dynamic Top Shelf is still deferred; the icon's static branding images do not add an extension.
+Check the new layout on the TV. Simulator remote tests and reviewed screenshots cover root navigation, playback,
+focused/unfocused seeking and the requested text removals. Native icon/neutral controls remain in place; dynamic Top
+Shelf stays deferred.
 
 For installation on a previously paired TV: select **JellyBeat-tvOS**, choose the physical Apple TV destination and run
 with Command-R, without `--ui-testing-tv`. The project requires tvOS 18+. To pair another TV, use **Settings > Remotes

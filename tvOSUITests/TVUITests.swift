@@ -54,6 +54,10 @@ import XCTest
             default: destination = app.staticTexts["Your music"]
             }
             XCTAssertTrue(destination.waitForExistence(timeout: 5), app.debugDescription)
+            let rootScreenshot = XCTAttachment(screenshot: app.screenshot())
+            rootScreenshot.name = "\(title) root without duplicate navigation heading"
+            rootScreenshot.lifetime = .keepAlways
+            add(rootScreenshot)
             if title == "Settings" {
                 focus(app.buttons["tv.settings.quality"], in: app)
                 let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -66,14 +70,14 @@ import XCTest
 
     func testRemotePlayPauseAndNextControlTheSameEngine() {
         let app = launch(tab: "nowPlaying")
-        let state = app.staticTexts["tv.player.state"]
-        XCTAssertTrue(state.waitForExistence(timeout: 5))
-        XCTAssertEqual(state.label, "Paused")
-        focus(app.buttons["tv.player.playPause"], in: app)
+        let playPause = app.buttons["tv.player.playPause"]
+        XCTAssertTrue(playPause.waitForExistence(timeout: 5))
+        XCTAssertEqual(playPause.label, "Play")
+        focus(playPause, in: app)
         remote.press(.playPause)
-        XCTAssertTrue(state.wait(for: \.label, toEqual: "Playing", timeout: 3))
+        XCTAssertTrue(playPause.wait(for: \.label, toEqual: "Pause", timeout: 3))
         remote.press(.playPause)
-        XCTAssertTrue(state.wait(for: \.label, toEqual: "Paused", timeout: 3))
+        XCTAssertTrue(playPause.wait(for: \.label, toEqual: "Play", timeout: 3))
         focus(app.buttons["Next"], in: app)
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["tv.player.title"].wait(for: \.label, toEqual: "Glass Tides", timeout: 3))
@@ -83,10 +87,13 @@ import XCTest
         let app = launch(tab: "nowPlaying")
         let position = app.buttons["tv.player.position"]
         XCTAssertTrue(position.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(position.frame.height, 150, "The timeline must have room for the bar, times and seek hint")
+        XCTAssertFalse(app.staticTexts["Left or right to seek 10 seconds"].exists)
+        XCTAssertFalse(app.staticTexts["Paused"].exists)
+        XCTAssertFalse(app.staticTexts["Playing"].exists)
+        XCTAssertGreaterThanOrEqual(position.frame.height, 112, "The timeline must have room for the bar and both times")
         focus(position, in: app)
         let focusedTimeline = XCTAttachment(screenshot: app.screenshot())
-        focusedTimeline.name = "Timeline focused — bar, elapsed time and seek hint visible"
+        focusedTimeline.name = "Timeline focused — bar and both times visible"
         focusedTimeline.lifetime = .keepAlways
         add(focusedTimeline)
         remote.press(.right)

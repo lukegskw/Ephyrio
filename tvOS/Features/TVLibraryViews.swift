@@ -87,7 +87,7 @@ struct TVHomeView: View {
                     Text("Some shelves couldn't refresh. Cached music is still available.").foregroundStyle(Theme.muted).padding(.horizontal, 70)
                 }
             }.padding(.vertical, 40)
-        }.task { await model.loadIfNeeded() }.navigationTitle("Home")
+        }.task { await model.loadIfNeeded() }
     }
 }
 
@@ -99,7 +99,7 @@ struct TVLibraryView: View {
                     .accessibilityIdentifier("tv.library.\(kind.rawValue)")
             }
             NavigationLink("Favorite Songs", value: TVRoute.library(LibraryContent(kind: .tracks, favoritesOnly: true)))
-        }.navigationTitle("Library")
+        }
     }
 }
 
