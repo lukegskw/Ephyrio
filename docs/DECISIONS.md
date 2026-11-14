@@ -903,3 +903,12 @@ with an app prefix; reject malformed, foreign/stale, multiple and no-op drops. C
 Play and Remove for keyboard access. The footer artwork opens an expanded sheet with the same player, controls and
 favorite mutation. Toggling the queue from that sheet returns to the inspector. No second backend or playback timer.
 Hosted Mac coverage exercises duplicate occurrences, preserving the playing entry, stale IDs and drop rejection.
+
+### Expansion verification limits
+
+The owner accepts the prior TV cleanup. Mac P8.2/P8.3/P8.5 are implemented, but real-server/visual acceptance remains
+pending. The full iOS app regression passes 165 cases; Mac hosted state/queue tests and non-audio package checks pass.
+The unchanged local-file real-audio integration tests fail on Mac and iOS Simulator, with HAL StartIO error 35 and
+timeouts. Do not infer successful Mac streaming from a silent fixture or hide that failure with a filtered green run.
+Native computer-use cannot find windows in the current desktop session, and the physical phone is unavailable.
+The current checklist and PLAN record these boundaries rather than claiming physical/visual acceptance.
