@@ -312,7 +312,10 @@ final class AppEnvironment {
         let downloads = DownloadManager(rejected: { AppEnvironment.shared.sessionWasRejected($0) })
         downloads.allowsCellular = UserDefaults.standard.bool(forKey: "downloads.allowsCellular")
         self.downloads = downloads
-        let localAudio: @MainActor (Track) -> URL? = { downloads.localURL(for: $0) }
+        let localAudio: @MainActor (Track) -> URL? = { track in
+            guard let session = auth.session else { return nil }
+            return downloads.localURL(for: track, session: session)
+        }
         #else
         let localAudio: @MainActor (Track) -> URL? = { _ in nil }
         #endif

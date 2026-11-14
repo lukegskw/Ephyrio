@@ -2,6 +2,12 @@ import Foundation
 import Testing
 @testable import JellyCore
 
+private actor DownloadBackoffGate {
+    var pending: CheckedContinuation<Void, Never>?
+    var waiting: Bool { pending != nil }
+    func wait() async { await withCheckedContinuation { pending = $0 } }
+    func finish() { pending?.resume(); pending = nil }
+}
 private actor RetryDelays {
     var values: [Duration] = []
     func append(_ value: Duration) { values.append(value) }
@@ -115,6 +121,29 @@ private actor HeldReportSender: PlaybackReportSending {
         backend.emit(.itemFailed("private error details"))
         #expect(player.currentTrack?.id == "good" && player.error == nil)
         #expect(player.failureRevision == 1 && player.lastFailure != nil)
+    }
+    @Test func backgroundCompletionWaitsUntilADeferredRetryHasBeenScheduledWithTheOS() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = TestDownloadTransport(), gate = DownloadBackoffGate()
+        let manager = DownloadManager(store: DownloadFileStore(root: root), transport: transport,
+                                      retry: RetryPolicy(delays: [.seconds(1)], sleep: { _ in await gate.wait() }), validate: { _ in true })
+        let session = UserSession(serverURL: URL(string: "https://audio.invalid")!, serverID: "s", userID: "u", userName: "Test", accessToken: "fixture")
+        await manager.activate(session, client: ClientInfo(deviceName: "Test", deviceId: "test", version: "1"))
+        manager.enqueue([Track(id: "a", title: "Song", artistName: "Artist")])
+        var completions = 0
+        manager.handleBackgroundEvents(identifier: BackgroundDownloadTransport.identifier) { completions += 1 }
+        transport.emit(.failed(manager.records[0].attempt, unauthorized: false, retryable: true))
+        transport.emit(.finishedBackgroundEvents)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !(await gate.waiting), ContinuousClock.now < deadline { await Task.yield() }
+        #expect(await gate.waiting)
+        // Drain already enqueued events without a fixed delay.
+        await Task.yield()
+        #expect(completions == 0)
+        await gate.finish()
+        while (transport.starts.count != 2 || completions != 1), ContinuousClock.now < deadline { await Task.yield() }
+        #expect(transport.starts.count == 2 && completions == 1)
     }
     @Test func failedDownloadsRetryTwiceThenWaitForAnExplicitRetry() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

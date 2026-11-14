@@ -75,6 +75,8 @@ final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
         #expect(await until { finished == 1 })
         #expect(manager.records[0].state == .complete && manager.collections[0].tracks.count == 2)
         let local = try #require(manager.localURL(for: track))
+        #expect(manager.localURL(for: track, session: session()) == local)
+        #expect(manager.localURL(for: track, session: session("another-account")) == nil)
         let restored = DownloadManager(store: store, transport: TestDownloadTransport(), validate: { _ in true })
         await restored.activate(session(), client: client)
         #expect(restored.readyTracks == [track] && restored.storedBytes == 3)

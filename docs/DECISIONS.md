@@ -1072,3 +1072,11 @@ cannot publish into the sorted-memory cache after invalidation. Sync, favorites,
 their store changes with invalidation; completion clears cross-kind derived sorts too. The overlapping-read regression
 failed before the fix and when the revision/publication guards were deliberately removed; all 14 cache tests pass after
 restoration. This protects both clearing and reads overlapping a completed background sync.
+
+### P6.1 background retry completion and local ownership
+
+Background event completion also waits for deferred retry handling: the replacement transfer must be registered with
+URLSession, or the cooldown/cancellation resolved, before returning the wake completion. Finished retry tasks release
+their bookkeeping without clearing a newer attempt's task. A gated-backoff test reproduced premature completion before
+the fix. The player's local-file resolver additionally checks the currently authenticated account scope during service
+transitions; same track IDs from another account cannot select its audio.

@@ -179,6 +179,10 @@ import Observation
         do { try store.clear(scope: AccountScope.key(account)); records = []; collections = []; issue = nil; manifestReadable = true }
         catch { issue = "Couldn't clear downloads." }
     }
+    public func localURL(for track: Track, session: UserSession) -> URL? {
+        guard scopeKey == AccountScope.key(session) else { return nil }
+        return localURL(for: track)
+    }
     public func localURL(for track: Track) -> URL? {
         guard let scopeKey, let record = records.first(where: { $0.track.id == track.id }) else { return nil }
         return store.file(record, scope: scopeKey)
@@ -198,7 +202,7 @@ import Observation
         finishIfReady()
     }
     private func finishIfReady() {
-        guard finishedEvents, validations == 0, !isRestoring, let done = completion else { return }
+        guard finishedEvents, validations == 0, retries.isEmpty, !isRestoring, let done = completion else { return }
         completion = nil; finishedEvents = false; done()
     }
     @discardableResult private func persist() -> Bool {
@@ -224,6 +228,14 @@ import Observation
         failures[record.id] = count + 1
         let lifetime = generation, policy = retryPolicy
         retries[record.id] = Task { @MainActor [weak self] in
+            defer {
+                if let self {
+                    if self.records.contains(where: { $0.id == record.id && $0.attempt == record.attempt }) {
+                        self.retries[record.id] = nil
+                    }
+                    self.finishIfReady()
+                }
+            }
             do {
                 guard try await policy.pause(afterFailure: count, error: LibraryError.httpStatus(503), retryAfter: retryAfter) else { return }
                 guard let self, self.generation == lifetime,
