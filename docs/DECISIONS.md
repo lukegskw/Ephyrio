@@ -1039,3 +1039,14 @@ and excluded from backup too. URLSession owns framing/range resumption; its fina
 assembled file. A finite playable asset is required, and local HLS/text manifests are explicitly rejected.
 Unreadable manifests are preserved and block new jobs until restoration succeeds or the owner explicitly clears them.
 Collection menus/actions cancel all unfinished members or retry missing tracks; complete shared song files are reused.
+
+
+### P6.3 explicit refresh and clearing follow-up
+
+Normal detail navigation stays cache-first. `Loadable.reload` propagates a task-local refresh policy through the
+repository so pull-to-refresh reads the server even within the cache freshness window. A transient failure keeps the
+cached value; rejected credentials never do. Full sync keeps paging when a server omits the total and fills the page.
+Recent-search keys now include the server address as well as server/user IDs, covering cloned server identifiers.
+Clearing cache cancels the repository's active scan before waiting for it, rechecks account ownership, and schedules
+Home/catalog rebuilding in the background so Settings does not wait for server responses. Downloaded audio remains
+separate. Legacy queue/recents can reset once when upgrading to the stronger account scope.

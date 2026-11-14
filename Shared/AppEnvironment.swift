@@ -202,14 +202,22 @@ final class AppEnvironment {
 
     /// Settings > Clear cache: covers (memory and disk) and the saved Home feed.
     func clearCaches() async {
+        let session = auth.session, clearingRepository = repository, clearingHome = home, pendingSync = syncTask
         artwork?.clearAll()
-        syncTask?.cancel()
-        if let syncTask { await syncTask.value }
-        syncTask = nil
-        do { try await repository?.clear() } catch { librarySync.error = "Couldn't clear the library cache. Try again." }
-        librarySync.lastSynced = nil
-        await home?.clearAndReload()
-        await synchronizeLibrary(full: true)
+        pendingSync?.cancel()
+        do { try await clearingRepository?.clear() }
+        catch { if auth.session == session { librarySync.error = "Couldn't clear the library cache. Try again." } }
+        await pendingSync?.value
+        guard auth.session == session else { return }
+        syncTask = nil; librarySync.lastSynced = nil
+        clearingHome?.clear()
+        // Clearing storage finishes promptly; rebuilding it is visible background work, not a blocking Settings action.
+        Task { @MainActor [weak self] in
+            guard let self, self.auth.session == session else { return }
+            async let home: Void? = clearingHome?.refresh()
+            await self.synchronizeLibrary(full: true)
+            _ = await home
+        }
     }
 
     /// Bytes the account's cover cache holds on disk.

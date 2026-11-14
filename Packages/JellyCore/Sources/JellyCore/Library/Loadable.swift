@@ -31,17 +31,17 @@ public final class Loadable<Value: Sendable> {
     /// if the new request fails.
     public func reload() async {
         guard isActive else { return }
-        await load()
+        await load(forceRefresh: true)
     }
 
-    private func load() async {
+    private func load(forceRefresh: Bool = false) async {
         if let task { await task.value; return }
         let current = generation
         if value == nil { phase = .loading }
         let fetch = fetch
         let request = Task { @MainActor [weak self] in
             do {
-                let result = try await fetch()
+                let result = try await LibraryCachePolicy.$refresh.withValue(forceRefresh) { try await fetch() }
                 guard let self, self.generation == current, self.isActive else { return }
                 self.value = result
                 self.phase = .loaded

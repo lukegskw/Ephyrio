@@ -66,6 +66,7 @@ Phase 6 is implemented; the owner explicitly postponed these acceptance tests. R
 Update the iPhone with **JellyBeat-iOS-Startup**, the Mac with **JellyBeat-macOS**, and Apple TV with **JellyBeat-tvOS**.
 Install over the existing apps to preserve sign-in. The silent preview and automated fixtures do not test your server.
 Audio downloads are available on iPhone and its connected CarPlay; Mac and TV receive metadata caching and recovery.
+The stronger server/account scope can reset an older saved queue or recent-search list once during this upgrade.
 
 ### P6.1 — iPhone downloads and background transfers
 

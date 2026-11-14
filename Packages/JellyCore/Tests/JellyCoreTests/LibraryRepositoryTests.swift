@@ -21,6 +21,11 @@ private actor RepositoryClock {
     var value = Date(timeIntervalSince1970: 1_800_000_000)
     func advance() { value = value.addingTimeInterval(600) }
 }
+private actor DetailRefreshSource {
+    var name = "Before"
+    func rename() { name = "After" }
+    func rows() -> [String] { [name] }
+}
 private actor CacheFetchGate {
     var continuation: CheckedContinuation<[Track], Never>?
     var pending: Bool { continuation != nil }
@@ -79,6 +84,46 @@ private actor CacheFetchGate {
         #expect(try await store.read(scope: "account", key: "query.0") == nil)
         #expect(try await store.read(scope: "account", key: "query.256")?.data == Data([1]))
         #expect(try await store.values(scope: "account", category: "query").count == 256)
+    }
+    @MainActor @Test func pullToRefreshPropagatesThroughLoadableIntoTheCachedRepository() async {
+        let repo = LibraryRepository(scope: "account", store: Task { try LibraryCacheStore.open(inMemory: true) })
+        let source = DetailRefreshSource()
+        let content = Loadable<[String]> { try await repo.value(key: "detail") { await source.rows() } }
+        await content.loadIfNeeded(); #expect(content.value == ["Before"])
+        await source.rename(); await content.loadIfNeeded(); #expect(content.value == ["Before"])
+        await content.reload(); #expect(content.value == ["After"])
+    }
+    @Test func explicitRefreshReplacesFreshCachedDetailsButNeverMasksUnauthorized() async throws {
+        let repo = LibraryRepository(scope: "account", store: Task { try LibraryCacheStore.open(inMemory: true) })
+        let initial: [String] = try await repo.value(key: "detail") { ["Before"] }
+        #expect(initial == ["Before"])
+        let cached: [String] = try await repo.value(key: "detail") { ["After"] }
+        #expect(cached == ["Before"])
+        let refreshed: [String] = try await LibraryCachePolicy.$refresh.withValue(true) { try await repo.value(key: "detail") { ["After"] } }
+        #expect(refreshed == ["After"])
+        let fallback: [String] = try await LibraryCachePolicy.$refresh.withValue(true) { try await repo.value(key: "detail") { throw LibraryError.httpStatus(503) } }
+        #expect(fallback == ["After"])
+        await #expect(throws: LibraryError.unauthorized) {
+            let _: [String] = try await LibraryCachePolicy.$refresh.withValue(true) { try await repo.value(key: "detail") { throw LibraryError.unauthorized } }
+        }
+    }
+    @Test func aSyncPageWithoutATotalContinuesWhenThePageIsFull() async throws {
+        MockURLProtocol.register(host: "sync-total.invalid") { request in
+            (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data("{\"Items\":[{\"Id\":\"a\",\"Name\":\"A\",\"Type\":\"Audio\"},{\"Id\":\"b\",\"Name\":\"B\",\"Type\":\"Audio\"}]}".utf8))
+        }
+        let session = UserSession(serverURL: URL(string: "https://sync-total.invalid")!, serverID: "s", userID: "u", userName: "Test", accessToken: "fixture")
+        let client = LibraryClient(session: session, client: ClientInfo(deviceName: "Test", deviceId: "test", version: "1"), urlSession: MockURLProtocol.makeSession())
+        let page = try await client.syncPage(kind: .tracks, start: 0, limit: 2, since: nil)
+        #expect(page.rawCount == 2 && page.total > page.rawCount)
+    }
+    @Test func recentSearchesPartitionClonedServerIdentifiersByAddress() {
+        let name = "RecentSearchFixture." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!; defer { defaults.removePersistentDomain(forName: name) }
+        let one = UserSession(serverURL: URL(string: "https://one.invalid")!, serverID: "cloned", userID: "same", userName: "Test", accessToken: "fixture")
+        let two = UserSession(serverURL: URL(string: "https://two.invalid")!, serverID: "cloned", userID: "same", userName: "Test", accessToken: "fixture")
+        let first = UserDefaultsRecentSearches(session: one, defaults: defaults), second = UserDefaultsRecentSearches(session: two, defaults: defaults)
+        first.save(["Anthrax"])
+        #expect(first.load() == ["Anthrax"] && second.load().isEmpty)
     }
     @Test func persistentSwiftDataSurvivesReopenAndPartitionsAccounts() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

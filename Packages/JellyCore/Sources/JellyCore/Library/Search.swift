@@ -42,7 +42,7 @@ public struct UserDefaultsRecentSearches: RecentSearchStore {
     private nonisolated(unsafe) let defaults: UserDefaults
 
     public init(session: UserSession, defaults: UserDefaults = .standard) {
-        key = "recentSearches.\(session.serverID).\(session.userID)"
+        key = "recentSearches.v2." + AccountScope.key(session)
         self.defaults = defaults
     }
 

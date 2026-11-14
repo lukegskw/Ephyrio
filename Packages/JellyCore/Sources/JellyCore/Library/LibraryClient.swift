@@ -198,7 +198,7 @@ public struct LibraryClient: Sendable {
             }
             return entry.map { LibrarySyncEntry(entry: $0, sortName: kind == .tracks ? $0.name : dto.sortName, created: dto.dateCreated) }
         }
-        return LibrarySyncPage(items: values, rawCount: raw.count, total: result.totalRecordCount ?? (start + raw.count))
+        return LibrarySyncPage(items: values, rawCount: raw.count, total: result.totalRecordCount ?? (start + raw.count + (raw.count >= limit ? 1 : 0)))
     }
 
     /// Position, in the list ordered by name, of the first row whose name sorts at or after `letter`: the number of

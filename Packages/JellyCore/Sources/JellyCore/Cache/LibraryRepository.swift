@@ -37,6 +37,18 @@ public actor LibraryRepository {
         do { cache = try await store.value } catch { cache = nil; await issue() }
         try check()
         if let saved = try? await cache?.read(scope: scope, key: key), let value = try? JSONDecoder().decode(T.self, from: saved.data) {
+            if LibraryCachePolicy.refresh, await connected() {
+                do {
+                    let fresh = try await fetch(); try check()
+                    guard generation == revision else { throw CancellationError() }
+                    await save(fresh, key: key, cache: cache)
+                    return fresh
+                } catch {
+                    guard RetryPolicy.isTransient(error) else { throw error }
+                    // Keep cached content usable after an unreachable server, but never hide rejected credentials.
+                    return value
+                }
+            }
             if now().timeIntervalSince(saved.saved) > 300, await connected(), refreshing.insert(key).inserted {
                 Task { await self.refresh(key: key, cache: cache, generation: revision, fetch: fetch) }
             }
@@ -78,7 +90,7 @@ public actor LibraryRepository {
         if let genreID = content.genreID {
             let genres = try await cache.values(scope: scope, category: "catalog.genres").map { try JSONDecoder().decode(LibrarySyncEntry.self, from: $0) }
             guard let genre = genres.first(where: { $0.entry.rawID == genreID })?.entry.name else { return nil }
-            rows = rows.filter { $0.entry.genres.contains(genre) }
+            rows = rows.filter { $0.entry.genres.contains { LibraryClient.titleKey($0) == LibraryClient.titleKey(genre) } }
         }
         rows.sort { left, right in
             let order: Bool
