@@ -733,3 +733,14 @@ at runtime. Its tab-bar description (p. 26) permits Grid, Information, List and 
 - Header visibility, the real head unit's reported capacity and browsing after its restriction changes remain the
   owner's physical check. Siri/media intents remain deferred; the current alternative is bounded pages plus the
   existing Recent/Favorites Home routes. Research and primary sources: [CARPLAY-LIMITES.md](CARPLAY-LIMITES.md).
+
+### Mac icon follow-up (ADR-014 / P8.1, 2026-11-14)
+- The owner accepts the Mac appearance, delegates the silent preview to the agent, and requests the same icon artwork
+  as the other platforms because the existing Mac raster has a white border. Corner-pixel inspection confirmed the
+  old PNG was opaque white outside its inset rounded square.
+- Reuse the iOS full-bleed 1024 PNG byte-for-byte and derive every Mac asset size from it. The Mac SVG mirrors that
+  artwork. The newly built ICNS was inspected and has a graphite background to the edge; launch animation drawing,
+  clock and launch-screen assets are unchanged.
+- The requested direct silent preview passed navigation through all eight destinations with Low Tide retained at 1:30,
+  volume 30%, shuffle/repeat, next to Glass Tides, previous to Low Tide, queue open/close and pause at the native minimum.
+  This uses local fixtures and does not claim real Mac server/audio testing. The owner confirms checklist item 4 is OK.
