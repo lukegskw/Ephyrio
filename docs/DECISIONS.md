@@ -924,3 +924,17 @@ project.yml; XcodeGen regenerates Info.plist. In-app handling on iOS 14+ remains
 shared credentials are unnecessary for this correction. A compiled-app metadata assertion reproduces the missing
 category, then passes after the fix; previous tests covered intent dispatch but missed music-provider discovery.
 The missing declaration is a concrete defect consistent with the symptom, not proof that physical Siri now succeeds.
+
+## ADR-029: Mac commands and focused playback
+
+**Date:** 2026-11-14
+**Status:** Accepted; native keyboard/media-key acceptance pending
+
+Use SwiftUI Commands and focused scene values for Search, playback, volume, queue and expanded Now Playing. Cmd-F
+returns to Search and requests focus again; Cmd-arrows are disabled while editing a text field. Unmodified Space is
+a key-down handler in the music view, not a global menu key equivalent that would consume text-field spaces. A
+weak active-workspace reference handles presentation; the fallback keeps only the existing engine alive after the
+last window closes. Existing process-wide remote/Now Playing services remain the media-key/Control Center path.
+The DEBUG preview uses one shared silent graph across windows. Optional MenuBarExtra is not added. Tests exercise
+transport and menu actions, window release, repeated search focus and text-edit protection. Native UI verification
+is pending because the current desktop session does not expose Xcode/JellyBeat windows to computer-use.

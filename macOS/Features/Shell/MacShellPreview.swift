@@ -5,9 +5,10 @@ import JellyCore
 
 /// A separate local graph: never authenticates, opens streams or sends playback reports.
 @MainActor private final class MacPreviewData {
+    static let shared = MacPreviewData()
     let player: PlayerEngine
     let context: MacLibraryContext
-    init() {
+    private init() {
         player = PlayerEngine(backend: MacSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
         let args = ProcessInfo.processInfo.arguments
         if !args.contains("--empty-queue") {
@@ -101,7 +102,7 @@ private struct MacPreviewHomeStore: HomeSnapshotStore {
 }
 
 struct MacShellPreview: View {
-    @State private var data = MacPreviewData()
+    @State private var data = MacPreviewData.shared
     var body: some View {
         MacAppShell(context: data.context)
             .environment(\.artworkStore, ComponentPreviewData.artwork)

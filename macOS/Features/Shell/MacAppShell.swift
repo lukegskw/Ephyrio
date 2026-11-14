@@ -46,8 +46,7 @@ struct MacRootView: View {
 
 struct MacAppShell: View {
     @State private var workspace: MacWorkspace
-    @State private var showsQueue = false
-    @State private var showsExpanded = false
+    @FocusState private var contentFocused: Bool
 
     init(context: MacLibraryContext) {
         _workspace = State(initialValue: MacWorkspace(context: context))
@@ -81,17 +80,27 @@ struct MacAppShell: View {
                 }
             }
             .navigationSplitViewStyle(.balanced)
-            .inspector(isPresented: $showsQueue) {
-                MacQueueInspector(player: workspace.player) { showsQueue = false }
+            .inspector(isPresented: $workspace.showsQueue) {
+                MacQueueInspector(player: workspace.player) { workspace.showsQueue = false }
                     .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
             }
-            MacPlayerBar(player: workspace.player, showsQueue: $showsQueue) { showsExpanded = true }
+            MacPlayerBar(player: workspace.player, showsQueue: $workspace.showsQueue) { workspace.showsExpanded = true }
         }
         .frame(minWidth: 900, minHeight: 600)
         .onChange(of: workspace.selection) { _, _ in workspace.path = [] }
-        .onDisappear { workspace.cancelPlaybackRequest() }
-        .sheet(isPresented: $showsExpanded) {
-            MacExpandedNowPlaying(workspace: workspace) { showsQueue = true }
+        .focusable(interactions: .edit)
+        .focusEffectDisabled()
+        .focused($contentFocused)
+        .defaultFocus($contentFocused, true)
+        .focusedSceneValue(\.macWorkspace, workspace)
+        .onKeyPress(.space, phases: .down) { press in
+            workspace.handleSpace(modifiers: press.modifiers) ? .handled : .ignored
+        }
+        .background(MacCommandWindowBridge(workspace: workspace).frame(width: 0, height: 0))
+        .onAppear { MacCommandState.shared.activate(workspace) }
+        .onDisappear { workspace.cancelPlaybackRequest(); MacCommandState.shared.release(workspace) }
+        .sheet(isPresented: $workspace.showsExpanded) {
+            MacExpandedNowPlaying(workspace: workspace) { workspace.showsQueue = true }
         }
         .overlay(alignment: .topTrailing) {
             if workspace.isLoadingPlayback { ProgressView().controlSize(.small).padding() }

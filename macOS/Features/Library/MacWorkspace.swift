@@ -36,12 +36,29 @@ final class MacWorkspace {
     var path: [MacRoute] = []
     var error: String?
     var isLoadingPlayback = false
+    var showsQueue = false
+    var showsExpanded = false
+    var isEditingText = false
+    var searchFocusRequest = 0
+    @ObservationIgnored var bringWindowToFront: () -> Void = {}
     let favorites = FavoriteStore()
     @ObservationIgnored private var playTask: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
     init(context: MacLibraryContext) { self.context = context }
     var player: PlayerEngine { context.player }
+
+    func focusSearch() {
+        path = []
+        selection = .search
+        searchFocusRequest &+= 1
+    }
+
+    @discardableResult func handleSpace(modifiers: EventModifiers) -> Bool {
+        guard modifiers.isEmpty, !isEditingText, player.currentTrack != nil else { return false }
+        MacPlaybackAction.playPause.perform(on: player)
+        return true
+    }
 
     func open(_ item: LibraryEntry, rememberSearch: Bool = false) {
         if rememberSearch { context.search.rememberCurrentQuery() }

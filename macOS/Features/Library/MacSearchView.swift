@@ -47,6 +47,9 @@ struct MacSearchView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { focused = true }
+        .onChange(of: workspace.searchFocusRequest) { _, _ in focused = true }
+        .onChange(of: focused) { _, now in workspace.isEditingText = now }
+        .onDisappear { workspace.isEditingText = false }
     }
     @ViewBuilder private func group(_ title: String, items: [LibraryEntry]) -> some View {
         if !items.isEmpty {

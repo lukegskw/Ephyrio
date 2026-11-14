@@ -9,7 +9,7 @@ struct JellyBeatApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup("JellyBeat", id: "main") {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--ui-testing-mac") {
                 MacShellPreview()
@@ -22,6 +22,7 @@ struct JellyBeatApp: App {
         }
         .defaultSize(width: initialWindowSize.width, height: initialWindowSize.height)
         .windowResizability(.contentMinSize)
+        .commands { SidebarCommands(); MacMusicCommands() }
         Settings { MacSettingsRoot().jellyBeatTheme() }
     }
 

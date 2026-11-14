@@ -120,4 +120,20 @@ import XCTest
         app.buttons["mac.player.queue"].click()
         XCTAssertTrue(app.staticTexts["mac.queue.title"].wait(for: \.label, toEqual: "Queue (0)", timeout: 3))
     }
+
+    func testSearchShortcutAndSpacesKeepEditingSeparateFromPlayback() {
+        let app = launch()
+        defer { attach(app) }
+        app.typeKey("f", modifierFlags: .command)
+        let search = app.textFields["mac.search.field"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.typeText("Nova Reyes")
+        XCTAssertEqual(search.value as? String, "Nova Reyes")
+        XCTAssertEqual(app.staticTexts["mac.player.state"].label, "Paused 0:00")
+        destination("home", in: app).click()
+        app.typeKey(.rightArrow, modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["mac.player.title"].wait(for: \.label, toEqual: "Glass Tides", timeout: 3))
+        app.typeKey(.leftArrow, modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["mac.player.title"].wait(for: \.label, toEqual: "Low Tide", timeout: 3))
+    }
 }
