@@ -17,6 +17,33 @@ final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
 }
 
 @MainActor @Suite struct DownloadTests {
+    @Test func realAudioFromAnExtensionlessDownloadIsValidatedAndInstalled() async throws {
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let transport = TestDownloadTransport()
+        let manager = DownloadManager(store: DownloadFileStore(root: root), transport: transport)
+        await manager.activate(session(), client: client)
+        let wav = Track(id: "wav", title: "Downloaded audio", artistName: "Fixture", container: "wav")
+        manager.enqueue([wav])
+        let attempt = try #require(manager.records.first?.attempt)
+        let incoming = root.appendingPathComponent("incoming")
+        try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
+        let file = incoming.appendingPathComponent(attempt.uuidString + "_" + UUID().uuidString)
+        var data = Data("RIFF".utf8)
+        func u32(_ value: UInt32) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
+        func u16(_ value: UInt16) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
+        let samples = Data(repeating: 0, count: 44_100)
+        data += u32(UInt32(36 + samples.count)); data += Data("WAVEfmt ".utf8); data += u32(16)
+        data += u16(1); data += u16(1); data += u32(22_050); data += u32(44_100); data += u16(2); data += u16(16)
+        data += Data("data".utf8); data += u32(UInt32(samples.count)); data += samples
+        try data.write(to: file)
+        transport.emit(.staged(attempt, file, bytes: Int64(data.count)))
+        #expect(await until { manager.records.first?.state == .complete || manager.records.first?.state == .failed })
+        #expect(manager.records.first?.state == .complete)
+        let local = try #require(manager.localURL(for: wav))
+        #expect(local.pathExtension == "wav" && manager.readyTracks == [wav])
+        #expect(await DownloadedAudioValidator.isPlayable(local))
+    }
+
     private let client = ClientInfo(deviceName: "Test", deviceId: "test", version: "1")
     private let track = Track(id: "a", title: "Song", artistName: "Artist", container: "mp3")
     private func session(_ user: String = "user") -> UserSession {
@@ -92,6 +119,8 @@ final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
         let staged = temporary(); try Data([1]).write(to: staged)
         transport.emit(.staged(manager.records[0].attempt, staged, bytes: 1))
         #expect(await until { manager.records[0].state == .failed })
+        #expect(manager.records[0].message?.contains("couldn't be read") == true)
+        #expect(manager.records[0].message?.contains("storage") == false)
         #expect(manager.localURL(for: track) == nil && !FileManager.default.fileExists(atPath: staged.path))
         var record = DownloadRecord(track: track); record.state = .complete; record.filename = "../outside.mp3"; record.received = 1
         #expect(store.file(record, scope: AccountScope.key(session())) == nil)

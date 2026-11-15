@@ -1090,3 +1090,12 @@ SwiftData actor already execute off the main actor. The diagnostic instrumentati
 accented/case-equivalent names, equal numeric fields, both directions, favorite filtering and cache-variant eviction.
 Removing normalization caused 17 assertion failures; the production code was restored. Final timing and regression
 results are in PLAN.md. These are simulator/package fixtures, not a real-device catalog speed guarantee.
+
+### P6.1 extensionless delegate files (owner follow-up, 2026-11-15)
+
+The original staging code removed the container extension before calling AVURLAsset. A local probe reproduces
+AVFoundation error -11828 for extensionless WAV and M4A copies while the same bytes load with the correct extension.
+Prepare the staged file using the requested container before validation, preserving its attempt prefix for recovery.
+The manager regression uses actual WAV bytes and the default validator; it failed before the fix and now passes.
+Distinguish unreadable audio from file-writing failure; only an actual out-of-space error should mention storage.
+Physical download/background/offline acceptance remains pending. No account/download data is deleted to apply this fix.

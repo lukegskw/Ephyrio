@@ -35,6 +35,15 @@ public struct DownloadFileStore: Sendable {
               size[.type] as? FileAttributeType == .typeRegular, (size[.size] as? NSNumber)?.int64Value == record.received, record.received > 0 else { return nil }
         return url
     }
+    /// URLSession temporary names carry no container hint. AVURLAsset requires it even for valid WAV/M4A bytes.
+    /// Keep the attempt prefix so interrupted validation remains recoverable on the next launch.
+    func prepareForValidation(_ temporary: URL, record: DownloadRecord) throws -> URL {
+        let ext = DownloadRequest.fileExtension(for: record.track)
+        guard temporary.pathExtension.lowercased() != ext else { return temporary }
+        let typed = temporary.appendingPathExtension(ext)
+        try FileManager.default.moveItem(at: temporary, to: typed)
+        return typed
+    }
     func install(_ temporary: URL, record: DownloadRecord, scope: String) throws -> String {
         let name = record.attempt.uuidString + "." + DownloadRequest.fileExtension(for: record.track)
         let directory = folder(scope)

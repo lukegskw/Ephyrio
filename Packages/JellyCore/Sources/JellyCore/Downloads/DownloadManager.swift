@@ -270,19 +270,31 @@ import Observation
             records[index].state = .downloading
             validations += 1
             defer { validations -= 1; finishIfReady() }
+            let typed: URL
+            do { typed = try store.prepareForValidation(url, record: records[index]) }
+            catch {
+                store.discardStaging(url)
+                records[index].state = .failed
+                records[index].message = "Couldn't prepare downloaded audio. Retry the download."
+                persist(); pump(); return
+            }
             let current = generation
-            let playable = await validate(url)
+            let playable = await validate(typed)
             guard generation == current, let index = records.firstIndex(where: { $0.attempt == attempt && $0.state == .downloading }) else {
-                store.discardStaging(url); return
+                store.discardStaging(typed); return
             }
             do {
                 guard playable else { throw CocoaError(.fileReadCorruptFile) }
-                let name = try store.install(url, record: records[index], scope: AccountScope.key(account))
+                let name = try store.install(typed, record: records[index], scope: AccountScope.key(account))
                 records[index].filename = name; records[index].received = bytes; records[index].expected = bytes
                 records[index].state = .complete; records[index].message = nil
             } catch {
-                try? FileManager.default.removeItem(at: url)
-                records[index].state = .failed; records[index].message = "Couldn't save playable audio. Check available storage and retry."
+                store.discardStaging(typed)
+                records[index].state = .failed
+                if !playable { records[index].message = "The downloaded audio couldn't be read. Retry the download." }
+                else if (error as NSError).domain == NSCocoaErrorDomain && (error as NSError).code == NSFileWriteOutOfSpaceError {
+                    records[index].message = "Not enough storage to save this download. Free some space and retry."
+                } else { records[index].message = "Couldn't save downloaded audio. Retry the download." }
             }
             persist(); pump()
         case .finishedBackgroundEvents: break
