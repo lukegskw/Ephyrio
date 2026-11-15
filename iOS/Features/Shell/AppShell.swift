@@ -63,7 +63,7 @@ struct AppShell: View {
             .tag(AppTab.downloads)
         }
         .tabViewStyle(.tabBarOnly)
-        .jellyBeatTheme()
+        .ephyrioTheme()
         .disabled(isSigningOut)
         // A sheet, not a full-screen cover: dragging it down closes it, like the players of other music apps.
         .sheet(isPresented: $showsNowPlaying) {
@@ -81,25 +81,25 @@ struct AppShell: View {
                         coverPlaylistSource = nil
                         toast = "Added to \(name)"
                     }, cancel: { coverPlaylistSource = nil })
-                    .jellyBeatTheme()
+                    .ephyrioTheme()
                 }
                 .actionToast($toast, bottomPadding: 96)
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.ink)
                 .presentationSizing(.page)
-                .jellyBeatTheme()
+                .ephyrioTheme()
         }
         .sheet(item: $playlistSource) { source in
             PlaylistPickerView(source: source, editor: editor, details: details, done: { name in
                 playlistSource = nil
                 toast = "Added to \(name)"
             }, cancel: { playlistSource = nil })
-            .jellyBeatTheme()
+            .ephyrioTheme()
         }
         .sheet(isPresented: $showsSettings) {
             SettingsView(context: settingsContext, signOut: beginSignOut, close: { showsSettings = false })
                 .environment(\.dynamicTypeSize, textSize)
-                .jellyBeatTheme()
+                .ephyrioTheme()
         }
         // While the player is up it shows the message itself (below); two copies would confuse people and tests.
         .actionToast(showsNowPlaying ? .constant(nil) : $toast, bottomPadding: 150)

@@ -38,12 +38,12 @@ public struct FilePlaybackStateStore: PlaybackStateStore {
         self.fileURL = fileURL
     }
 
-    /// `Application Support/JellyBeat/playback-state.json`. Application Support (not Documents or Caches): it is
+    /// `Application Support/Ephyrio/playback-state.json`. Application Support (not Documents or Caches): it is
     /// private to the app, backed up with it, and not purged by the system.
     public static func standard() -> FilePlaybackStateStore {
         let base = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
             ?? FileManager.default.temporaryDirectory
-        return FilePlaybackStateStore(fileURL: base.appendingPathComponent("JellyBeat", isDirectory: true)
+        return FilePlaybackStateStore(fileURL: base.appendingPathComponent("Ephyrio", isDirectory: true)
             .appendingPathComponent("playback-state.json"))
     }
 

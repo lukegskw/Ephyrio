@@ -50,7 +50,7 @@ final class ArtworkImageStore {
         let partition = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
         let configuration = URLSessionConfiguration.default
         configuration.urlCache = URLCache(memoryCapacity: 16 * 1_024 * 1_024, diskCapacity: 256 * 1_024 * 1_024,
-                                          diskPath: "JellyBeatArtwork/\(partition)")
+                                          diskPath: "EphyrioArtwork/\(partition)")
         let loader = ArtworkLoader(session: session, client: client, urlSession: URLSession(configuration: configuration))
         let urlCache = configuration.urlCache
         self.init { image, width in await loader.data(for: image, width: width) }

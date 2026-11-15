@@ -205,8 +205,8 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         CarPlayTemplates.configureAssistant(on: resultsTemplate, signedIn: observedSession != nil)
         root.updateSections([])
         guard let session = observedSession else {
-            root.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to JellyBeat"]
-            root.emptyViewSubtitleVariants = ["Open JellyBeat on your iPhone to sign in."]
+            root.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to Ephyrio"]
+            root.emptyViewSubtitleVariants = ["Open Ephyrio on your iPhone to sign in."]
             return
         }
         guard supportsSearch else {

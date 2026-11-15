@@ -7,7 +7,7 @@ public struct ClientInfo: Sendable, Equatable {
     public let deviceId: String
     public let version: String
 
-    public init(clientName: String = "JellyBeat", deviceName: String, deviceId: String, version: String) {
+    public init(clientName: String = "Ephyrio", deviceName: String, deviceId: String, version: String) {
         self.clientName = clientName
         self.deviceName = deviceName
         self.deviceId = deviceId

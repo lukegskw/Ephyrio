@@ -4,7 +4,7 @@ import JellyCore
 import Observation
 import Testing
 import UIKit
-@testable import JellyBeat
+@testable import Ephyrio
 
 private struct CarHomeStore: HomeSnapshotStore {
     let value: HomeSnapshot?
@@ -237,7 +237,7 @@ private final class SelectionCounter: @unchecked Sendable {
         fixture.account.session = nil
         #expect(await carEventually { fixture.template.sections.isEmpty })
         #expect(fixture.template.emptyViewTitleVariants == ["Your sign-in expired"])
-        #expect(fixture.template.emptyViewSubtitleVariants == ["Open JellyBeat on your iPhone to sign in again."])
+        #expect(fixture.template.emptyViewSubtitleVariants == ["Open Ephyrio on your iPhone to sign in again."])
     }
 
     @Test func signOutClearsContentAndRejectsOldSelectionHandlersBeforeObservationCatchesUp() async throws {
@@ -252,7 +252,7 @@ private final class SelectionCounter: @unchecked Sendable {
         handler(row, 0) { completed.increment() }
         #expect(await carEventually { completed.value == 1 && fixture.template.sections.isEmpty })
         #expect(fixture.selections.isEmpty)
-        #expect(fixture.template.emptyViewTitleVariants == ["Sign in to JellyBeat"])
+        #expect(fixture.template.emptyViewTitleVariants == ["Sign in to Ephyrio"])
         #expect(fixture.template.trailingNavigationBarButtons.isEmpty)
         fixture.models["second"] = HomeModel(store: CarHomeStore(value: HomeSnapshot(mixes: [Artist(id: "new", name: "New")], fetchedAt: Date()))) {
             HomeLoadResult(snapshot: HomeSnapshot())

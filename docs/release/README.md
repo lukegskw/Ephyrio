@@ -1,6 +1,6 @@
 # Apple store release preparation
 
-Prepared 2026-11-15. This is the release guide and initial audit, not a submitted release.
+Prepared 2026-11-15. The owner created Ephyrio in App Store Connect: bundle `com.gigliodev.ephyrio`, Apple ID **6835109205**. This is preparation, not a submitted release.
 The owner accepts the previous functional corrections and confirms Apple Developer/App Store Connect access.
 The first version will be free; an optional subscription for future advanced features is a later project.
 
@@ -18,14 +18,14 @@ The first version will be free; an optional subscription for future advanced fea
 | 8. Review and release | Prepare submissions, respond to technical review feedback and track platform status. | Resolve any Account Holder/legal questions and choose the public release timing. |
 
 Use one app record with iOS, macOS and tvOS platform versions and the existing bundle ID
-`com.gigliodev.jellybeat`. Apple supports this multi-platform purchase/download arrangement. CarPlay is included in
-the iPhone app, with its already approved audio entitlement; it does not have a separate store product.
+`com.gigliodev.ephyrio`. Apple supports this multi-platform purchase/download arrangement. CarPlay is included in
+the iPhone app; it does not have a separate store product. The audio entitlement was approved for the old App ID; the new App ID/profile must be verified.
 See [Apple: Add platforms](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/).
 
 ## What is already present
 
 - Native iPhone/iPad, Mac and TV targets, one shared playback engine and accepted functional checks.
-- Paid developer team and an approved/enabled CarPlay Audio capability (ADR-005).
+- Paid developer team; CarPlay Audio was approved/enabled for the old App ID (ADR-005). Verify it for the new identity (ADR-035).
 - Original jellyfish icon/visual identity; iPhone, Mac and native layered TV assets exist.
 - Minimum versions in project.yml: iOS/iPadOS 18, tvOS 18 and macOS 15.
 - Password/Quick Connect authentication, Keychain storage, server browsing and playback.
@@ -42,8 +42,8 @@ See [Apple: Add platforms](https://developer.apple.com/help/app-store-connect/cr
    UserDefaults, uptime and file metadata, and the resolved SDK resources. Do not submit invented reason codes.
 5. **Network policy:** HTTP support is intentional for user-selected local servers. Prepare the ATS justification
    recorded in ADR-007; use HTTPS for the review server. Do not remove local-server functionality merely to hide a flag.
-6. **Versioning:** current marketing/build values are 0.1.0/1. Decide the first public version, then increment build
-   numbers for uploads. A proposed 1.0 is not applied by this guide.
+6. **Versioning:** the renamed app uses first-public version 1.0/build 1. Increment build numbers for later uploads;
+   final archives and App Store Connect versions must agree.
 7. **Privacy/export forms:** finish the actual data-flow and encryption assessment before filling answers. No analytics
    SDK was found in the inspected app sources, but that alone does not establish the final App Privacy answer.
 8. **Dependency notices:** Jellyfin Swift SDK 3.4.0 uses MPL-2.0; Get uses MIT; Swift dependencies have their own
@@ -79,12 +79,13 @@ See [App Review Guidelines 3.1.2](https://developer.apple.com/app-store/review/g
 - [Localized store-copy drafts](METADATA.draft.json): editable source text, not an upload payload. Subtitle/promotion/description lengths and UTF-8 keyword budgets have been checked against [Apple’s metadata fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
 
 No screenshots/videos have been exported for submission yet. Existing DEBUG fixtures can help composition with
-fictional artwork, but final captures must match the localized release UI. No production code, signing settings,
-account contracts, store records, domains or public pages were changed by this preparation.
+fictional artwork, but final captures must match the localized release UI. Initial P9.0 drafts did not change production code. The owner subsequently created the App Store record and authorized
+the Ephyrio identity change (ADR-035). No store upload, domain purchase or public page deployment is claimed.
 
 ## Immediate owner decisions
 
-- Public name: Ephyrio is under consideration; see the existing music use in NAME-CHECK.md. No rename was applied.
+- Public name is Ephyrio, chosen by the owner with a new App Store record. Name-check findings remain documented;
+  this does not certify trademark/domain clearance.
 - Public support email and website/domain. No domain has been bought or reserved.
 - Review-server hosting/access and permission to use its music/artwork in review and marketing.
 - Release territories and the Account Holder's applicable trader/account declarations. For EU distribution,

@@ -25,7 +25,7 @@ public enum OnboardingError: Error, Equatable, Sendable {
         case .wrongCredentials: "Wrong username or password."
         case .quickConnectDisabled: "Quick Connect is turned off on this server."
         case .quickConnectExpired: "The code expired or wasn't approved. Try again."
-        case .unexpectedResponse: "The server sent an answer JellyBeat couldn't understand."
+        case .unexpectedResponse: "The server sent an answer Ephyrio couldn't understand."
         case .storageFailed: "Couldn't save your login securely on this device."
         case .unknown: "Something went wrong. Try again."
         }

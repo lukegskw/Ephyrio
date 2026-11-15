@@ -41,11 +41,11 @@ struct ShellPreview: View {
     @ViewBuilder
     private var content: some View {
         if signedOut {
-            Text("Signed out").jellyBeatTheme()
+            Text("Signed out").ephyrioTheme()
         } else {
             AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
                      settings: SettingsContext(streaming: streaming, userName: "lucas", serverAddress: "https://jellyfin.example",
-                                               appVersion: "0.1.0 (1)", cacheBytes: { cacheBytes },
+                                               appVersion: "1.0 (1)", cacheBytes: { cacheBytes },
                                                clearCaches: { cacheBytes = 0; await home.clearAndReload() }, clearRecentSearches: {}),
                      favorite: { id, wanted in player.setFavorite(wanted, forTrackID: id); return true }, play: { request in
                 switch request {

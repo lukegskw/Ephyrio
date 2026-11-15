@@ -3,7 +3,7 @@ import Intents
 import UIKit
 import JellyCore
 import Testing
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor private final class SiriFixture {
     static func account(server: String = "s", token: String = "fixture") -> UserSession {
@@ -171,7 +171,7 @@ import Testing
         #expect(handler.responds(to: NSSelectorFromString("handlePlayMedia:completion:")))
         #expect(handler.responds(to: NSSelectorFromString("confirmPlayMedia:completion:")))
         #expect(handler.responds(to: NSSelectorFromString("resolveMediaItemsForPlayMedia:withCompletion:")))
-        let delegate = JellyBeatAppDelegate()
+        let delegate = EphyrioAppDelegate()
         #expect(delegate.application(UIApplication.shared, handlerFor: SiriFixture.intent()) is SiriMediaIntentHandler)
     }
 }

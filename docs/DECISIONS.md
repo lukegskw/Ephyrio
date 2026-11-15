@@ -1199,3 +1199,61 @@ for the main actor. Completion, errors and background-event acknowledgement are 
 flood/boundary tests and restore/missing-file/account-isolation checks pass; disabling the throttle fails two
 assertions. This removes the observed hot-path work; smoothness during actual network downloads still needs the
 owner's iPhone retest and is not inferred from a silent preview.
+
+
+## ADR-035: Ephyrio release identity and separate app container
+
+**Date:** 2026-11-15
+**Status:** Accepted by the owner. New development profile verified for CarPlay Audio/Siri; final distribution/device acceptance remains in Phase 9.
+
+### Context
+
+The owner created Ephyrio in App Store Connect with bundle ID `com.gigliodev.ephyrio` and Apple ID `6835109205`,
+then explicitly requested updating everything and proceeding with publication. This supersedes the current-name/
+bundle decisions in ADR-002/004/006. Historical results above refer to the old JellyBeat identity.
+
+### Decision
+
+Rename the generated project, app targets/schemes/module/delegate, public labels, server client name, current design
+masters and documentation to Ephyrio. Use the new bundle prefix for test targets, exported drag type, opaque Siri
+handles, background download session, logging and secret-store service. New private storage/cache directories use
+Ephyrio. JellyCore remains the UI-free Jellyfin package name. Set first-public version 1.0/build 1 and record the
+store ID in each compiled app's EphyrioAppStoreID field and the release metadata drafts. Keep the existing jellyfish
+illustration; update the text wordmark without changing its drawing or introducing generated/fake UI.
+
+The old generated .xcodeproj is preserved in a task-created temporary directory; XcodeGen remains the source of
+project settings. The repository workspace directory itself is kept in place to avoid breaking the owner's open
+workspace. Open Ephyrio.xcodeproj from now on.
+
+### Consequences
+
+A different bundle is a different app installation and private container. Do not delete the old app, probe/copy its
+Keychain credentials or promise automatic download/session migration. The owner should sign in to Ephyrio and may
+keep the old installation while verifying it. Apple documents default isolation in
+[Keychain sharing](https://developer.apple.com/documentation/security/sharing-access-to-keychain-items-among-a-collection-of-apps).
+No extra shared access groups or sandbox exceptions are introduced for migration.
+
+The old CarPlay approval was enabled on `com.gigliodev.jellybeat`. Preserve the feature in the new entitlements,
+but verify the actual new provisioning profile instead of claiming that approval automatically transfers. A new
+profile/capability action may require the owner/Apple; this must not block independent localization work.
+App Store name creation is owner-confirmed, not a complete trademark/domain clearance. Keep the earlier name-check
+findings as historical evidence. No domain, support provider, public launch or store upload is implied by the rename.
+
+The compiled-host identity regression rejects the old build (three assertions); record the restored/new results and
+fresh-install timing in PLAN.md. Do not claim physical CarPlay acceptance from a simulator test.
+
+
+### Ephyrio rename verification follow-up
+
+The signed iPhone app and its actual new development profile both contain application identifier
+`Q2U989KS97.com.gigliodev.ephyrio`, CarPlay Audio and Siri. Automatic provisioning succeeded; there is no current
+managed-capability blocker. This is development signing, not an App Store distribution profile or physical voice test.
+The new compiled-host identity/version assertions pass in all 115 hosted tests. Core Mac passes 534 cases with nine
+opt-in live skips, Mac hosted tests pass 21/21, and TV builds. The first full iOS run passed 175/176; the remaining
+Settings assertion still expected the old fixture version 0.1.0 and was updated to the intended 1.0 value. Keep that
+failed run visible until the corrected tests and final integration matrix finish.
+Fresh signed-out isolated-simulator launch without LLDB: before App init 338 ms, services 447–493 ms, animation
+549–1954 ms; after App init 323 ms, services 417–445 ms, animation 482–1896 ms. Neither logged a frame gap over 100 ms.
+These are simulator observations, not a physical-device benchmark. The old physical app/data was not removed.
+
+The complete Core iOS run exposed an existing scheduler-sensitive sign-out regression test: a wall-clock assertion under full-suite load exceeded one second. P6.4 now injects the deadline sleeper and proves that exactly the requested 10 ms deadline releases the flush while the network report remains blocked. Production still uses Task.sleep with the same deadline. Forty focused tests passed; removing the deadline completion caused the targeted regression to fail, then the source was restored. Final complete runs follow localization.

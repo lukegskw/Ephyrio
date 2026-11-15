@@ -29,7 +29,7 @@ are part of image identity; concurrent views share a request. Images are downsam
 Sign-out cancels pending requests and drops decoded images; late completions cannot refill a cleared cache.
 The disk cache is disposable and remains available for the same account's next session (clear-cache UI is P3.9).
 
-`Shared/Theme.swift` contains the ADR-001 palette. Apply `.jellyBeatTheme()` at the root of a screen or preview.
+`Shared/Theme.swift` contains the ADR-001 palette. Apply `.ephyrioTheme()` at the root of a screen or preview.
 Brand tint includes its 30% opacity and is reserved for album headers and Now Playing. Missing production covers
 use graphite placeholders; the gradients belong only to the previews.
 

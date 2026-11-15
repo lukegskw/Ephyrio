@@ -18,7 +18,7 @@ private func writeTone(named name: String, seconds: Double, frequency: Double) t
     wav += le16(1) + le16(1) + le32(sampleRate) + le32(sampleRate * 2) + le16(2) + le16(16)
     wav += Data("data".utf8) + le32(samples.count) + samples
 
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("jellybeat-\(name)-\(UUID().uuidString).wav")
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("ephyrio-\(name)-\(UUID().uuidString).wav")
     try wav.write(to: url)
     return url
 }
@@ -162,7 +162,7 @@ private func waitUntil(_ timeout: Double = 10, _ condition: @MainActor () -> Boo
 
     @Test(.timeLimit(.minutes(1)))
     func anUnreachableURLReportsAFailureInsteadOfHanging() async {
-        let bad = URL(fileURLWithPath: "/nonexistent/jellybeat-\(UUID().uuidString).wav")
+        let bad = URL(fileURLWithPath: "/nonexistent/ephyrio-\(UUID().uuidString).wav")
         let engine = PlayerEngine(backend: AVQueuePlayerBackend()) { _ in bad }
 
         engine.play([track("x", duration: 10)])

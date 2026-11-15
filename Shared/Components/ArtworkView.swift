@@ -63,6 +63,6 @@ struct ArtworkView: View {
     .frame(width: 340)
     .padding()
     .environment(\.artworkStore, ComponentPreviewData.artwork)
-    .jellyBeatTheme()
+    .ephyrioTheme()
 }
 #endif

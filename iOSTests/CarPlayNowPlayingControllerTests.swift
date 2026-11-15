@@ -3,7 +3,7 @@ import Foundation
 import JellyCore
 import Testing
 import UIKit
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor private func nowEventually(_ condition: () -> Bool) async -> Bool {
     let deadline = ContinuousClock.now.advanced(by: .seconds(3))

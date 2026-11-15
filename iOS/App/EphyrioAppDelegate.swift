@@ -4,7 +4,7 @@ import Intents
 
 /// Registers CarPlay while letting SwiftUI install its own delegate for the phone.
 @MainActor
-final class JellyBeatAppDelegate: NSObject, UIApplicationDelegate {
+final class EphyrioAppDelegate: NSObject, UIApplicationDelegate {
     private lazy var siri = SiriMediaIntentHandler.live()
 
     func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {

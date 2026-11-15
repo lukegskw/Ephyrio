@@ -4,7 +4,7 @@ import CoreTransferable
 import JellyCore
 
 extension UTType {
-    static let jellyBeatMusicSelection = UTType(exportedAs: "com.gigliodev.jellybeat.music-selection", conformingTo: .data)
+    static let ephyrioMusicSelection = UTType(exportedAs: "com.gigliodev.ephyrio.music-selection", conformingTo: .data)
 }
 
 /// The pasteboard receives only opaque, process-local handles, never credentials or library metadata.
@@ -12,7 +12,7 @@ enum MacMusicTransfer: Codable, Sendable, Hashable, Transferable {
     case tracks(UUID)
     case queue(UUID)
     static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(contentType: .jellyBeatMusicSelection) { try JSONEncoder().encode($0) } importing: { data in
+        DataRepresentation(contentType: .ephyrioMusicSelection) { try JSONEncoder().encode($0) } importing: { data in
             guard data.count <= 256 else { throw MacTransferError.invalid }
             return try JSONDecoder().decode(Self.self, from: data)
         }
@@ -20,7 +20,7 @@ enum MacMusicTransfer: Codable, Sendable, Hashable, Transferable {
     func provider() -> NSItemProvider {
         let provider = NSItemProvider()
         let data = (try? JSONEncoder().encode(self)) ?? Data()
-        provider.registerDataRepresentation(forTypeIdentifier: UTType.jellyBeatMusicSelection.identifier, visibility: .ownProcess) { @Sendable completion in
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.ephyrioMusicSelection.identifier, visibility: .ownProcess) { @Sendable completion in
             completion(data, nil)
             return nil
         }

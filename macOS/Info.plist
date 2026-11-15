@@ -18,13 +18,15 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>EphyrioAppStoreID</key>
+	<string>6835109205</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>JellyBeat connects to your Jellyfin server, which may be on your home network.</string>
+	<string>Ephyrio connects to your Jellyfin server, which may be on your home network.</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
@@ -33,9 +35,9 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>JellyBeat music selection</string>
+			<string>Ephyrio music selection</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.gigliodev.jellybeat.music-selection</string>
+			<string>com.gigliodev.ephyrio.music-selection</string>
 		</dict>
 	</array>
 </dict>

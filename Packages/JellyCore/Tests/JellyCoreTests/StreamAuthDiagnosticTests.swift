@@ -6,7 +6,7 @@ import Testing
 /// Diagnostic (opt-in, like the other live tests): asks the server for the first bytes of one track using each way
 /// of presenting the access token, and prints the HTTP status of each. Tokens are never printed.
 @MainActor @Suite struct StreamAuthDiagnosticTests {
-    @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"),
+    @Test(.enabled(if: liveServerAddress != nil, "set EPHYRIO_LIVE_URL to run against a real server"),
           .timeLimit(.minutes(5)))
     func streamAuthMethods() async throws {
         let address = try #require(liveServerAddress)
@@ -14,7 +14,7 @@ import Testing
         print("\n[diag] Server: \(discovered.info.serverName) \(discovered.info.version)")
 
         let store = InMemorySecretStore()
-        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat diagnostic")
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "Ephyrio diagnostic")
         let auth = AuthService(store: store, client: client)
         let challenge = try await auth.startQuickConnect(on: discovered.url)
         print("[diag] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")

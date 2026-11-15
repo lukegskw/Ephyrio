@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import MediaPlayer
 import Testing
-@testable import JellyBeat
+@testable import Ephyrio
 
 /// A 1x1 PNG.
 private let tinyPNG = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")!

@@ -1,9 +1,7 @@
 import SwiftUI
 
 @main
-struct JellyBeatApp: App {
-    @UIApplicationDelegateAdaptor(JellyBeatAppDelegate.self) private var appDelegate
-
+struct EphyrioApp: App {
     init() {
         #if DEBUG
         StartupTrace.log("App init (first line of our code)")
@@ -13,8 +11,8 @@ struct JellyBeatApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing-shell") {
-                ShellPreview(queued: !ProcessInfo.processInfo.arguments.contains("--empty-queue"))
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing-tv") {
+                TVPreviewView()
             } else {
                 RootView(auth: AppEnvironment.shared.auth)
             }

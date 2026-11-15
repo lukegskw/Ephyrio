@@ -49,7 +49,7 @@ struct LibrarySyncStamp: Codable, Sendable { var date: Date; var fullDate: Date;
         #else
         let kind: FileManager.SearchPathDirectory = .applicationSupportDirectory
         #endif
-        return FileManager.default.urls(for: kind, in: .userDomainMask)[0].appendingPathComponent("JellyBeat/Metadata/library-v1.store")
+        return FileManager.default.urls(for: kind, in: .userDomainMask)[0].appendingPathComponent("Ephyrio/Metadata/library-v1.store")
     }
     func read(scope: String, key: String) throws -> CachedPayload? {
         let fullKey = scope + ":" + key

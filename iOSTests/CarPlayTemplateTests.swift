@@ -1,7 +1,7 @@
 import CarPlay
 import Testing
 import UIKit
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor @Suite struct CarPlayTemplateTests {
     @Test func theRootUsesTheSystemLimitAndEachTabHasItsOwnNamedRootAndIcon() throws {
@@ -25,7 +25,7 @@ import UIKit
     @Test func noTabCapacityStillProducesAValidListRoot() throws {
         for limit in [-1, 0] {
             let list = try #require(CarPlayTemplates.root(maximumTabCount: limit) as? CPListTemplate)
-            #expect(list.title == "JellyBeat")
+            #expect(list.title == "Ephyrio")
         }
     }
 }

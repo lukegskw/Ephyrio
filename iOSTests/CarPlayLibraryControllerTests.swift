@@ -4,7 +4,7 @@ import JellyCore
 import Observation
 import Testing
 import UIKit
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor @Observable private final class LibAccount {
     var session: UserSession?
@@ -197,7 +197,7 @@ private final class FakeCarLibrary: @unchecked Sendable {
         let other = signedOut.controller()
         other.start()
         defer { other.stop() }
-        #expect(signedOut.root.sections.isEmpty && signedOut.root.emptyViewTitleVariants == ["Sign in to JellyBeat"])
+        #expect(signedOut.root.sections.isEmpty && signedOut.root.emptyViewTitleVariants == ["Sign in to Ephyrio"])
     }
 
     @Test func anExpiredSignInSaysSoOnTheRoot() async throws {
@@ -350,7 +350,7 @@ private final class FakeCarLibrary: @unchecked Sendable {
 
         fixture.account.session = nil                       // signed out on the phone while the list is loading
         #expect(await libEventually { fixture.poppedToRoot == 1 })
-        #expect(fixture.root.emptyViewTitleVariants == ["Sign in to JellyBeat"])
+        #expect(fixture.root.emptyViewTitleVariants == ["Sign in to Ephyrio"])
         gate.release()
         for _ in 0..<50 { await Task.yield() }
         #expect(list.sections.isEmpty, "the answer of the old account must not appear")

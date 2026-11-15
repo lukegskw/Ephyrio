@@ -25,7 +25,7 @@ def metadata(path, **values):
 
 
 def render(path, width, height, layer):
-    source = ET.parse(ROOT / "docs/design/logo/jellybeat-icon.svg").getroot()
+    source = ET.parse(ROOT / "docs/design/logo/ephyrio-icon.svg").getroot()
     canvas = 1024 * width / height
     picture = ET.Element(f"{{{SVG}}}svg", {"viewBox": f"0 0 {canvas} 1024", "width": str(width), "height": str(height)})
     if layer != "front":

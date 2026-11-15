@@ -25,7 +25,7 @@ Any applicable public business contact requirements are a separate account/compl
 - **Firefox for iOS:** a structured in-app report for broken websites, optional screenshot/context and a report
   preview. [Reporting flow](https://support.mozilla.org/en-US/kb/report-site-issues-firefox-ios).
 
-These are patterns to adapt, not evidence that the JellyBeat implementation already has any of these services.
+These are patterns to adapt, not evidence that the Ephyrio implementation already has any of these services.
 The useful common pattern is self-service help plus a structured report and a central triage queue.
 
 ## Proposed first-release scope

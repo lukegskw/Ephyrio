@@ -1,6 +1,6 @@
 # Ephyrio preliminary name check
 
-Checked 2026-11-15. The owner likes Ephyrio and requested an availability check. The application has not been renamed.
+Checked 2026-11-15. The owner likes Ephyrio and requested an availability check. This section records the preliminary check. The owner subsequently created the Ephyrio App Store record and authorized the rename; see the update below.
 
 | Check | Observed result | Limit |
 |---|---|---|
@@ -35,3 +35,12 @@ The biological inspiration is *ephyra*, the juvenile jellyfish stage; Ephyrio it
 Jellyfin's [branding policy](https://jellyfin.org/docs/general/contributing/branding/) discourages Jelly+word names
 and allows interoperability references in subtitles/descriptions. It does not explicitly prohibit JellyBeat.
 The existing bundle ID and CarPlay entitlement are unchanged while the owner decides.
+
+
+## Owner decision after the preliminary check
+
+On 2026-11-15 the owner reported creating Ephyrio in App Store Connect with bundle `com.gigliodev.ephyrio` and Apple
+ID `6835109205`, and authorized updating the application/project. The name-selection/App Store record step is now
+owner-confirmed. The earlier domain and trademark observations remain limited to the checks described above;
+creating the store record does not establish domain ownership or legal clearance. No further name decision is needed
+for implementation. New capabilities/provisioning must target the new App ID (ADR-035).

@@ -119,6 +119,6 @@ struct MiniPlayer: View {
     MiniPlayer(player: ShellPreview.player(queued: true))
         .padding()
         .environment(\.artworkStore, ComponentPreviewData.artwork)
-        .jellyBeatTheme()
+        .ephyrioTheme()
 }
 #endif

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="JellyBeat macOS app icon">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Ephyrio app icon">
   <defs><radialGradient id="bg" cx="50%" cy="40%" r="62%"><stop offset="0" stop-color="#0f4a2c"/><stop offset="1" stop-color="#0d100e"/></radialGradient></defs>
-  <!-- Shared full-bleed artwork: opaque graphite background, matching iOS with no white margin. -->
+  <!-- Opaque full-bleed square: iOS/tvOS apply their own corner mask. -->
   <rect width="1024" height="1024" fill="url(#bg)"/>
   <g transform="translate(512 512) scale(1.32) translate(-512 -436)">
   <defs>

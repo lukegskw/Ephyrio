@@ -28,7 +28,7 @@ public struct FileHomeSnapshotStore: HomeSnapshotStore {
         let address = serverURL.absoluteString
         let identity = Data("\(address.utf8.count):\(address)\(userID)".utf8)
         let partition = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
-        return directory.appendingPathComponent("JellyBeat/Home", isDirectory: true)
+        return directory.appendingPathComponent("Ephyrio/Home", isDirectory: true)
             .appendingPathComponent("\(partition).json")
     }
 

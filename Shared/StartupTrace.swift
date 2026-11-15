@@ -11,7 +11,7 @@ import os
 /// the main thread. Run from Xcode and read the lines starting with `[startup]` in the console, or download the file
 /// from Window > Devices and Simulators > the app > Download Container.
 enum StartupTrace {
-    private static let logger = Logger(subsystem: "com.gigliodev.jellybeat", category: "startup")
+    private static let logger = Logger(subsystem: "com.gigliodev.ephyrio", category: "startup")
     private static let lock = NSLock()
     nonisolated(unsafe) private static var lastFrame: TimeInterval?
     nonisolated(unsafe) private static var rootBodySeen = false

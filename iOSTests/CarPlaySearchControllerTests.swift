@@ -4,7 +4,7 @@ import JellyCore
 import Observation
 import Testing
 import UIKit
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor @Observable private final class SearchAccount {
     var session: UserSession? = try! JSONDecoder().decode(UserSession.self, from: Data(#"{"serverURL":"https://search.invalid","serverID":"s","userID":"u","userName":"Fixture","accessToken":"fixture"}"#.utf8))
@@ -312,7 +312,7 @@ private actor SearchProbe {
         #expect(await probe.terms == ["allowed"])
         controller.updateVehicleLimits(.keyboard)
         fixture.account.session = nil
-        #expect(await searchEventually { fixture.root.emptyViewTitleVariants == ["Sign in to JellyBeat"] })
+        #expect(await searchEventually { fixture.root.emptyViewTitleVariants == ["Sign in to Ephyrio"] })
         controller.stop()
         controller.updateVehicleLimits([])
         #expect(fixture.root.sections.isEmpty)

@@ -16,7 +16,7 @@ struct NoticeBanner: View {
             }.padding(.horizontal, 16).padding(.vertical, 8).background(Theme.ink3)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("notice.banner")
                 .task(id: notice.message) { AccessibilityNotification.Announcement(notice.message).post() }
-                .jellyBeatTheme()
+                .ephyrioTheme()
         }
     }
 }

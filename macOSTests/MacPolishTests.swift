@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import JellyCore
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor @Suite struct MacPolishTests {
     private let song = Track(id: "duplicate", title: "Private library title", artistName: "Artist")
@@ -17,7 +17,7 @@ import JellyCore
         let value = store.register(.tracks([song]), scope: "account-a", isCurrent: { true })
         let bytes = try JSONEncoder().encode(value)
         let loaded: Data = try await withCheckedThrowingContinuation { continuation in
-            value.provider().loadDataRepresentation(forTypeIdentifier: "com.gigliodev.jellybeat.music-selection") { @Sendable data, error in
+            value.provider().loadDataRepresentation(forTypeIdentifier: "com.gigliodev.ephyrio.music-selection") { @Sendable data, error in
                 if let data { continuation.resume(returning: data) }
                 else { continuation.resume(throwing: error ?? MacTransferError.invalid) }
             }

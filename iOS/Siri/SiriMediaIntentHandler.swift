@@ -88,8 +88,8 @@ final class SiriMediaIntentHandler: NSObject, INPlayMediaIntentHandling {
                 return .choices([Resolved(identifier: identifier, selection: selection)])
             }
             // Siri may supply an identifier from its catalog. It is not one of our resolved handles; search the
-            // supplied name instead. Unknown JellyBeat handles remain rejected, including across account changes.
-            if identifier.hasPrefix("jellybeat:") { return .unavailable }
+            // supplied name instead. Unknown Ephyrio handles remain rejected, including across account changes.
+            if identifier.hasPrefix("ephyrio:") { return .unavailable }
         }
         guard let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return .needsValue }
         do {
@@ -101,7 +101,7 @@ final class SiriMediaIntentHandler: NSObject, INPlayMediaIntentHandling {
             // Keep only bounded, account-scoped opaque handles. Never put tokens or server URLs into Siri identifiers.
             if resolved.count > 64 { resolved.removeAll() }
             return .choices(choices.map { selection in
-                let id = "jellybeat:" + UUID().uuidString
+                let id = "ephyrio:" + UUID().uuidString
                 resolved[id] = (expected, selection)
                 return Resolved(identifier: id, selection: selection)
             })

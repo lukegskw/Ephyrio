@@ -7,7 +7,7 @@ import JellyCore
 /// It uses a temporary file, never the app's real saved state.
 @MainActor
 @Test func theSavedPlaybackStateSurvivesTheFileWithDataProtectionOnIOS() throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("jellybeat-hosted-\(UUID().uuidString)", isDirectory: true)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ephyrio-hosted-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = FilePlaybackStateStore(fileURL: directory.appendingPathComponent("playback-state.json"))
 

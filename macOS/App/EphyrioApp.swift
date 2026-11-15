@@ -2,7 +2,7 @@ import SwiftUI
 import JellyCore
 
 @main
-struct JellyBeatApp: App {
+struct EphyrioApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
     init() {
         #if DEBUG
@@ -11,7 +11,7 @@ struct JellyBeatApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("JellyBeat", id: "main") {
+        WindowGroup("Ephyrio", id: "main") {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--ui-testing-mac") {
                 MacShellPreview()
@@ -26,7 +26,7 @@ struct JellyBeatApp: App {
         .windowResizability(.contentMinSize)
         .restorationBehavior(.automatic)
         .commands { SidebarCommands(); MacMusicCommands() }
-        Settings { MacSettingsRoot().jellyBeatTheme() }
+        Settings { MacSettingsRoot().ephyrioTheme() }
     }
 
     private var initialWindowSize: CGSize {

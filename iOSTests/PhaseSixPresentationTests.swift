@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import Testing
 import JellyCore
-@testable import JellyBeat
+@testable import Ephyrio
 
 private actor CachedListTitles {
     var title = "Before sync"
@@ -37,7 +37,7 @@ private actor CachedListTitles {
         let titles = CachedListTitles()
         let model = LibraryModel(loadPage: { await titles.page($0, $1, $2) }, loadOffset: { _, _ in 0 })
         let content = LibraryContent(kind: .tracks)
-        let view = NavigationStack { LibraryListView(model: model, content: content, player: ShellPreview.player(queued: false), play: { _ in }).jellyBeatTheme() }
+        let view = NavigationStack { LibraryListView(model: model, content: content, player: ShellPreview.player(queued: false), play: { _ in }).ephyrioTheme() }
         var scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         let deadline = ContinuousClock.now + .seconds(5)
         while scene == nil, ContinuousClock.now < deadline { await Task.yield(); scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first }

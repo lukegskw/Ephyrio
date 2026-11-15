@@ -43,7 +43,7 @@ private func eventually(_ timeout: Double = 3, _ condition: @MainActor () -> Boo
 
 @Suite struct PlaybackStateStoreTests {
     private func makeStore() -> (FilePlaybackStateStore, URL) {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("jellybeat-tests-\(UUID().uuidString)", isDirectory: true)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ephyrio-tests-\(UUID().uuidString)", isDirectory: true)
         return (FilePlaybackStateStore(fileURL: directory.appendingPathComponent("nested/playback-state.json")), directory)
     }
 

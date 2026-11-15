@@ -5,7 +5,7 @@ import Testing
 /// Opt-in and read-only: asks the real server for the same song at the original quality and capped at 96 kbps and prints
 /// how the server answered each time (direct file or an HLS transcode), so the Settings > Streaming quality choice can
 /// be checked without relying on what a dashboard shows. Stream addresses are never printed (they hold the token).
-/// `JELLYBEAT_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore --filter streamQualityAgainstRealServer`
+/// `EPHYRIO_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore --filter streamQualityAgainstRealServer`
 @MainActor @Suite struct StreamQualityLiveTests {
     private struct Answer {
         let status: Int
@@ -27,12 +27,12 @@ import Testing
                       text: String(decoding: data.prefix(600), as: UTF8.self))
     }
 
-    @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"), .timeLimit(.minutes(5)))
+    @Test(.enabled(if: liveServerAddress != nil, "set EPHYRIO_LIVE_URL to run against a real server"), .timeLimit(.minutes(5)))
     func streamQualityAgainstRealServer() async throws {
         let address = try #require(liveServerAddress)
         let discovered = try await ServerDiscovery().discover(address)
         let store = InMemorySecretStore()
-        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat quality test")
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "Ephyrio quality test")
         let auth = AuthService(store: store, client: client)
         let challenge = try await auth.startQuickConnect(on: discovered.url)
         print("\n[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")

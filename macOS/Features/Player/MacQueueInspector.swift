@@ -4,7 +4,7 @@ import JellyCore
 /// Look up each occurrence at action time; duplicates and intervening edits must not change the target.
 @MainActor
 struct MacQueueEditor {
-    static let dragPrefix = "jellybeat-queue:"
+    static let dragPrefix = "ephyrio-queue:"
     let player: PlayerEngine
 
     func index(_ id: UUID) -> Int? { player.queueItems.firstIndex { $0.id == id } }

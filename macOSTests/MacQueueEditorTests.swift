@@ -1,7 +1,7 @@
 import Testing
 import Foundation
 import JellyCore
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor @Suite struct MacQueueEditorTests {
     private func fixture() -> (PlayerEngine, MacQueueEditor) {

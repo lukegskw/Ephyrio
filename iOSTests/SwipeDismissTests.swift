@@ -1,6 +1,6 @@
 import Testing
 import CoreGraphics
-@testable import JellyBeat
+@testable import Ephyrio
 
 @Suite struct SwipeDismissTests {
     @Test(arguments: [

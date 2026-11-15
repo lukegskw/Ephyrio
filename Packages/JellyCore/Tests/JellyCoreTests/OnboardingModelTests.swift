@@ -310,7 +310,7 @@ final class InMemoryServerAddressStore: ServerAddressStore, @unchecked Sendable 
     }
 
     @Test func userDefaultsStoreRoundTripsAndIgnoresEmptyValues() throws {
-        let name = "jellybeat.tests.\(UUID().uuidString)"
+        let name = "ephyrio.tests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let store = UserDefaultsServerAddressStore(defaults: defaults)

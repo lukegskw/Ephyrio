@@ -111,7 +111,7 @@ struct TVPreviewView: View {
                 TVAppShell(context: data.context, initialTab: initialTab)
                     .environment(\.artworkStore, ComponentPreviewData.artwork)
             } else { Text("Signed out").font(.largeTitle).accessibilityIdentifier("tv.signedOut") }
-        }.jellyBeatTheme()
+        }.ephyrioTheme()
     }
 }
 #endif

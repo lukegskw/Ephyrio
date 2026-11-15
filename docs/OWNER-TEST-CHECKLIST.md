@@ -6,7 +6,7 @@ Phase 9 of PLAN.md; store-signed/TestFlight checks will be defined after localiz
 
 ## 0. Latest corrections — owner accepted; reference only
 
-1. **Siri on the physical iPhone:** open the updated signed-in app once, then say **“Tocar Alice In Chains no JellyBeat”**.
+1. **Siri on the physical iPhone:** open the updated signed-in app once, then say **“Tocar Alice In Chains no Ephyrio”**.
    Also try the original shorter phrase. The resolver now handles foreign Siri catalog IDs, blank display names and
    artist requests carrying album metadata, and bypasses stale search results. Hosted fixtures cover these defects;
    the actual failing voice payload was not captured. Physical recognition/playback remains to be checked. The iOS
@@ -35,10 +35,10 @@ Phase 9 of PLAN.md; store-signed/TestFlight checks will be defined after localiz
    be repeated unless this retest exposes a regression.
 
 Build/install over the existing applications to preserve sign-in and downloaded data. The signed iPhone build uses
-**JellyBeat-iOS-Startup**, Apple TV uses **JellyBeat-tvOS**, and Mac uses **JellyBeat-macOS**. Final installation and
+**Ephyrio-iOS-Startup**, Apple TV uses **Ephyrio-tvOS**, and Mac uses **Ephyrio-macOS**. Final installation and
 regression results are recorded in PLAN.md; no uninstall or permission reset is required. The final iPhone update
 was installed successfully. The signed TV build is ready, but automatic installation could not connect to the physical
-TV. Wake/connect it and Run JellyBeat-tvOS from Xcode before testing TV fixes. The final Mac build is available and
+TV. Wake/connect it and Run Ephyrio-tvOS from Xcode before testing TV fixes. The final Mac build is available and
 was normally relaunched on the existing account.
 
 ## 1. Siri — reference coverage
@@ -47,7 +47,7 @@ The app declares INMediaCategoryMusic and INPlayMediaIntent and exposes the Obje
 and handling selectors. The earlier music-provider registration fix passed compiled-app/hosted checks. The latest
 artist-resolution corrections and active physical retest are described in §0.
 
-After that retest, optional broader coverage includes a named song, album, artist and playlist with JellyBeat named
+After that retest, optional broader coverage includes a named song, album, artist and playlist with Ephyrio named
 explicitly, shuffle, resuming, ambiguity, unavailable server and the phone locked after first unlock. Confirm the
 phone and CarPlay retain the same queue. Accepted CarPlay browsing and Search Siri-row placement do not need repeating.
 Apple's [CarPlay guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf) and
@@ -56,7 +56,7 @@ CarPlay Simulator connected to a real iPhone from an iOS Simulator CarPlay windo
 
 ## 2. Mac — run the real app
 
-Choose **JellyBeat-macOS > My Mac** and Command-R. Do not use `--ui-testing-mac` for your server: that argument selects
+Choose **Ephyrio-macOS > My Mac** and Command-R. Do not use `--ui-testing-mac` for your server: that argument selects
 a fictional, silent preview. Login supports password and Quick Connect. Quit/reopen to check Keychain persistence.
 Earlier P8.2/P8.3/P8.5 checks remain: Home, Library/Genres/Favorites/Playlists, grouped Search/recents, complete album/
 playlist songs, artist albums/mixes, actual streaming, seek/volume/favorite, queue editing and Settings (Command-comma).
@@ -99,7 +99,7 @@ Phase 6 is implemented and functionally accepted; see §5. Phase 7 and dynamic T
 
 Phase 6 is implemented and the owner accepts P6.1–P6.5 functional checks. These steps remain reference coverage;
 only active-transfer scroll performance needs the focused retest in §0.
-Update the iPhone with **JellyBeat-iOS-Startup**, the Mac with **JellyBeat-macOS**, and Apple TV with **JellyBeat-tvOS**.
+Update the iPhone with **Ephyrio-iOS-Startup**, the Mac with **Ephyrio-macOS**, and Apple TV with **Ephyrio-tvOS**.
 Install over the existing apps to preserve sign-in. The silent preview and automated fixtures do not test your server.
 Audio downloads are available on iPhone and its connected CarPlay; Mac and TV receive metadata caching and recovery.
 The stronger server/account scope can reset an older saved queue or recent-search list once during this upgrade.
@@ -115,9 +115,9 @@ The stronger server/account scope can reset an older saved queue or recent-searc
 3. Cancel while downloading, retry, and remove a download. Cancellation/removal must not reappear when a late transfer
    finishes. Check collection cancellation as well as individual songs. Retry a failed/cancelled collection and confirm
    already completed songs are reused. Removing downloads must not delete anything from Jellyfin.
-4. Start a larger transfer, leave JellyBeat in the background and lock the iPhone after first unlock. Reopen and check
+4. Start a larger transfer, leave Ephyrio in the background and lock the iPhone after first unlock. Reopen and check
    completion/progress. Also reopen after an interrupted transfer. Swiping the app away is a separate case: iOS may
-   cancel background transfers after force-quit; reopen JellyBeat to reconcile/retry remaining work.
+   cancel background transfers after force-quit; reopen Ephyrio to reconcile/retry remaining work.
 5. With **Download using cellular** off, leave Wi-Fi and verify transfers wait rather than using cellular data. Enable
    it and verify progress resumes. Changing the option restarts active attempts under the new policy, so a transfer's
    progress can reset. Test cancel/retry while connectivity is unavailable, then restore the connection.

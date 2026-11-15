@@ -1,7 +1,7 @@
 import CarPlay
 import Testing
 import UIKit
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor @Suite struct CarPlaySceneTests {
     @Test func theBuiltAppDeclaresACarPlaySceneWhoseDelegateExists() throws {
@@ -19,7 +19,7 @@ import UIKit
     }
 
     @Test func carPlayConnectionsUseTheTemplateSceneAndItsDelegate() throws {
-        let configuration = JellyBeatAppDelegate.configuration(for: .carTemplateApplication)
+        let configuration = EphyrioAppDelegate.configuration(for: .carTemplateApplication)
         #expect(configuration.name == "CarPlay")
         #expect(configuration.role == UISceneSession.Role.carTemplateApplication)
         let sceneClass = try #require(configuration.sceneClass)
@@ -29,7 +29,7 @@ import UIKit
     }
 
     @Test func phoneConnectionsLeaveTheSceneDelegateToSwiftUI() {
-        let configuration = JellyBeatAppDelegate.configuration(for: .windowApplication)
+        let configuration = EphyrioAppDelegate.configuration(for: .windowApplication)
         #expect(configuration.role == .windowApplication)
         #expect(configuration.name == nil)
         #expect(configuration.delegateClass == nil, "SwiftUI must install its delegate once, without rewrapping itself")

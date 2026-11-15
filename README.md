@@ -1,23 +1,24 @@
-# JellyBeat
+# Ephyrio
 
-A native music player for a self-hosted [Jellyfin](https://jellyfin.org) server, for iPhone, CarPlay, Apple TV and Mac.
+A native music player for a self-hosted [Jellyfin](https://jellyfin.org) server, for iPhone/iPad, CarPlay, Apple TV and Mac.
 Swift 6, SwiftUI, one shared Swift package (`Packages/JellyCore`).
 
-**Status:** early development. Sign-in, streaming, the playback engine, lock-screen controls and server reporting work.
-iOS has four tabs, a persistent mini-player, and Home carousels for listening history, new albums, favorites, artist mixes
-and random albums, with a cached snapshot for fast opening. Library browsing, detail screens, Search, Now Playing,
-context menus, Settings and the launch animation are implemented and owner-confirmed. CarPlay has a registered scene
-and a native Home/Library/Playlists/Search tab bar. CarPlay Home has the same six shelves as the phone's Home (recent music, recently added albums, favorites, your artists, mixes and random albums) with covers
-and shared playback. All CarPlay tasks are owner-confirmed, including real-car tests. Search opens its keyboard immediately when permitted. Library albums/playlists open their songs; pagination now adapts to vehicle list limits and has header Previous/Next controls (ADR-025). tvOS now has five native tabs, shelves/paged grids, collection details, remote-controlled Now Playing, native Search and Settings; physical Apple TV checks remain open. Mac P8.1 now supplies the sidebar and persistent player; real Mac content and sign-in follow in P8.2/P8.5. Phases 6/7 are deferred at the owner's request.
-See `PLAN.md` ("0.1 Current state") for exactly
-where things stand and what to do next.
+**Status:** preparing the first free App Store release, **1.0**. The owner accepts the implemented iPhone/iPad,
+CarPlay, Apple TV and Mac functionality, including Phase 6 downloads/cache/recovery and the latest corrections.
+The public identity is **Ephyrio**, bundle **com.gigliodev.ephyrio**, App Store Connect ID **6835109205**.
+The old JellyBeat installation is a separate app and remains intact; sign in again in the new app. Downloads stay
+inside the installation that created them. The new development profile has been verified for CarPlay Audio and Siri.
+
+Publication preparation is Phase 9: application localization, distribution archives/privacy, public support/review
+access, localized media and TestFlight. Phase 7's future optional subscription features and dynamic TV Top Shelf are
+still deferred. See [the release guide](docs/release/README.md) and PLAN.md for current evidence and remaining work.
 
 ## Start
 
 ```bash
 brew install xcodegen          # the Xcode project is generated, not committed
 xcodegen generate
-open JellyBeat.xcodeproj       # schemes: JellyBeat-iOS, JellyBeat-tvOS, JellyBeat-macOS
+open Ephyrio.xcodeproj       # schemes: Ephyrio-iOS, Ephyrio-tvOS, Ephyrio-macOS
 swift test --package-path Packages/JellyCore
 ```
 
@@ -36,12 +37,12 @@ Quick Connect). Both `http://` and `https://` servers work.
 Tests against a real server are opt-in and need you to approve a Quick Connect code; see `PLAN.md` ("Live tests").
 No server address, username, password or token is ever stored in the repository.
 
-For launch timing on an iPhone, use the `JellyBeat-iOS-Startup` scheme: it runs the same Debug app without attaching
+For launch timing on an iPhone, use the `Ephyrio-iOS-Startup` scheme: it runs the same Debug app without attaching
 LLDB or injecting diagnostics, and keeps `Library/Caches/startup-trace.log` in the app container. The normal
-`JellyBeat-iOS` scheme keeps the debugger. A fresh-install check means deleting the app first; installing over it
+`Ephyrio-iOS` scheme keeps the debugger. A fresh-install check means deleting the app first; installing over it
 does not test that case. The owner confirmed two fresh installs with this scheme; see `PLAN.md` for the measurements.
 
-CarPlay on Xcode 27.2 uses a **physical iPhone connected by USB**. Build/run `JellyBeat-iOS-Startup` on the phone,
+CarPlay on Xcode 27.2 uses a **physical iPhone connected by USB**. Build/run `Ephyrio-iOS-Startup` on the phone,
 select it in Device Hub, then choose **Device > CarPlay Simulator**. Home uses the signed-in account's cached feed,
 refreshes it when stale and starts songs, albums and artist mixes through the same player as the phone.
 Library and Playlists use paged lists; Now Playing shares Shuffle/Repeat/Favorite and Up Next with the phone.
@@ -57,7 +58,7 @@ are documented in `docs/design/COMPONENTS.md`. The DEBUG-only `--ui-testing-shel
 fixture (`--empty-queue` starts playback empty; `--home-empty`, `--home-failure` and `--home-stale` exercise Home states).
 Release builds always use normal onboarding and authentication. The Home cache design is ADR-009.
 
-The `JellyBeat-tvOS` scheme runs remote-driven UI tests on Apple TV 4K (4th generation). Its DEBUG-only
+The `Ephyrio-tvOS` scheme runs remote-driven UI tests on Apple TV 4K (4th generation). Its DEBUG-only
 `--ui-testing-tv` fixture uses local artwork and a silent backend (`--tv-tab home|library|search|nowPlaying|settings`,
 `--tv-query Nova`, `--tv-empty-queue`). Release always uses real onboarding/account services. Physical Apple TV
 streaming, Siri Remote dictation and Control Center acceptance remain in the owner checklist in `PLAN.md`.

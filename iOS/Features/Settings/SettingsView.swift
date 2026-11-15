@@ -98,7 +98,7 @@ struct SettingsView: View {
                         }
                     }.disabled(siriStatus == .authorized).accessibilityIdentifier("settings.siri")
                 } header: { Text("Siri") } footer: {
-                    Text("Ask Siri to play a song, artist, album or playlist on JellyBeat, including in CarPlay.")
+                    Text("Ask Siri to play a song, artist, album or playlist on Ephyrio, including in CarPlay.")
                 }.listRowBackground(Theme.ink2)
 
                 Section("About") {
@@ -134,7 +134,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            .confirmationDialog("Sign out of JellyBeat?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
+            .confirmationDialog("Sign out of Ephyrio?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
                 Button("Sign out now", role: .destructive) { close(); signOut() }
             } message: {
                 Text("Playback stops and the queue is cleared on this device.")

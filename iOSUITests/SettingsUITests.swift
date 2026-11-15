@@ -1,6 +1,6 @@
 import XCTest
 
-/// The Settings sheet over the silent fixture (user "lucas", server "https://jellyfin.example", version "0.1.0 (1)",
+/// The Settings sheet over the silent fixture (user "lucas", server "https://jellyfin.example", version "1.0 (1)",
 /// an image cache of 38 MB).
 @MainActor
 final class SettingsUITests: XCTestCase {
@@ -11,7 +11,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse((app.descendants(matching: .any)["settings.cacheSize"].value as? String ?? "").isEmpty, "the cache size is shown")
         let version = app.descendants(matching: .any)["settings.version"]
         reveal(version, in: app)
-        XCTAssertEqual(version.value as? String, "0.1.0 (1)")
+        XCTAssertEqual(version.value as? String, "1.0 (1)")
         capture(app, name: "Settings")
     }
 

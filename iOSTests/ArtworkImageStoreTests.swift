@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import Testing
 import JellyCore
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor
 private func coverData() -> Data {

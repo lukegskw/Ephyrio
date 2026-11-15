@@ -3,7 +3,7 @@ import Testing
 @testable import JellyCore
 
 private func scratchDefaults() -> (UserDefaults, String) {
-    let name = "jellybeat.tests.\(UUID().uuidString)"
+    let name = "ephyrio.tests.\(UUID().uuidString)"
     return (UserDefaults(suiteName: name)!, name)
 }
 

@@ -9,7 +9,7 @@ private let authJSON = Data("""
 
 private func state(authenticated: Bool, secret: String = "secret-xyz", code: String = "123456") -> Data {
     Data("""
-    {"Authenticated":\(authenticated),"Secret":"\(secret)","Code":"\(code)","DeviceId":"tv-1","AppName":"JellyBeat"}
+    {"Authenticated":\(authenticated),"Secret":"\(secret)","Code":"\(code)","DeviceId":"tv-1","AppName":"Ephyrio"}
     """.utf8)
 }
 
@@ -236,12 +236,12 @@ private func ok(_ request: URLRequest, _ data: Data, status: Int = 200) -> (HTTP
 
 // MARK: - Live check against a real server (opt-in, run by the owner)
 
-/// Runs only when `JELLYBEAT_LIVE_URL` is set, so CI and normal `swift test` skip it. Nothing is committed:
+/// Runs only when `EPHYRIO_LIVE_URL` is set, so CI and normal `swift test` skip it. Nothing is committed:
 /// the URL comes from your shell. See the P1.5 note in PLAN.md for the exact command.
-let liveServerAddress = ProcessInfo.processInfo.environment["JELLYBEAT_LIVE_URL"]
+let liveServerAddress = ProcessInfo.processInfo.environment["EPHYRIO_LIVE_URL"]
 
 @MainActor @Suite struct QuickConnectLiveTests {
-    @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"))
+    @Test(.enabled(if: liveServerAddress != nil, "set EPHYRIO_LIVE_URL to run against a real server"))
     func quickConnectAgainstRealServer() async throws {
         let address = try #require(liveServerAddress)
         let discovered = try await ServerDiscovery().discover(address)
@@ -250,7 +250,7 @@ let liveServerAddress = ProcessInfo.processInfo.environment["JELLYBEAT_LIVE_URL"
         let store = InMemorySecretStore()
         let auth = AuthService(
             store: store,
-            client: try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat live test"))
+            client: try DeviceIdentity.clientInfo(store: store, deviceName: "Ephyrio live test"))
 
         let challenge = try await auth.startQuickConnect(on: discovered.url)
         print("\n[live] Quick Connect code: \(challenge.code)")

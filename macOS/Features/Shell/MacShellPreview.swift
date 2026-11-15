@@ -110,7 +110,7 @@ struct MacShellPreview: View {
     var body: some View {
         MacAppShell(context: data.context)
             .environment(\.artworkStore, ComponentPreviewData.artwork)
-            .jellyBeatTheme()
+            .ephyrioTheme()
             .background(MacPreviewWindowProbe().frame(width: 0, height: 0))
     }
 }

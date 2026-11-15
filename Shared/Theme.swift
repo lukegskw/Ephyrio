@@ -29,7 +29,7 @@ extension View {
         #endif
     }
 
-    func jellyBeatTheme() -> some View {
+    func ephyrioTheme() -> some View {
         #if os(tvOS)
         // Native focused rows turn light. Let their labels adopt the system's contrasting foreground.
         self.tint(Theme.text)

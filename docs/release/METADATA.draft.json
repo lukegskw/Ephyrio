@@ -1,8 +1,8 @@
 {
   "status": "Draft copy; native-language editorial review and app localization pending. Not an App Store Connect API payload.",
-  "current_display_name": "JellyBeat",
-  "candidate_display_name": "Ephyrio",
-  "brand_decision": "Ephyrio liked by owner; existing music artist found; reservation and trademark assessment pending; no rename applied",
+  "current_display_name": "Ephyrio",
+  "candidate_display_name": null,
+  "brand_decision": "Chosen by the owner; App Store Connect record created. Trademark/domain findings remain documented; no domain purchase claimed.",
   "launch_price": "Free",
   "future_subscription": "Planned for later; no subscription or Pro features advertised here",
   "category": "Music",
@@ -116,5 +116,8 @@
         "La tua libreria su CarPlay"
       ]
     }
-  }
+  },
+  "bundle_identifier": "com.gigliodev.ephyrio",
+  "app_store_id": "6835109205",
+  "version": "1.0"
 }

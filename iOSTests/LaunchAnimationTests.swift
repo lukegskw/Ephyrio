@@ -1,7 +1,7 @@
 import SwiftUI
 import Testing
 import UIKit
-@testable import JellyBeat
+@testable import Ephyrio
 
 @Suite struct LaunchChoreographyTests {
     @Test func theFirstFrameIsExactlyTheLaunchScreenPicture() {

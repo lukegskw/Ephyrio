@@ -3,11 +3,11 @@ import JellyfinAPI
 import Testing
 @testable import JellyCore
 
-/// Plays real tracks from your server through the real engine. Opt-in: runs only when `JELLYBEAT_LIVE_URL` is set.
+/// Plays real tracks from your server through the real engine. Opt-in: runs only when `EPHYRIO_LIVE_URL` is set.
 /// It signs in with Quick Connect (approve the printed code in Jellyfin), fetches 3 random tracks, plays them (direct play,
 /// then a forced 128 kbps transcode) and then signs out. Nothing is stored in the repo; the URL comes from your shell.
 @MainActor @Suite struct PlayerLiveTests {
-    @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"),
+    @Test(.enabled(if: liveServerAddress != nil, "set EPHYRIO_LIVE_URL to run against a real server"),
           .timeLimit(.minutes(5)))
     func playsRealTracksFromTheServer() async throws {
         let address = try #require(liveServerAddress)
@@ -15,7 +15,7 @@ import Testing
         print("\n[live] Server: \(discovered.info.serverName) \(discovered.info.version)")
 
         let store = InMemorySecretStore()
-        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat live test")
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "Ephyrio live test")
         let auth = AuthService(store: store, client: client)
 
         let challenge = try await auth.startQuickConnect(on: discovered.url)
@@ -93,10 +93,10 @@ import Testing
 
 /// Opt-in, like the other live tests: sends real playback reports to your server (no audio is played) and then asks the
 /// server which sessions exist, to prove it registered "playing", "paused" and "stopped". Approve the printed Quick
-/// Connect code in Jellyfin. Run: `JELLYBEAT_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore
+/// Connect code in Jellyfin. Run: `EPHYRIO_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore
 /// --filter serverRegistersPlaybackReports`.
 @MainActor @Suite struct PlaybackReportLiveTests {
-    @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"),
+    @Test(.enabled(if: liveServerAddress != nil, "set EPHYRIO_LIVE_URL to run against a real server"),
           .timeLimit(.minutes(5)))
     func serverRegistersPlaybackReports() async throws {
         let address = try #require(liveServerAddress)
@@ -104,7 +104,7 @@ import Testing
         print("\n[live] Server: \(discovered.info.serverName) \(discovered.info.version)")
 
         let store = InMemorySecretStore()
-        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat report test")
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "Ephyrio report test")
         let auth = AuthService(store: store, client: client)
         let challenge = try await auth.startQuickConnect(on: discovered.url)
         print("[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")
@@ -150,13 +150,13 @@ import Testing
 
 /// Opt-in and **it changes your data**: it picks one track you have never played, reports a full listen, checks that the
 /// server's play count went up, and then marks the track as unplayed again so it is left as it was (count back to 0).
-/// Because of that it needs a second switch on top of `JELLYBEAT_LIVE_URL`:
-/// `JELLYBEAT_LIVE_URL=http://your-server:8096 JELLYBEAT_LIVE_COUNT_PLAYS=1 swift test --package-path Packages/JellyCore
+/// Because of that it needs a second switch on top of `EPHYRIO_LIVE_URL`:
+/// `EPHYRIO_LIVE_URL=http://your-server:8096 EPHYRIO_LIVE_COUNT_PLAYS=1 swift test --package-path Packages/JellyCore
 /// --filter serverCountsACompletedPlay`.
-private let liveCountsPlays = liveServerAddress != nil && ProcessInfo.processInfo.environment["JELLYBEAT_LIVE_COUNT_PLAYS"] == "1"
+private let liveCountsPlays = liveServerAddress != nil && ProcessInfo.processInfo.environment["EPHYRIO_LIVE_COUNT_PLAYS"] == "1"
 
 @MainActor @Suite struct PlayCountLiveTests {
-    @Test(.enabled(if: liveCountsPlays, "set JELLYBEAT_LIVE_URL and JELLYBEAT_LIVE_COUNT_PLAYS=1 (this test changes play counts)"),
+    @Test(.enabled(if: liveCountsPlays, "set EPHYRIO_LIVE_URL and EPHYRIO_LIVE_COUNT_PLAYS=1 (this test changes play counts)"),
           .timeLimit(.minutes(5)))
     func serverCountsACompletedPlay() async throws {
         let address = try #require(liveServerAddress)
@@ -164,7 +164,7 @@ private let liveCountsPlays = liveServerAddress != nil && ProcessInfo.processInf
         print("\n[live] Server: \(discovered.info.serverName) \(discovered.info.version)")
 
         let store = InMemorySecretStore()
-        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat play-count test")
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "Ephyrio play-count test")
         let auth = AuthService(store: store, client: client)
         let challenge = try await auth.startQuickConnect(on: discovered.url)
         print("[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")

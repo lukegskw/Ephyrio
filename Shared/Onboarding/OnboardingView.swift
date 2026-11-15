@@ -63,7 +63,7 @@ struct OnboardingView: View {
                 .frame(width: logoSize, height: logoSize)
                 .clipShape(RoundedRectangle(cornerRadius: logoSize * 0.22, style: .continuous))
                 .accessibilityHidden(true)
-            Text("JellyBeat").font(.largeTitle.bold())
+            Text("Ephyrio").font(.largeTitle.bold())
         }
         .padding(.top, 24)
     }

@@ -5,10 +5,10 @@ import Testing
 /// Opt-in, read-only (it changes nothing on the server): runs every query Home depends on against the real server,
 /// one by one, so a contract mismatch (wrong filter, response shape, field) points at the exact query. Sign in with
 /// Quick Connect: approve the printed code in Jellyfin. Run:
-/// `JELLYBEAT_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore --filter homeQueriesAgainstRealServer`
+/// `EPHYRIO_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore --filter homeQueriesAgainstRealServer`
 /// An empty shelf is normal for a library without history or favorites; what must not happen is an *error*.
 @MainActor @Suite struct HomeLiveTests {
-    @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"),
+    @Test(.enabled(if: liveServerAddress != nil, "set EPHYRIO_LIVE_URL to run against a real server"),
           .timeLimit(.minutes(5)))
     func homeQueriesAgainstRealServer() async throws {
         let address = try #require(liveServerAddress)
@@ -16,7 +16,7 @@ import Testing
         print("\n[live] Server: \(discovered.info.serverName) \(discovered.info.version)")
 
         let store = InMemorySecretStore()
-        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat Home test")
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "Ephyrio Home test")
         let auth = AuthService(store: store, client: client)
         let challenge = try await auth.startQuickConnect(on: discovered.url)
         print("[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")

@@ -12,7 +12,7 @@ The owner confirmed that normal mode restores all entries, but the added Previou
 not appear on their head unit. We have not captured that vehicle's reported capacity. Header navigation is therefore
 an optional convenience, not the primary way to reach the library.
 
-## JellyBeat's alternatives
+## Ephyrio's alternatives
 
 - **Library > Artists A–Z / Albums A–Z:** choose a short group, then a letter. These steps replace the contents of one
   template; opening an artist, album and its songs still fits the navigation-depth budget. Numbers/symbols start at
@@ -22,8 +22,8 @@ an optional convenience, not the primary way to reach the library.
   capacity. Twelve is a conservative app presentation choice, not a claim about every vehicle. Previous/Next rows
   come before content in this mode, so truncating the tail cannot hide Next. Changes reset to page zero and preserve
   playback. Normal mode continues to use native capacity.
-- **Siri:** ask for a named song, album, artist or playlist on JellyBeat. The Library, Playlists and Search roots (plus grouped Search Results) offer the system assistant
-  cell first, with the same placement after vehicle-limit changes. Enable Siri from JellyBeat's iPhone Settings when needed. In-app `INPlayMediaIntent` handling uses the same
+- **Siri:** ask for a named song, album, artist or playlist on Ephyrio. The Library, Playlists and Search roots (plus grouped Search Results) offer the system assistant
+  cell first, with the same placement after vehicle-limit changes. Enable Siri from Ephyrio's iPhone Settings when needed. In-app `INPlayMediaIntent` handling uses the same
   authenticated library and player as the phone/CarPlay. Duplicate names are disambiguated; selected identifiers are
   temporary and account-scoped. A newer phone/CarPlay play request supersedes a pending Siri lookup. Albums/playlists preserve their complete queue and support shuffle; artists use the existing Most Played route. A nameless request
   resumes an existing queue. Authentication/network failures return a Siri error rather than starting unrelated music.
@@ -36,7 +36,7 @@ account changes, superseded requests, intent dispatch, bounded index pages and a
 
 Apple's [in-app SiriKit configuration](https://developer.apple.com/documentation/xcode/configuring-siri-support)
 and [app-delegate dispatch](https://developer.apple.com/documentation/uikit/uiapplicationdelegate/application(_:handlerfor:))
-allow resolving/confirming/handling directly in an iOS 14+ multi-scene app; JellyBeat does not need an Intents extension
+allow resolving/confirming/handling directly in an iOS 14+ multi-scene app; Ephyrio does not need an Intents extension
 or another player process. The iPhone signing profile must include the Siri capability as well as CarPlay Audio.
 
 ## What Apple Music and Spotify offer
@@ -46,5 +46,5 @@ or another player process. The iPhone signing profile must include the Siri capa
 - [Spotify documents named playback using Siri](https://support.spotify.com/na-en/article/siri-and-spotify/): songs,
   artists, albums and playlists. The current Spotify CarPlay interface was not exhaustively inspected.
 
-These documented voice routes informed JellyBeat's implementation. We do not claim that either app uses JellyBeat's
+These documented voice routes informed Ephyrio's implementation. We do not claim that either app uses Ephyrio's
 index layout, or that an app can disable a vehicle's restrictions.

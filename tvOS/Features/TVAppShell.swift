@@ -154,7 +154,7 @@ private struct TVSettingsView: View {
         .confirmationDialog("Clear cached data?", isPresented: $confirmsClear, titleVisibility: .visible) {
             Button("Clear cache", role: .destructive) { Task { await context.clearCaches(); status = "Cache cleared" } }
         }
-        .confirmationDialog("Sign out of JellyBeat?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
+        .confirmationDialog("Sign out of Ephyrio?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
             Button("Sign out now", role: .destructive) { Task { await context.signOut() } }
         } message: { Text("Playback stops and the queue is cleared on this Apple TV.") }
     }

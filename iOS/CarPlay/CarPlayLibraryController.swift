@@ -201,8 +201,8 @@ final class CarPlayLibraryController {
         guard let session = observedSession else {
             root.assistantCellConfiguration = nil
             root.updateSections([])
-            root.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to JellyBeat"]
-            root.emptyViewSubtitleVariants = [sessionExpired() ? "Open JellyBeat on your iPhone to sign in again." : "Open JellyBeat on your iPhone to connect your server."]
+            root.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to Ephyrio"]
+            root.emptyViewSubtitleVariants = [sessionExpired() ? "Open Ephyrio on your iPhone to sign in again." : "Open Ephyrio on your iPhone to connect your server."]
             return
         }
         CarPlayTemplates.configureAssistant(on: root, signedIn: true)

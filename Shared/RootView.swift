@@ -5,7 +5,7 @@ import JellyCore
 struct RootView: View {
     let auth: AuthService
 
-    /// "0.1.0 (1)" from the app's Info.plist.
+    /// "1.0 (1)" from the app's Info.plist.
     static var versionText: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
@@ -59,7 +59,7 @@ struct RootView: View {
         .onChange(of: AppEnvironment.shared.network.isConnected) { _, connected in
             if connected { Task { await AppEnvironment.shared.synchronizeLibrary() } }
         }
-        .jellyBeatTheme()
+        .ephyrioTheme()
         .launchAnimation()
         .serviceNotices(AppEnvironment.shared)
         .onChange(of: scenePhase) { _, phase in

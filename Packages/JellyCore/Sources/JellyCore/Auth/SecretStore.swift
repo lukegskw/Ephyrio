@@ -19,7 +19,7 @@ public struct KeychainError: Error, Equatable, Sendable {
 public struct KeychainSecretStore: SecretStore {
     public let service: String
 
-    public init(service: String = "com.gigliodev.jellybeat") {
+    public init(service: String = "com.gigliodev.ephyrio") {
         self.service = service
     }
 

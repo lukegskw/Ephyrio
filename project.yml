@@ -1,4 +1,4 @@
-name: JellyBeat
+name: Ephyrio
 options:
   bundleIdPrefix: com.gigliodev
   createIntermediateGroups: true
@@ -10,12 +10,13 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: "0.1.0"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
-    PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat
-    PRODUCT_NAME: JellyBeat
+    PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.ephyrio
+    PRODUCT_NAME: Ephyrio
     GENERATE_INFOPLIST_FILE: YES
-    INFOPLIST_KEY_CFBundleDisplayName: JellyBeat
+    INFOPLIST_KEY_CFBundleDisplayName: Ephyrio
     CODE_SIGN_STYLE: Automatic
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     DEVELOPMENT_TEAM: Q2U989KS97
@@ -23,7 +24,7 @@ packages:
   JellyCore:
     path: Packages/JellyCore
 targets:
-  JellyBeat-iOS:
+  Ephyrio-iOS:
     type: application
     platform: iOS
     sources: [Shared, iOS]
@@ -33,12 +34,13 @@ targets:
     info:
       path: iOS/Info.plist
       properties:
+        EphyrioAppStoreID: "6835109205"
         INIntentsSupported: [INPlayMediaIntent]
         INSupportedMediaCategories: [INMediaCategoryMusic]
         NSSiriUsageDescription: Use Siri to play songs, albums, artists and playlists from your Jellyfin library.
         UIBackgroundModes:
           - audio
-        NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
+        NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         UIApplicationSceneManifest:
@@ -55,7 +57,7 @@ targets:
           UIImageName: LaunchMark
           UIImageRespectsSafeAreaInsets: false
     entitlements:
-      path: iOS/App/JellyBeat.entitlements
+      path: iOS/App/Ephyrio.entitlements
       properties:
         com.apple.developer.carplay-audio: true
         com.apple.developer.siri: true
@@ -64,7 +66,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
-  JellyBeat-tvOS:
+  Ephyrio-tvOS:
     type: application
     platform: tvOS
     sources: [Shared, tvOS]
@@ -73,9 +75,10 @@ targets:
     info:
       path: tvOS/Info.plist
       properties:
+        EphyrioAppStoreID: "6835109205"
         UIBackgroundModes:
           - audio
-        NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
+        NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         UILaunchScreen:
@@ -85,7 +88,7 @@ targets:
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  JellyBeat-macOS:
+  Ephyrio-macOS:
     type: application
     platform: macOS
     # Mac uses its own shell and the shared onboarding.
@@ -98,15 +101,16 @@ targets:
     info:
       path: macOS/Info.plist
       properties:
+        EphyrioAppStoreID: "6835109205"
         UTExportedTypeDeclarations:
-          - UTTypeIdentifier: com.gigliodev.jellybeat.music-selection
-            UTTypeDescription: JellyBeat music selection
+          - UTTypeIdentifier: com.gigliodev.ephyrio.music-selection
+            UTTypeDescription: Ephyrio music selection
             UTTypeConformsTo: [public.data]
-        NSLocalNetworkUsageDescription: JellyBeat connects to your Jellyfin server, which may be on your home network.
+        NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     entitlements:
-      path: macOS/App/JellyBeat.entitlements
+      path: macOS/App/Ephyrio.entitlements
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
@@ -115,82 +119,82 @@ targets:
         CODE_SIGN_IDENTITY: "Apple Development"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
-  JellyBeatTests-macOS:
+  EphyrioTests-macOS:
     type: bundle.unit-test
     platform: macOS
     sources: [macOSTests]
     dependencies:
-      - target: JellyBeat-macOS
+      - target: Ephyrio-macOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat.mactests
-        PRODUCT_NAME: JellyBeatMacTests
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/JellyBeat.app/Contents/MacOS/JellyBeat"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.ephyrio.mactests
+        PRODUCT_NAME: EphyrioMacTests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Ephyrio.app/Contents/MacOS/Ephyrio"
         BUNDLE_LOADER: "$(TEST_HOST)"
         CODE_SIGN_IDENTITY: "-"
-  JellyBeatUITests-macOS:
+  EphyrioUITests-macOS:
     type: bundle.ui-testing
     platform: macOS
     sources: [macOSUITests]
     dependencies:
-      - target: JellyBeat-macOS
+      - target: Ephyrio-macOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat.macuitests
-        PRODUCT_NAME: JellyBeatMacUITests
-        TEST_TARGET_NAME: JellyBeat-macOS
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.ephyrio.macuitests
+        PRODUCT_NAME: EphyrioMacUITests
+        TEST_TARGET_NAME: Ephyrio-macOS
         CODE_SIGN_IDENTITY: "-"
-  JellyBeatUITests-tvOS:
+  EphyrioUITests-tvOS:
     type: bundle.ui-testing
     platform: tvOS
     sources: [tvOSUITests]
     dependencies:
-      - target: JellyBeat-tvOS
+      - target: Ephyrio-tvOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat.tvuitests
-        PRODUCT_NAME: JellyBeatTVUITests
-        TEST_TARGET_NAME: JellyBeat-tvOS
-  JellyBeatTests-iOS:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.ephyrio.tvuitests
+        PRODUCT_NAME: EphyrioTVUITests
+        TEST_TARGET_NAME: Ephyrio-tvOS
+  EphyrioTests-iOS:
     type: bundle.unit-test
     platform: iOS
     sources: [iOSTests]
     dependencies:
       # Do not add `package: JellyCore` here: the host app already contains it, and a second
       # dependency makes Xcode build the SDK as a dynamic product that fails to link NIO.
-      - target: JellyBeat-iOS
+      - target: Ephyrio-iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat.tests
-        PRODUCT_NAME: JellyBeatTests
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/JellyBeat.app/JellyBeat"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.ephyrio.tests
+        PRODUCT_NAME: EphyrioTests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Ephyrio.app/Ephyrio"
         BUNDLE_LOADER: "$(TEST_HOST)"
-  JellyBeatUITests-iOS:
+  EphyrioUITests-iOS:
     type: bundle.ui-testing
     platform: iOS
     sources: [iOSUITests]
     dependencies:
-      - target: JellyBeat-iOS
+      - target: Ephyrio-iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.jellybeat.uitests
-        PRODUCT_NAME: JellyBeatUITests
-        TEST_TARGET_NAME: JellyBeat-iOS
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.ephyrio.uitests
+        PRODUCT_NAME: EphyrioUITests
+        TEST_TARGET_NAME: Ephyrio-iOS
 schemes:
-  JellyBeat-iOS:
+  Ephyrio-iOS:
     build:
       targets:
-        JellyBeat-iOS: all
+        Ephyrio-iOS: all
     test:
       targets:
-        - JellyBeatTests-iOS
-        - JellyBeatUITests-iOS
+        - EphyrioTests-iOS
+        - EphyrioUITests-iOS
   # Measure a first launch without LLDB or injected diagnostics. Keep Debug so StartupTrace still records the frames;
   # the regular scheme keeps its debugger and diagnostics. No build-setting override: SwiftUI previews still work.
-  JellyBeat-iOS-Startup:
+  Ephyrio-iOS-Startup:
     build:
       targets:
-        JellyBeat-iOS: all
+        Ephyrio-iOS: all
     run:
       config: Debug
       debugEnabled: false
@@ -200,18 +204,18 @@ schemes:
       enableGPUValidationMode: false
   # Declared explicitly so the schemes are shared files: Xcode's automatic schemes are per-user and can disappear
   # (or stay hidden) after the project is regenerated on another machine.
-  JellyBeat-tvOS:
+  Ephyrio-tvOS:
     build:
       targets:
-        JellyBeat-tvOS: all
+        Ephyrio-tvOS: all
     test:
       targets:
-        - JellyBeatUITests-tvOS
-  JellyBeat-macOS:
+        - EphyrioUITests-tvOS
+  Ephyrio-macOS:
     build:
       targets:
-        JellyBeat-macOS: all
+        Ephyrio-macOS: all
     test:
       targets:
-        - JellyBeatTests-macOS
-        - JellyBeatUITests-macOS
+        - EphyrioTests-macOS
+        - EphyrioUITests-macOS

@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import Testing
 import JellyCore
-@testable import JellyBeat
+@testable import Ephyrio
 
 /// Includes the disk read and first UIKit/SwiftUI layout/draw, rather than measuring an already loaded array.
 @MainActor @Test func aWarmHomeCanDrawItsFirstFrameInUnderOneSecond() async throws {
@@ -36,7 +36,7 @@ import JellyCore
     }
     let controller = UIHostingController(rootView: HomeView(model: model, player: ShellPreview.player(queued: false),
                                                            isStartingPlayback: false, playbackError: nil, play: { _ in })
-        .environment(\.artworkStore, artwork).jellyBeatTheme())
+        .environment(\.artworkStore, artwork).ephyrioTheme())
     let window = UIWindow(windowScene: scene)
     defer { window.isHidden = true }
     window.rootViewController = controller

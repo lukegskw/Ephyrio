@@ -6,7 +6,7 @@ public struct DownloadFileStore: Sendable {
     public init(root: URL) { self.root = root }
     public static var standard: Self {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return Self(root: base.appendingPathComponent("JellyBeat/Downloads", isDirectory: true))
+        return Self(root: base.appendingPathComponent("Ephyrio/Downloads", isDirectory: true))
     }
     func folder(_ scope: String) -> URL { root.appendingPathComponent(scope, isDirectory: true) }
     func load(_ scope: String) throws -> DownloadManifest {

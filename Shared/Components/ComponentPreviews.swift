@@ -57,7 +57,7 @@ struct ComponentGallery: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("JellyBeat").font(.largeTitle.bold())
+                    Text("Ephyrio").font(.largeTitle.bold())
                     Text("Shared components · Verdão").font(.subheadline).foregroundStyle(Theme.muted)
                 }
                 .padding(.horizontal, 20)
@@ -80,7 +80,7 @@ struct ComponentGallery: View {
             .padding(.vertical, 24)
         }
         .environment(\.artworkStore, ComponentPreviewData.artwork)
-        .jellyBeatTheme()
+        .ephyrioTheme()
     }
 }
 #endif

@@ -28,7 +28,7 @@ enum CarPlayTemplates {
     static func root(maximumTabCount: Int = CPTabBarTemplate.maximumTabCount) -> CPTemplate {
         let tabs = CarPlayTab.available(maximumCount: min(maximumTabCount, CPTabBarTemplate.maximumTabCount))
         // A system that offers no tabs still needs an immediate, valid root template.
-        guard !tabs.isEmpty else { return list(title: "JellyBeat") }
+        guard !tabs.isEmpty else { return list(title: "Ephyrio") }
         return CPTabBarTemplate(templates: tabs.map(template(for:)))
     }
 

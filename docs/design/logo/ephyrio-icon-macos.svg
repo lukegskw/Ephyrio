@@ -1,4 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 130 684 610" width="684" height="610" role="img" aria-label="JellyBeat mark">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Ephyrio macOS app icon">
+  <defs><radialGradient id="bg" cx="50%" cy="40%" r="62%"><stop offset="0" stop-color="#0f4a2c"/><stop offset="1" stop-color="#0d100e"/></radialGradient></defs>
+  <!-- Shared full-bleed artwork: opaque graphite background, matching iOS with no white margin. -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g transform="translate(512 512) scale(1.32) translate(-512 -436)">
   <defs>
     <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fe09a"/><stop offset="1" stop-color="#0f7a45"/></linearGradient>
     <linearGradient id="tent" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2bb673"/><stop offset="1" stop-color="#2bb673" stop-opacity=".35"/></linearGradient>
@@ -20,5 +24,6 @@
       <path d="M446 478 Q512 548 578 478"/>
     </g>
     <circle cx="372" cy="486" r="28" fill="#e9c46a" opacity=".5"/><circle cx="652" cy="486" r="28" fill="#e9c46a" opacity=".5"/>
+  </g>
   </g>
 </svg>

@@ -12,7 +12,7 @@ struct DownloadProgressThrottle {
 
 /// URLSession delegates are nonisolated. Move temporary files before returning from the delegate callback.
 public final class BackgroundDownloadTransport: NSObject, DownloadTransport, URLSessionDownloadDelegate, @unchecked Sendable {
-    public static let identifier = "com.gigliodev.jellybeat.audio-downloads.v1"
+    public static let identifier = "com.gigliodev.ephyrio.audio-downloads.v1"
     private let lock = NSLock()
     private var callback: (@Sendable (DownloadEvent) -> Void)?
     private var progress = DownloadProgressThrottle()

@@ -5,9 +5,9 @@ import Testing
 /// Opt-in and read-only: runs every library list (albums, artists, songs, playlists, genres, favorites, a genre's
 /// albums) and the A to Z offsets against the real server. The offsets rely on the server's `NameLessThan` filter, which
 /// only a real server can confirm. Approve the printed Quick Connect code in Jellyfin. Run:
-/// `JELLYBEAT_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore --filter libraryListsAgainstRealServer`
+/// `EPHYRIO_LIVE_URL=http://your-server:8096 swift test --package-path Packages/JellyCore --filter libraryListsAgainstRealServer`
 @MainActor @Suite struct LibraryLiveTests {
-    @Test(.enabled(if: liveServerAddress != nil, "set JELLYBEAT_LIVE_URL to run against a real server"),
+    @Test(.enabled(if: liveServerAddress != nil, "set EPHYRIO_LIVE_URL to run against a real server"),
           .timeLimit(.minutes(10)))
     func libraryListsAgainstRealServer() async throws {
         let address = try #require(liveServerAddress)
@@ -15,7 +15,7 @@ import Testing
         print("\n[live] Server: \(discovered.info.serverName) \(discovered.info.version)")
 
         let store = InMemorySecretStore()
-        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat library test")
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "Ephyrio library test")
         let auth = AuthService(store: store, client: client)
         let challenge = try await auth.startQuickConnect(on: discovered.url)
         print("[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")
@@ -196,15 +196,15 @@ import Testing
     }
 
     /// Changes data, so it needs a second switch: makes a playlist, adds a song to it, checks the server's own count and
-    /// deletes it again. `JELLYBEAT_LIVE_URL=... JELLYBEAT_LIVE_WRITE_PLAYLIST=1 swift test --package-path Packages/JellyCore --filter playlistWritesAgainstRealServer`
-    @Test(.enabled(if: liveServerAddress != nil && ProcessInfo.processInfo.environment["JELLYBEAT_LIVE_WRITE_PLAYLIST"] == "1",
-                   "set JELLYBEAT_LIVE_URL and JELLYBEAT_LIVE_WRITE_PLAYLIST=1 (this creates and deletes a playlist)"),
+    /// deletes it again. `EPHYRIO_LIVE_URL=... EPHYRIO_LIVE_WRITE_PLAYLIST=1 swift test --package-path Packages/JellyCore --filter playlistWritesAgainstRealServer`
+    @Test(.enabled(if: liveServerAddress != nil && ProcessInfo.processInfo.environment["EPHYRIO_LIVE_WRITE_PLAYLIST"] == "1",
+                   "set EPHYRIO_LIVE_URL and EPHYRIO_LIVE_WRITE_PLAYLIST=1 (this creates and deletes a playlist)"),
           .timeLimit(.minutes(5)))
     func playlistWritesAgainstRealServer() async throws {
         let address = try #require(liveServerAddress)
         let discovered = try await ServerDiscovery().discover(address)
         let store = InMemorySecretStore()
-        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "JellyBeat playlist test")
+        let client = try DeviceIdentity.clientInfo(store: store, deviceName: "Ephyrio playlist test")
         let auth = AuthService(store: store, client: client)
         let challenge = try await auth.startQuickConnect(on: discovered.url)
         print("\n[live] Quick Connect code: \(challenge.code)  (approve it in Jellyfin; 2 minutes)\n")
@@ -216,7 +216,7 @@ import Testing
             if case .track(let track) = entry { track } else { nil }
         }
         try #require(songs.count == 3, "the library needs at least a few songs")
-        let name = "JellyBeat test \(Int(Date().timeIntervalSince1970))"
+        let name = "Ephyrio test \(Int(Date().timeIntervalSince1970))"
 
         let made = try await library.createPlaylist(name: name, trackIDs: [songs[0].id])
         print("[live] created playlist '\(name)' (\(made.id)) with 1 song")

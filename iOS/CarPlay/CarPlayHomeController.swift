@@ -152,8 +152,8 @@ final class CarPlayHomeController {
         artworkTasks.removeAll()
         guard let session = observedSession else {
             template.updateSections([])
-            template.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to JellyBeat"]
-            template.emptyViewSubtitleVariants = [sessionExpired() ? "Open JellyBeat on your iPhone to sign in again." : "Open JellyBeat on your iPhone to connect your server."]
+            template.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to Ephyrio"]
+            template.emptyViewSubtitleVariants = [sessionExpired() ? "Open Ephyrio on your iPhone to sign in again." : "Open Ephyrio on your iPhone to connect your server."]
             template.trailingNavigationBarButtons = []
             if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
             return

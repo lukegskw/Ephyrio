@@ -37,7 +37,7 @@ struct MacRootView: View {
             }
         }
             .environment(\.artworkStore, environment.auth.session.map { environment.artworkStore(for: $0) })
-            .jellyBeatTheme()
+            .ephyrioTheme()
             .launchAnimation()
             .serviceNotices(environment)
             .task(id: environment.auth.session) { await environment.synchronizeLibrary() }
@@ -103,7 +103,7 @@ struct MacAppShell: View {
             Section("Library") { ForEach(library) { link($0) } }
             Section { link(.playlists) }
         }
-        .listStyle(.sidebar).navigationTitle("JellyBeat")
+        .listStyle(.sidebar).navigationTitle("Ephyrio")
         .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
     }
     private var detailStack: some View {

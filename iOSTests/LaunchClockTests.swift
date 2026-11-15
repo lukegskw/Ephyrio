@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import JellyBeat
+@testable import Ephyrio
 
 @Suite struct LaunchClockTests {
     private let start = Date(timeIntervalSinceReferenceDate: 1_000)

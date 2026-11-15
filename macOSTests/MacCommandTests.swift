@@ -2,7 +2,7 @@ import Testing
 import JellyCore
 import SwiftUI
 import AppKit
-@testable import JellyBeat
+@testable import Ephyrio
 
 @MainActor @Suite(.serialized) struct MacCommandTests {
     @Test func hostingFocusNegotiationAndWindowReleaseKeepTheExistingPlayerResponsive() async throws {

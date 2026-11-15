@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 import JellyCore
-@testable import JellyBeat
+@testable import Ephyrio
 
 /// Builds a 32 by 32 image whose left half is `left` and right half is `right` (components 0 to 1, with alpha).
 private func image(left: (Double, Double, Double, Double), right: (Double, Double, Double, Double)? = nil) -> CGImage {
