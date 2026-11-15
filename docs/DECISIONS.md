@@ -1125,3 +1125,17 @@ an older response, a later external change and the actual Mac menu action. Disab
 Mac's Go to Album/Artist now uses Track.albumForNavigation/artistsForNavigation, as other platforms already do.
 Those references carry the target's image ID; rebuilding a minimal Album/Artist without an image caused the missing
 covers. No extra server request or fallback to a potentially different song image is needed.
+
+### P8.5 stable Mac development signing and Keychain access (2026-11-15)
+
+The Mac target explicitly used ad-hoc signing (`CODE_SIGN_IDENTITY = -`), so rebuilt executables could not retain a
+stable certificate-based Keychain requirement. Use the existing Apple Development identity with the configured team;
+the signed app and hosted tests build successfully. No certificate, secret or Keychain access-control change is stored
+in the repository. Compile-only environments without an identity may explicitly disable signing for their build.
+
+The existing login-Keychain entries remain in place. An old entry trusted by an ad-hoc build may still require one
+reauthorization for the signed app; choose Always Allow using the login-Keychain password, not the Jellyfin password.
+The app must not delete tokens to suppress this prompt or grant all executables access. Apple's
+[Keychain access guidance](https://support.apple.com/guide/keychain-access/if-a-trusted-app-asks-for-keychain-access-kyca1331/mac)
+explains why a changed app can require authorization again. Reauthorization and repeated real-app launches remain an
+owner check; a silent preview does not exercise their Keychain item.
