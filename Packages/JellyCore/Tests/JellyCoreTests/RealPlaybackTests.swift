@@ -128,8 +128,9 @@ private func waitUntil(_ timeout: Double = 10, _ condition: @MainActor () -> Boo
         let before = PlayerEngine(backend: AVQueuePlayerBackend()) { files[$0.id] }
         before.play([track("t1", duration: 8), track("t2", duration: 8)])
         #expect(await waitUntil(45) { before.elapsed > 0.4 }, "the first run never started")
-        await before.seek(to: 2.0)
+        // Pause before the seek: a playing AVPlayer can legitimately advance past 2 s while seek awaits.
         before.pause()
+        await before.seek(to: 2.0)
         let saved = SavedPlayback(userID: "u", queue: before.queueState, position: before.elapsed)
         before.stop()
         #expect(saved.position == 2.0, "the position that would be saved is \(saved.position)")
