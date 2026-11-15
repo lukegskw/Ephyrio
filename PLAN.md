@@ -414,7 +414,9 @@ Lyrics (`/Audio/{id}/Lyrics`), crossfade, equalizer, iOS widgets, Live Activity,
   player/queue/account; persistence, fallback, plurals and long-text layouts tested. Native-language editorial review remains.
 - **P9.2** Distribution configuration: privacy manifests/declarations, notices, signing, version/build, export compliance
   and ATS justification; validate actual Release archives on each platform.
-- **P9.3** Licensed demo catalog/review server and public support/privacy pages, with owner-approved public contact details.
+- **P9.3** Licensed demo catalog/review server, public support/privacy pages and customer support/reporting entry points.
+  Follow docs/release/SUPPORT.md: private report queue, reviewed optional diagnostics, TV QR flow and Apple crash reports.
+  Public domain/contact/provider and retention remain owner decisions; no support service is implemented yet.
 - **P9.4** Capture localized real UI; produce and validate store screenshots, optional 15–30-second previews and marketing art.
 - **P9.5** App Store Connect record/platforms, compliance forms and TestFlight verification of uploaded builds.
 - **P9.6** Complete review notes and submit platform versions; handle review feedback and release the accepted builds.
@@ -500,7 +502,7 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P9.0 | [x] | 2026-11-15 | Release audit/guide, localization brief, creative/video plan, review notes and six-language store-copy drafts created in docs/release. JSON length/UTF-8 keyword limits and local links validated; no app code or store configuration changed. Name check is provisional; P9.1–P9.6 remain unimplemented. |
 | P9.1 | [ ] | — | App localization across platforms, system default and selectable language override. |
 | P9.2 | [ ] | — | Release archives, distribution signing, privacy and notices. |
-| P9.3 | [ ] | — | Public support/privacy and a licensed external review catalog. |
+| P9.3 | [ ] | — | Public support/privacy, licensed external review catalog and in-app support/bug reports. Proposed scope is in docs/release/SUPPORT.md; no channel/provider is deployed. |
 | P9.4 | [ ] | — | Localized store screenshots, preview videos and promotional art. |
 | P9.5 | [ ] | — | App Store Connect setup and TestFlight. |
 | P9.6 | [ ] | — | Review submission, feedback and release. |
@@ -747,3 +749,15 @@ EPHYRIO music artist and a secondary trademark lead were found. No availability 
 domain purchase or trademark clearance is claimed. Release-kit validation checks JSON field lengths/keyword bytes
 and local documentation links. Production code was untouched, so the accepted regression matrix was not rerun for
 these documentation/marketing drafts.
+
+
+### Support/reporting preparation follow-up (2026-11-15)
+
+The owner asks which communication channels Apple requires and how established apps handle bug reports. Official
+Apple fields separate the public Support URL from private App Review contact details. Spotify, Signal and Firefox
+support documentation informed a concrete proposal in docs/release/SUPPORT.md: help center + dedicated mailbox/private
+report form, optional reviewed allowlisted diagnostics, native Help entry points, TV short URL/QR and iPhone reporting
+for CarPlay. Apple crash reporting complements reports of non-crashing problems. This is a proposal, not a deployed
+channel or an implemented diagnostics exporter. Public name/domain, support address/provider and retention are still
+undecided. No SDK, upload, message, account contract or production behavior changed. Documentation local links and
+whitespace were verified; app regression was not rerun for this documentation-only change.

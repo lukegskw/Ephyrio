@@ -74,6 +74,7 @@ See [App Review Guidelines 3.1.2](https://developer.apple.com/app-store/review/g
 - [Localization scope and acceptance](LOCALIZATION.md).
 - [Screenshots, promotional art and video brief](STORE-ASSETS.md).
 - [App Review and public-information preparation](APP-REVIEW.md).
+- [Support channels and bug-reporting proposal](SUPPORT.md).
 - [Ephyrio preliminary availability check](NAME-CHECK.md).
 - [Localized store-copy drafts](METADATA.draft.json): editable source text, not an upload payload. Subtitle/promotion/description lengths and UTF-8 keyword budgets have been checked against [Apple’s metadata fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
 

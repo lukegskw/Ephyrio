@@ -2,6 +2,9 @@
 
 Status: draft checklist and notes. No credentials, public contact details or server addresses belong in this file.
 
+Customer support and in-app bug-reporting scope are specified in [SUPPORT.md](SUPPORT.md). App Review contact
+information is separate from the public support page and is entered in the private submission fields.
+
 ## Reviewer access
 
 Prepare a dedicated least-privilege Jellyfin demo user, an external HTTPS endpoint and a small original/licensed music
