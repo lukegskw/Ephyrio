@@ -1282,3 +1282,22 @@ Support is only a button opening https://lukegskw.github.io/vouchpass-frontend/s
 as a QR code. No new site/domain, report form, queue, diagnostics collection or upload is implemented. This replaces
 the larger proposal from the release audit. The page was observed in Chrome with its support contact despite a
 command-line HTTP 404 response. Review contact details and an applicable privacy-policy URL remain separate.
+
+## ADR-038 — App release privacy/notices and review infrastructure (2026-11-15)
+
+**Status:** Implemented; distribution export and owner demo deployment pending.
+
+Declare app-owned UserDefaults/file-metadata/elapsed-time uses with reasons CA92.1, C617.1 and 35F9.1. Preserve SDK
+privacy bundles. Package the seven pinned dependencies' licenses/source locations and vendored notices with an
+offline Settings reader; do not invent a license for the app. System-provided networking/security uses the exempt
+encryption declaration. Record evidence and limitations in docs/release/DISTRIBUTION.md and VERIFICATION.md.
+
+The owner approved publishing an app-specific privacy page in the existing vouchpass-frontend repository. It is
+published and returns HTTP 200 directly; app public links and TV QR codes point to it and the unchanged support URL.
+No new support/reporting backend is created. The owner requested a separate Jellyfin demo Compose for the Ugreen
+NAS; it uses distinct storage/container/loopback port and independent image updates. A public Funnel is an explicit
+owner deployment step, after configuring the demo privately; the private media/server are not exposed.
+
+Release archives succeeded on iOS, tvOS and universal macOS, with packaged metadata/resources verified. App Store
+export failed because the CLI has no authenticated account/distribution certificates/profiles. Cached development
+signing is insufficient evidence of distribution readiness. No upload or review submission is claimed.

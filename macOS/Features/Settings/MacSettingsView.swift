@@ -72,7 +72,7 @@ struct MacSettingsView: View {
                     Button(L10n.text("Sync library now")) { Task { await synchronize() } }.disabled(sync.isSyncing)
                 }
             }
-            Section(L10n.text("Support")) { SupportButton() }
+            Section(L10n.text("About")) { SupportButton(); PrivacyPolicyButton(); LicensesButton() }
             Section(L10n.text("Storage")) {
                 LabeledContent(L10n.text("Cached covers"), value: Int64(bytes).formatted(.byteCount(style: .file).locale(AppLanguageSettings.shared.locale)))
                 Button(L10n.text("Clear cached covers and library…")) { confirmsClear = true }

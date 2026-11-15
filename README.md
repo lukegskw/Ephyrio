@@ -9,8 +9,9 @@ The public identity is **Ephyrio**, bundle **com.gigliodev.ephyrio**, App Store 
 The old JellyBeat installation is a separate app and remains intact; sign in again in the new app. Downloads stay
 inside the installation that created them. The new development profile has been verified for CarPlay Audio and Siri.
 
-Publication preparation is Phase 9: application localization, distribution archives/privacy, public support/review
-access, localized media and TestFlight. Phase 7's future optional subscription features and dynamic TV Top Shelf are
+Publication preparation is Phase 9. Six app languages, system/manual language selection, public support/privacy
+links, privacy manifests/notices and Release archives are implemented. App Store export is waiting for Xcode
+account/distribution signing; the NAS review catalog, final store media and TestFlight remain pending. Phase 7's future optional subscription features and dynamic TV Top Shelf are
 still deferred. See [the release guide](docs/release/README.md) and PLAN.md for current evidence and remaining work.
 
 ## Start

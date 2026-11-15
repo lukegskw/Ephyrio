@@ -24,8 +24,8 @@ Previous functional acceptance remains valid; the checks below concern the new i
 4. **Support:** open the button from onboarding/Settings on iPhone and Mac; it must open exactly
    https://lukegskw.github.io/vouchpass-frontend/support. On TV, scan the QR with a phone and check that destination.
    No app logs, account/server information or attachments are added. No new support site or reporting service.
-5. **Store preparation decisions:** provide an applicable public privacy-policy URL and a dedicated externally
-   reachable demo server/account with original/licensed music for App Review. Enter credentials privately in App
+5. **Store preparation decisions:** the approved privacy policy is published. Deploy the prepared dedicated, externally
+   reachable NAS demo server/account with original/licensed music for App Review (Portainer stack `jellyfin-ephyrio-demo`). Enter credentials privately in App
    Store Connect, never in this repository. Final localized screenshot/video and TestFlight acceptance follow.
 
 The compiled translations/plurals, language persistence and an English→Portuguese→System UI flow have automated

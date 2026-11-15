@@ -15,5 +15,6 @@ while the client-rendered page worked; do not conclude from the status alone tha
 Verify the link from Safari and the shipped targets before submission. This repository does not modify that site.
 
 App Store Connect's customer Support URL should use this same address. Private App Review contact details and
-a public privacy-policy URL that covers Ephyrio remain separate submission requirements. The existing page's
+a public privacy-policy URL that covers Ephyrio are separate submission requirements. The owner approved and published
+https://lukegskw.github.io/vouchpass-frontend/privacy-ephyrio on 2026-11-15. The existing page's
 VouchPass document title does not establish that any privacy notice on that site applies to Ephyrio.

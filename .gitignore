@@ -8,3 +8,6 @@ xcuserdata/
 .env.local
 .claude/settings.local.json
 Packages/JellyCore/Package.resolved
+
+# Local archives and distribution exports (never commit signing artifacts).
+/build/

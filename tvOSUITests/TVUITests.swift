@@ -114,7 +114,7 @@ import XCTest
         focusedTimeline.lifetime = .keepAlways
         add(focusedTimeline)
         remote.press(.right)
-        XCTAssertTrue(position.wait(for: \.label, toEqual: "Playback position, 0:10", timeout: 3))
+        XCTAssertTrue(position.wait(for: \.label, toEqual: "Playback position: 0:10", timeout: 3))
         remote.press(.down)
         focus(app.buttons["tv.player.queue"], in: app)
         remote.press(.select)

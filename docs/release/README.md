@@ -38,7 +38,7 @@ See [Apple: Add platforms](https://developer.apple.com/help/app-store-connect/cr
 2. **iPad is enabled:** `TARGETED_DEVICE_FAMILY = 1,2`. Include it in distribution testing and store materials.
 3. **Mac signing:** Apple Development is currently forced for the Mac target. Keep stable development signing, but
    configure/validate an appropriate Mac App Store distribution archive instead of uploading the development build.
-4. **Privacy manifests:** no project-owned PrivacyInfo.xcprivacy was found. Audit required-reason APIs, including
+4. **Privacy manifests:** the app-owned manifest is implemented (see DISTRIBUTION.md). Validate packaged resources and remaining declarations, including
    UserDefaults, uptime and file metadata, and the resolved SDK resources. Do not submit invented reason codes.
 5. **Network policy:** HTTP support is intentional for user-selected local servers. Prepare the ATS justification
    recorded in ADR-007; use HTTPS for the review server. Do not remove local-server functionality merely to hide a flag.
@@ -51,7 +51,7 @@ See [Apple: Add platforms](https://developer.apple.com/help/app-store-connect/cr
    actually archived. Final app licensing is an owner decision; no repository license is invented here.
 9. **Release SDK:** validate an archive made with an Apple-supported public Xcode/SDK at upload time. Existing Debug
    builds and device installation are not App Store validation or TestFlight acceptance.
-10. **Public URLs and reviewer access:** the support URL is selected; an applicable privacy-policy URL and functioning external review catalog are still needed.
+10. **Public URLs and reviewer access:** support and the approved Ephyrio privacy policy are published. A functioning external review catalog is still needed.
     Credentials belong in App Review information, never in committed documentation or promotional captures.
 
 Apple's [privacy manifest documentation](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files)
@@ -86,11 +86,11 @@ the Ephyrio identity change (ADR-035). No store upload, domain purchase or publi
 
 - Public name is Ephyrio, chosen by the owner with a new App Store record. Name-check findings remain documented;
   this does not certify trademark/domain clearance.
-- Support uses the existing [owner-selected page](https://lukegskw.github.io/vouchpass-frontend/support). No new domain/site/reporting service. An Ephyrio privacy-policy URL remains pending.
+- Support uses the existing [owner-selected page](https://lukegskw.github.io/vouchpass-frontend/support). No new domain/site/reporting service. The [approved Ephyrio privacy policy](https://lukegskw.github.io/vouchpass-frontend/privacy-ephyrio) is published.
 - Review-server hosting/access and permission to use its music/artwork in review and marketing.
 - Release territories and the Account Holder's applicable trader/account declarations. For EU distribution,
   [Apple requires a trader-status assessment](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/);
   do not infer a legal status from the app being free.
 
-P9.1 localization and the selected support link are implemented and under verification. The remaining work is tracked in PLAN.md; functional acceptance
+P9.1 localization and public links are implemented. P9.2 distribution verification is in progress; the NAS demo configuration is prepared. The remaining work is tracked in PLAN.md; functional acceptance
 of the previous phases remains closed.

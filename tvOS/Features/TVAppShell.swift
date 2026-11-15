@@ -104,7 +104,7 @@ private struct TVSettingsView: View {
     @State private var status = ""
     @State private var tabAccess = TVTabAccess()
     @FocusState private var focused: Control?
-    private enum Control: Hashable { case language, quality, sync, cache, recents, support, signOut }
+    private enum Control: Hashable { case language, quality, sync, cache, recents, support, privacy, licenses, signOut }
     var body: some View {
         Form {
             Section(L10n.text("Language")) {
@@ -152,6 +152,12 @@ private struct TVSettingsView: View {
             SupportButton()
                 .focused($focused, equals: .support)
                 .foregroundStyle(focused == .support ? Theme.ink : Theme.text)
+            PrivacyPolicyButton()
+                .focused($focused, equals: .privacy)
+                .foregroundStyle(focused == .privacy ? Theme.ink : Theme.text)
+            LicensesButton()
+                .focused($focused, equals: .licenses)
+                .foregroundStyle(focused == .licenses ? Theme.ink : Theme.text)
             Button(L10n.text("Sign out"), role: .destructive) { confirmsSignOut = true }
                 .accessibilityIdentifier("tv.settings.signout")
                 .focused($focused, equals: .signOut)

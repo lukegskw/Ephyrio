@@ -27,7 +27,7 @@
 
 **Latest owner decision:** all implemented functional corrections are accepted. The owner created **Ephyrio** in
 App Store Connect with bundle **com.gigliodev.ephyrio** and Apple ID **6835109205**, and explicitly requests the new
-identity throughout the project. Rename/build verification is P9.0.1, followed by P9.1 localization. The first
+identity throughout the project. Rename and six-language localization are implemented. Release archives are verified; App Store export is waiting for Xcode account/distribution signing. See docs/release/VERIFICATION.md. The first
 release is free. Changing the bundle creates a separate installation/container; the old JellyBeat app/data stays
 intact, without an automatic credential/download migration. The new App ID's CarPlay profile must be verified.
 
@@ -505,9 +505,9 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P8.6 | [x] | 2026-11-14 | **Owner accepted on 2026-11-15.** Built and verified scoped track/collection drag into queue/playlists, multi-selection including unloaded pages, paged playlist picker/create, complete music/queue menus, explicit focus/Enter/Delete/arrow actions and VoiceOver actions/announcements. SceneStorage restores sidebar, route, queue and sorting for the same account; native window restoration remains automatic. Mac hosted 18/18; 9-issue safety/reorder/state mutation, cache mutation (1 issue) and core selection mutation (2 issues) failed as intended and were restored. The owner accepts the documented gestures, keyboard/restoration and remaining Mac checks. |
 | P9.0 | [x] | 2026-11-15 | Release audit/guide, localization brief, creative/video plan, review notes and six-language store-copy drafts created in docs/release. JSON length/UTF-8 keyword limits and local links validated; no app code or store configuration changed. Name check is provisional; P9.1–P9.6 remain unimplemented. |
 | P9.0.1 | [~] | 2026-11-15 | Implemented the Ephyrio identity, com.gigliodev.ephyrio and Apple ID 6835109205 across build targets, native UI, Siri IDs, storage namespaces, tests and current documentation. Development signing verifies Siri and CarPlay. iOS hosted 115/115, Mac hosted 21/21, TV build and Core Mac 534 cases pass. Full iOS 175/176 exposed only an obsolete version expectation; corrected Settings suite 5/5. Fresh startup 1.9 s with no >100 ms frame gaps. Full final runs follow localization. Owner checks of the separate new installation remain pending; old installations are intact. |
-| P9.1 | [~] | 2026-11-15 | Implemented shared catalogs (443 keys), six languages, system default/device-local override, typed interpolation/plurals, translated native CarPlay/menus/accessibility/errors, language-aware formatting and an external Support button/TV QR. Hosted iOS 119/119 and deliberate 15-issue English-bundle mutation verified; live Portuguese/relaunch/System UI flow passes. Full iOS first run 178/181: native Clear text/Reorder controls followed the newly supported Portuguese OS locale; explicit English XCTest launch settings fix the fixtures without weakening assertions. Focused affected suites pass. Fresh startup 1,901 ms, no >100 ms gaps; German onboarding/Mac layouts inspected. Final complete matrix pending; owner physical/localization/editorial acceptance remains. |
-| P9.2 | [ ] | — | Release archives, distribution signing, privacy and notices. |
-| P9.3 | [ ] | — | Owner-selected external support link implemented alongside localization; verify buttons/TV QR. Licensed review catalog/access and applicable privacy URL remain pending. No report service or new website. |
+| P9.1 | [~] | 2026-11-15 | Implemented shared catalogs (447 final keys), six languages, system default/device-local override, typed interpolation/plurals, translated native CarPlay/menus/accessibility/errors, language-aware formatting and an external Support button/TV QR. Hosted iOS 119/119 and deliberate 15-issue English-bundle mutation verified; live Portuguese/relaunch/System UI flow passes. Full iOS first run 178/181: native Clear text/Reorder controls followed the newly supported Portuguese OS locale; explicit English XCTest launch settings fix the fixtures without weakening assertions. Focused affected suites pass. Fresh startup 1,901 ms, no >100 ms gaps; German onboarding/Mac layouts inspected. Final complete matrix passes; see docs/release/VERIFICATION.md. Owner physical/localization/editorial acceptance remains. |
+| P9.2 | [~] | 2026-11-15 | Implemented required-reason privacy manifest, encryption flag, offline license reader/notices and public privacy links. Three Release archives generated and their metadata/resources checked (Mac universal). Full final checks: iOS 181, Core Mac 534/Core iOS 543 (nine live skipped each), Mac hosted 25, TV UI 6 pass. App Store exports fail with No Accounts/missing distribution certificates/profiles; owner Xcode authentication/signing required. No upload. See docs/release/VERIFICATION.md. |
+| P9.3 | [ ] | — | Owner-selected support link and approved Ephyrio privacy policy published on the existing frontend; direct privacy route HTTP 200/browser verified. Public links/TV QR implemented. Separate Ugreen NAS demo Compose prepared/validated in demo-stack-repo (commit 93469b5); no NAS deployment/Funnel changes. Reviewer account, authorized media and external access validation remain owner steps. No report service or new site. |
 | P9.4 | [ ] | — | Localized store screenshots, preview videos and promotional art. |
 | P9.5 | [ ] | — | App Store Connect setup and TestFlight. |
 | P9.6 | [ ] | — | Review submission, feedback and release. |
@@ -766,3 +766,21 @@ for CarPlay. Apple crash reporting complements reports of non-crashing problems.
 channel or an implemented diagnostics exporter. Public name/domain, support address/provider and retention are still
 undecided. No SDK, upload, message, account contract or production behavior changed. Documentation local links and
 whitespace were verified; app regression was not rerun for this documentation-only change.
+
+### Ephyrio release preparation: final handoff (2026-11-15)
+
+- Code/identity/localization/public links/privacy/notices are implemented. The owner approved publishing the new
+  privacy policy in vouchpass-frontend; commits fc99db7 and 6b978bc are published and the direct policy route is 200.
+- The owner uses a self-hosted NAS, Docker/Portainer and Tailscale. The separate demo stack and private-setup/public
+  Funnel instructions are in the sibling demo-stack-repo repository. The owner recorded it as 93469b5. The existing
+  private Jellyfin image changed independently; the demo retains its own original pinned snapshot. No deployment,
+  public network exposure or existing-stack modification was performed by this task.
+- Final iOS 181/181, Core Mac 534/Core iOS 543 (nine opt-in live cases skipped each), Mac hosted 25/25 and TV UI 6/6
+  pass. New targeted fixture corrections/mutations, final startup and physical-install limits are detailed in
+  docs/release/VERIFICATION.md. Current production playback logic was not changed by the restore-test correction.
+- All three real Release archives succeeded and packaged resources/identities were checked. App Store exports all
+  fail with No Accounts and missing distribution certificates/profiles. Waiting for the owner to connect/verify
+  the Xcode account/team, then retry exports. No TestFlight upload or store submission has occurred.
+- Remaining: owner localization/new-installation checks, NAS demo deployment/authorized catalog/public access, final
+  real-UI store captures and optional previews, App Store Connect forms/platform versions and TestFlight/review.
+  Previously accepted functional phases stay accepted; Phase 7 subscriptions remain deferred.

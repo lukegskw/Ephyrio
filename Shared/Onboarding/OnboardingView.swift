@@ -28,7 +28,7 @@ struct OnboardingView: View {
                 VStack(spacing: 28) {
                     header
                     AppLanguagePicker()
-                    SupportButton().buttonStyle(.borderless)
+                    HStack(spacing: 24) { SupportButton(); PrivacyPolicyButton() }.font(.footnote).buttonStyle(.borderless)
                     if auth.sessionExpired {
                         Text(L10n.text("Your sign-in expired. Please sign in again."))
                             .font(.callout.weight(.semibold))

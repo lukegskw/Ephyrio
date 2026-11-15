@@ -20,6 +20,8 @@
 	<string>1</string>
 	<key>EphyrioAppStoreID</key>
 	<string>6835109205</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
