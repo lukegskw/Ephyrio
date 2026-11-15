@@ -1113,3 +1113,15 @@ Hosted tests cover hosting focus negotiation, retained player state, window iden
 editing. This host cannot activate a real key window; dispatch and close/reopen assertions belong to the native UI
 suite instead of treating a fixture as real desktop activation. Developer mode remains disabled. Separate silent
 app runs provide direct launch evidence; real-server audio/media controls still require owner acceptance.
+
+### P8.2 accepted favorites and related-item artwork (2026-11-15)
+
+After an accepted favorite mutation, update and persist Home's shelf immediately. A refresh begun before the mutation
+must replay those accepted changes over its older response; a later refresh may accept external server changes.
+Mac menu actions pass their known domain metadata, while shared UI/remote favorite actions update the same Home
+model. Rejected/stale account mutations do not publish local changes. Tests cover warm storage, additions/removals,
+an older response, a later external change and the actual Mac menu action. Disabling the update fails three assertions.
+
+Mac's Go to Album/Artist now uses Track.albumForNavigation/artistsForNavigation, as other platforms already do.
+Those references carry the target's image ID; rebuilding a minimal Album/Artist without an image caused the missing
+covers. No extra server request or fallback to a potentially different song image is needed.

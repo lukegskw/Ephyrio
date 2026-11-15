@@ -4,6 +4,18 @@ import JellyCore
 @testable import JellyBeat
 
 @MainActor @Suite struct MacWorkspaceTests {
+    @Test func acceptedMenuFavoritesImmediatelyReconcileTheHomeShelf() async {
+        let song = Track(id: "favorite", title: "Favorite", artistName: "Artist", isFavorite: true)
+        let home = HomeModel(store: MacTestHomeStore()) { HomeLoadResult(snapshot: HomeSnapshot(favorites: [.track(song)])) }
+        await home.refresh()
+        let workspace = makeWorkspace(home: home)
+        workspace.toggleFavorite(.track(song))
+        #expect(await macEventually { home.snapshot?.favorites.isEmpty == true })
+        let album = Album(id: "new", title: "New", artistName: "Artist")
+        workspace.toggleFavorite(.album(album))
+        #expect(await macEventually { home.snapshot?.favorites.first?.id == "album-new" })
+        #expect(workspace.favorites.isFavorite("new", fallback: false))
+    }
     @Test func browsingDoesNotRememberAnAbandonedSearchButSelectingAResultDoes() {
         let workspace = makeWorkspace()
         workspace.context.search.setQuery("Glass")
@@ -69,9 +81,9 @@ import JellyCore
     }
 }
 
-@MainActor func makeWorkspace(play: @escaping @MainActor (PlaybackRequest) async throws -> Bool = { _ in true }) -> MacWorkspace {
+@MainActor func makeWorkspace(home suppliedHome: HomeModel? = nil, play: @escaping @MainActor (PlaybackRequest) async throws -> Bool = { _ in true }) -> MacWorkspace {
     let player = PlayerEngine(backend: MacTestBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
-    let home = HomeModel(store: MacTestHomeStore()) { HomeLoadResult(snapshot: HomeSnapshot()) }
+    let home = suppliedHome ?? HomeModel(store: MacTestHomeStore()) { HomeLoadResult(snapshot: HomeSnapshot()) }
     let library = LibraryModel(loadPage: { _, start, _ in LibraryPage(items: [], startIndex: start, totalCount: 0) }, loadOffset: { _, _ in 0 })
     return MacWorkspace(context: MacLibraryContext(player: player, home: home, library: library,
         search: SearchModel { _ in SearchResults() },

@@ -16,6 +16,7 @@ public final class HomeModel {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var isActive = true
+    @ObservationIgnored private var pendingFavorites: [(item: HomeFavorite, wanted: Bool)] = []
 
     public init(store: HomeSnapshotStore, now: @escaping @MainActor () -> Date = Date.init, load: @escaping Load) {
         self.store = store
@@ -36,6 +37,7 @@ public final class HomeModel {
     public func refresh() async {
         guard isActive else { return }
         if let task { await task.value; return }
+        pendingFavorites = []
         let currentGeneration = generation
         isRefreshing = true
         let request = Task { @MainActor [weak self, load] in
@@ -63,7 +65,36 @@ public final class HomeModel {
         snapshot = nil
         failedSections = []
         isRefreshing = false
+        pendingFavorites = []
         store.clear()
+    }
+
+    /// Call only after the server accepts a mutation. A warm Home shelf must update without a manual refresh.
+    public func recordFavorite(_ item: HomeFavorite, isFavorite: Bool) {
+        guard isActive else { return }
+        if task != nil {
+            pendingFavorites.removeAll { $0.item.id == item.id }
+            pendingFavorites.append((item, isFavorite))
+        }
+        guard var value = snapshot else { return }
+        Self.updateFavorite(&value, item: item, wanted: isFavorite)
+        snapshot = value; store.save(value)
+    }
+
+    @discardableResult public func recordFavorite(id: String, isFavorite: Bool) -> Bool {
+        guard let value = snapshot else { return false }
+        let candidates = value.favorites + value.recentlyPlayed.map(HomeFavorite.track)
+            + (value.recentlyAdded + value.randomAlbums).map(HomeFavorite.album)
+            + (value.artists + value.mixes).map(HomeFavorite.artist)
+        guard let item = candidates.first(where: { $0.entry.rawID == id }) else { return false }
+        recordFavorite(item, isFavorite: isFavorite)
+        return true
+    }
+
+    private static func updateFavorite(_ snapshot: inout HomeSnapshot, item: HomeFavorite, wanted: Bool) {
+        let index = snapshot.favorites.firstIndex { $0.id == item.id } ?? 0
+        snapshot.favorites.removeAll { $0.id == item.id }
+        if wanted { snapshot.favorites.insert(item.settingFavorite(true), at: min(index, snapshot.favorites.count)) }
     }
 
     /// Settings > Clear cache: forget the saved feed and load a fresh one. Clearing alone left the Home screen on its
@@ -90,6 +121,8 @@ public final class HomeModel {
         if failedSections.contains(.randomAlbums) { value.randomAlbums = snapshot?.randomAlbums ?? [] }
         // A partial response must not make an old failed shelf look fresh for another five minutes.
         value.fetchedAt = failedSections.isEmpty ? now() : (snapshot?.fetchedAt ?? .distantPast)
+        for change in pendingFavorites { Self.updateFavorite(&value, item: change.item, wanted: change.wanted) }
+        pendingFavorites = []
         snapshot = value
         store.save(value)
     }

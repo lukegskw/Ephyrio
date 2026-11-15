@@ -194,6 +194,10 @@ final class AppEnvironment {
             try await libraryClient(for: session).setFavorite(trackID: id, isFavorite: wanted)
             guard auth.session == session, !isSigningOut else { return false }
             player.setFavorite(wanted, forTrackID: id)        // a no-op for anything that is not a queued song
+            if let home {
+                if let track = player.queue.first(where: { $0.id == id }) { home.recordFavorite(.track(track), isFavorite: wanted) }
+                else if !home.recordFavorite(id: id, isFavorite: wanted) { Task { await home.refresh() } }
+            }
             return true
         } catch {
             return false
@@ -357,14 +361,8 @@ final class AppEnvironment {
         )
         let playbackStore = FilePlaybackStateStore.standard()
         persister = PlaybackStatePersister(engine: player, store: playbackStore, userID: { [auth] in auth.session.map(AccountScope.key) })
-        remoteCommands = RemoteCommandService(engine: player) { [auth, client, player] track, wanted in
-            guard let session = auth.session else { return }
-            // Only mirror the change locally once the server accepted it.
-            do {
-                try await LibraryClient(session: session, client: client, onUnauthorized: AppEnvironment.rejectionHandler)
-                    .setFavorite(trackID: track.id, isFavorite: wanted)
-                player.setFavorite(wanted, forTrackID: track.id)
-            } catch {}
+        remoteCommands = RemoteCommandService(engine: player) { track, wanted in
+            _ = await AppEnvironment.shared.setFavorite(id: track.id, wanted: wanted)
         }
 
         // Bring back the last queue (paused) BEFORE the persister starts: it would otherwise see the empty queue and

@@ -41,6 +41,35 @@ private final class MemoryHomeStore: HomeSnapshotStore, @unchecked Sendable {
 }
 
 @Suite @MainActor struct HomeModelTests {
+    @Test func acceptedFavoritesUpdateTheWarmShelfAndPersistWithoutARequest() {
+        let store = MemoryHomeStore(sampleHome())
+        let model = HomeModel(store: store, now: { homeNow }) { Issue.record("Unexpected request"); return HomeLoadResult(snapshot: HomeSnapshot()) }
+        #expect(model.recordFavorite(id: "favorite", isFavorite: false))
+        #expect(model.snapshot?.favorites.isEmpty == true && store.load()?.favorites.isEmpty == true)
+        let album = Album(id: "new", title: "New favorite", artistName: "Artist", image: ImageRef(itemID: "new"))
+        model.recordFavorite(.album(album), isFavorite: true)
+        #expect(model.snapshot?.favorites == [.album(Album(id: "new", title: "New favorite", artistName: "Artist", isFavorite: true, image: ImageRef(itemID: "new")))])
+        #expect(store.load() == model.snapshot)
+        model.invalidate(); model.recordFavorite(.album(album), isFavorite: true)
+        #expect(model.snapshot == nil)
+    }
+
+    @Test func anOlderRefreshCannotUndoFavoritesButTheNextRefreshAcceptsExternalChanges() async {
+        let gate = HomeGate(), store = MemoryHomeStore(sampleHome())
+        let model = HomeModel(store: store, now: { homeNow }) { await gate.load() }
+        let refresh = Task { await model.refresh() }
+        #expect(await eventually { gate.pending.count == 1 })
+        _ = model.recordFavorite(id: "favorite", isFavorite: false)
+        let artist = Artist(id: "new", name: "New artist")
+        model.recordFavorite(.artist(artist), isFavorite: true)
+        gate.finish(0, HomeLoadResult(snapshot: sampleHome("Old response"))); await refresh.value
+        #expect(model.snapshot?.favorites == [.artist(Artist(id: "new", name: "New artist", isFavorite: true))])
+        let next = Task { await model.refresh() }
+        #expect(await eventually { gate.pending.count == 2 })
+        gate.finish(1, HomeLoadResult(snapshot: HomeSnapshot(favorites: []))); await next.value
+        #expect(model.snapshot?.favorites.isEmpty == true)
+    }
+
     @Test func aWarmFileCacheIsAvailableSynchronouslyInUnderOneSecondWithoutANetworkRequest() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

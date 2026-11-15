@@ -16,6 +16,17 @@ public enum HomeFavorite: Codable, Hashable, Sendable, Identifiable {
         case .artist(let artist): "artist-\(artist.id)"
         }
     }
+    var entry: LibraryEntry {
+        switch self { case .track(let x): .track(x); case .album(let x): .album(x); case .artist(let x): .artist(x) }
+    }
+    func settingFavorite(_ wanted: Bool) -> Self {
+        switch entry.settingFavorite(wanted) {
+        case .track(let x): .track(x)
+        case .album(let x): .album(x)
+        case .artist(let x): .artist(x)
+        default: self
+        }
+    }
 }
 
 /// A small Home feed, not a complete library cache. Item/image references carry no server URL or token.

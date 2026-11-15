@@ -114,7 +114,16 @@ final class MacWorkspace {
         guard item.canFavorite else { return }
         let wanted = !favorites.isFavorite(item.entityID, fallback: item.isFavorite)
         Task {
-            if await context.favorite(item.entityID, wanted) { favorites.record(item.entityID, isFavorite: wanted) }
+            if await context.favorite(item.entityID, wanted) {
+                guard context.isCurrent() else { return }
+                favorites.record(item.entityID, isFavorite: wanted)
+                switch item {
+                case .track(let track): context.home.recordFavorite(.track(track), isFavorite: wanted)
+                case .album(let album): context.home.recordFavorite(.album(album), isFavorite: wanted)
+                case .artist(let artist): context.home.recordFavorite(.artist(artist), isFavorite: wanted)
+                default: break
+                }
+            }
             else { error = "Couldn't change this favorite. Try again." }
         }
     }
@@ -196,11 +205,11 @@ struct MacMusicMenu: View {
                    systemImage: "heart") { workspace.toggleFavorite(item) }
         }
         if case .track(let track) = item {
-            if let album = track.album {
-                Button("Go to Album") { workspace.open(.album(Album(id: album.id, title: album.name, artistName: track.artistName))) }
+            if let album = track.albumForNavigation {
+                Button("Go to Album") { workspace.open(.album(album)) }
             }
-            ForEach(track.artists) { artist in
-                Button("Go to \(artist.name)") { workspace.open(.artist(Artist(id: artist.id, name: artist.name))) }
+            ForEach(track.artistsForNavigation) { artist in
+                Button("Go to \(artist.name)") { workspace.open(.artist(artist)) }
             }
         } else {
             Button("Open") { workspace.open(item) }
