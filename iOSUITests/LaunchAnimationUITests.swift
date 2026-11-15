@@ -14,15 +14,19 @@ final class LaunchAnimationUITests: XCTestCase {
     }
 
     func testAMotionAnimationIsDescribedAsAnimatedAndAStaticOneAsStatic() {
-        let app = launch()
+        // Inspect a held frame: exists/value are separate snapshots and a normal short animation can end between them.
+        let app = launch(frozen: true)
         let animation = app.descendants(matching: .any)["launchAnimation"]
-        if animation.exists { XCTAssertEqual(animation.value as? String, "animated") }
+        XCTAssertTrue(animation.waitForExistence(timeout: 5))
+        XCTAssertEqual(animation.value as? String, "animated")
 
-        let reduced = launch(reduceMotion: true)
+        let reduced = launch(reduceMotion: true, frozen: true)
         let still = reduced.descendants(matching: .any)["launchAnimation"]
-        if still.exists { XCTAssertEqual(still.value as? String, "static", "Reduce Motion shows the picture without moving") }
-        XCTAssertTrue(still.waitForNonExistence(timeout: 3), "and it is over quickly")
-        XCTAssertTrue(reduced.navigationBars["Library"].waitForExistence(timeout: 5))
+        XCTAssertTrue(still.waitForExistence(timeout: 5))
+        XCTAssertEqual(still.value as? String, "static", "Reduce Motion shows the picture without moving")
+        let normalReduced = launch(reduceMotion: true)
+        XCTAssertTrue(normalReduced.descendants(matching: .any)["launchAnimation"].waitForNonExistence(timeout: 3), "and it is over quickly")
+        XCTAssertTrue(normalReduced.navigationBars["Library"].waitForExistence(timeout: 5))
     }
 
     func testItIsNotShownAgainWhenTheAppReturnsFromTheBackground() {
@@ -43,11 +47,12 @@ final class LaunchAnimationUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["launchAnimation"].exists)
     }
 
-    private func launch(reduceMotion: Bool = false) -> XCUIApplication {
+    private func launch(reduceMotion: Bool = false, frozen: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--show-launch-animation", "--start-tab", "library"]
             + (reduceMotion ? ["--force-reduce-motion"] : [])
+            + (frozen ? ["--freeze-launch-animation", "0.1"] : [])
         app.launchEnglishFixture()
         return app
     }

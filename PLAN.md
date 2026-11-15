@@ -788,3 +788,13 @@ whitespace were verified; app regression was not rerun for this documentation-on
 - Remaining: owner localization/new-installation checks, NAS demo deployment/authorized catalog/public access, final
   real-UI store captures and optional previews, App Store Connect forms/platform versions and TestFlight/review.
   Previously accepted functional phases stay accepted; Phase 7 subscriptions remain deferred.
+
+### P3.10 UI-fixture follow-up during store capture preparation (2026-11-15)
+
+The complete iOS run passed 180/181 tests. The single failure was a race in the animation accessibility test:
+`exists` succeeded, then the short overlay legitimately disappeared before XCTest fetched `value`. The test now
+uses the existing DEBUG freeze-frame argument for both mandatory animated/static value assertions, then launches
+an unfrozen Reduce Motion instance and retains the original automatic-dismissal/navigation checks. Production
+animation code and durations are unchanged. Deliberately reporting animated for Reduce Motion failed the exact
+static-value assertion (1 test, 1 failure); that mutation was restored. The complete four-test launch suite passes.
+The full 181-test matrix was not rerun after this test-only correction; its other 180 results remain recorded.
