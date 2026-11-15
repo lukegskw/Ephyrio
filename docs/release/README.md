@@ -1,0 +1,94 @@
+# Apple store release preparation
+
+Prepared 2026-11-15. This is the release guide and initial audit, not a submitted release.
+The owner accepts the previous functional corrections and confirms Apple Developer/App Store Connect access.
+The first version will be free; an optional subscription for future advanced features is a later project.
+
+## Release order
+
+| Step | Work the agent can prepare | Owner participation |
+|---|---|---|
+| 1. Product identity | Check candidate names and prepare the final display name, icon exports and copy. | Choose the public name after reviewing the findings. |
+| 2. Localization | Translate the app and store materials; implement system default plus a selectable language; check layouts. | Review terminology and help obtain native-language editorial checks. |
+| 3. Distribution audit | Configure and validate Release signing, privacy resources, notices, version/build and archives. | Complete Apple account agreements and declarations that require the Account Holder. |
+| 4. Public information | Draft privacy/support pages and App Review instructions. | Supply the public support contact/site and a review-only, externally reachable demo server. |
+| 5. Store materials | Capture the localized app; compose screenshots, promotional graphics and optional videos. | Review the concrete exported materials and approve the demo catalog's media rights. |
+| 6. App Store Connect | Prepare the app/platform records, localized metadata and uploaded builds. | Sign in/complete 2FA when needed; confirm territories, contact details and account declarations. |
+| 7. TestFlight | Prepare a focused distribution-build checklist and process feedback. | Test installed store-signed builds on iPhone/iPad, Mac, TV and real CarPlay. |
+| 8. Review and release | Prepare submissions, respond to technical review feedback and track platform status. | Resolve any Account Holder/legal questions and choose the public release timing. |
+
+Use one app record with iOS, macOS and tvOS platform versions and the existing bundle ID
+`com.gigliodev.jellybeat`. Apple supports this multi-platform purchase/download arrangement. CarPlay is included in
+the iPhone app, with its already approved audio entitlement; it does not have a separate store product.
+See [Apple: Add platforms](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/).
+
+## What is already present
+
+- Native iPhone/iPad, Mac and TV targets, one shared playback engine and accepted functional checks.
+- Paid developer team and an approved/enabled CarPlay Audio capability (ADR-005).
+- Original jellyfish icon/visual identity; iPhone, Mac and native layered TV assets exist.
+- Minimum versions in project.yml: iOS/iPadOS 18, tvOS 18 and macOS 15.
+- Password/Quick Connect authentication, Keychain storage, server browsing and playback.
+- Downloads/local listening on iPhone and connected CarPlay. Mac/TV cache metadata; they do not download audio.
+
+## Findings to address before upload
+
+1. **Localization is not implemented yet.** No string catalog was found in this audit. Translating store copy alone
+   will not translate the application. Follow [LOCALIZATION.md](LOCALIZATION.md) before final screenshots.
+2. **iPad is enabled:** `TARGETED_DEVICE_FAMILY = 1,2`. Include it in distribution testing and store materials.
+3. **Mac signing:** Apple Development is currently forced for the Mac target. Keep stable development signing, but
+   configure/validate an appropriate Mac App Store distribution archive instead of uploading the development build.
+4. **Privacy manifests:** no project-owned PrivacyInfo.xcprivacy was found. Audit required-reason APIs, including
+   UserDefaults, uptime and file metadata, and the resolved SDK resources. Do not submit invented reason codes.
+5. **Network policy:** HTTP support is intentional for user-selected local servers. Prepare the ATS justification
+   recorded in ADR-007; use HTTPS for the review server. Do not remove local-server functionality merely to hide a flag.
+6. **Versioning:** current marketing/build values are 0.1.0/1. Decide the first public version, then increment build
+   numbers for uploads. A proposed 1.0 is not applied by this guide.
+7. **Privacy/export forms:** finish the actual data-flow and encryption assessment before filling answers. No analytics
+   SDK was found in the inspected app sources, but that alone does not establish the final App Privacy answer.
+8. **Dependency notices:** Jellyfin Swift SDK 3.4.0 uses MPL-2.0; Get uses MIT; Swift dependencies have their own
+   notices. Prepare bundled acknowledgements and applicable covered-source availability information for the versions
+   actually archived. Final app licensing is an owner decision; no repository license is invented here.
+9. **Release SDK:** validate an archive made with an Apple-supported public Xcode/SDK at upload time. Existing Debug
+   builds and device installation are not App Store validation or TestFlight acceptance.
+10. **Public URLs and reviewer access:** support/privacy pages and a functioning external review catalog are still needed.
+    Credentials belong in App Review information, never in committed documentation or promotional captures.
+
+Apple's [privacy manifest documentation](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files)
+and [App Privacy definitions](https://developer.apple.com/app-store/app-privacy-details/) distinguish API declarations
+from the store's data-collection label. Review both against the final archive and actual services.
+
+## Free first, optional Pro later
+
+Launch with a free download and the currently accepted feature set. Do not promise "free forever" or advertise
+unfinished paid features. The suggested product boundary keeps existing free functionality and adds optional Pro
+capabilities later; the owner has not yet approved that detailed boundary.
+
+Before implementing subscriptions, define meaningful continuing value, cross-platform access, purchase restoration,
+offline entitlement handling and the expiration experience. Apple requires ongoing value for auto-renewable
+subscriptions. A static list of features is not by itself evidence of that value.
+See [App Review Guidelines 3.1.2](https://developer.apple.com/app-store/review/guidelines/#subscriptions).
+
+## Materials in this kit
+
+- [Localization scope and acceptance](LOCALIZATION.md).
+- [Screenshots, promotional art and video brief](STORE-ASSETS.md).
+- [App Review and public-information preparation](APP-REVIEW.md).
+- [Ephyrio preliminary availability check](NAME-CHECK.md).
+- [Localized store-copy drafts](METADATA.draft.json): editable source text, not an upload payload. Subtitle/promotion/description lengths and UTF-8 keyword budgets have been checked against [Apple’s metadata fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
+
+No screenshots/videos have been exported for submission yet. Existing DEBUG fixtures can help composition with
+fictional artwork, but final captures must match the localized release UI. No production code, signing settings,
+account contracts, store records, domains or public pages were changed by this preparation.
+
+## Immediate owner decisions
+
+- Public name: Ephyrio is under consideration; see the existing music use in NAME-CHECK.md. No rename was applied.
+- Public support email and website/domain. No domain has been bought or reserved.
+- Review-server hosting/access and permission to use its music/artwork in review and marketing.
+- Release territories and the Account Holder's applicable trader/account declarations. For EU distribution,
+  [Apple requires a trader-status assessment](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/);
+  do not infer a legal status from the app being free.
+
+The next implementation task is P9.1 localization. The remaining work is tracked in PLAN.md; functional acceptance
+of the previous phases remains closed.

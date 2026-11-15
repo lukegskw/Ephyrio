@@ -1,10 +1,10 @@
 # Owner test checklist
 
-Updated 2026-11-15 after the owner's second report. The previous Keychain, Home favorites, related artwork,
-window/player, Mac commands/drag and P6.1–P6.5 functional checks are accepted. Only the corrections in §0 need
-another pass. The other sections remain reference instructions; Phase 7 and dynamic TV Top Shelf remain deferred.
+Updated 2026-11-15. The owner confirms all latest functional corrections are OK. The steps below are retained as
+reference, not active retest requests. Publication is now tracked in [the release guide](release/README.md) and
+Phase 9 of PLAN.md; store-signed/TestFlight checks will be defined after localization and distribution preparation.
 
-## 0. Focused retests after the latest report
+## 0. Latest corrections — owner accepted; reference only
 
 1. **Siri on the physical iPhone:** open the updated signed-in app once, then say **“Tocar Alice In Chains no JellyBeat”**.
    Also try the original shorter phrase. The resolver now handles foreign Siri catalog IDs, blank display names and
