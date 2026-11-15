@@ -1,0 +1,25 @@
+{
+  "tool": "Built-in image_gen",
+  "assets": [
+    {
+      "id": "glass-tides",
+      "file": "covers/glass-tides.png",
+      "prompt": "Square 1:1 original album artwork for a fictional ambient electronic album called Glass Tides. No text, letters, logo or watermark. A sculptural loop of translucent emerald sea glass suspended just above a calm dark tidal pool, soft concentric ripples, subtle caustic light, graphite and deep sea green with pale mint highlights. Premium tactile editorial art, balanced centered composition, elegant minimalism, realistic materials, not a product photo or UI. Full bleed artwork, visually striking when displayed as a small music album cover. Create a new original composition, do not imitate any existing album or artist."
+    },
+    {
+      "id": "ember-hours",
+      "file": "covers/ember-hours.png",
+      "prompt": "Square 1:1 original album artwork for a fictional electronic instrumental album called Ember Hours. No text, letters, logo or watermark. Three luminous curved bands of brushed copper and translucent amber floating in a charcoal space, like abstract sound waves at dusk; soft warm glow, burnt orange, honey gold, deep graphite shadows, subtle fine grain, premium gallery artwork and refined sculptural composition. Full bleed, strong clear silhouette at thumbnail size. Entirely original, do not imitate any existing album or artist."
+    },
+    {
+      "id": "static-bloom",
+      "file": "covers/static-bloom.png",
+      "prompt": "Square 1:1 original album artwork for a fictional electronic instrumental album called Static Bloom. No text, letters, logo or watermark. A single abstract radial bloom made of delicate cyan and violet interference ribbons, underwater bioluminescence, dark indigo background, luminous ice blue center, controlled magenta accents, elegant mathematical rhythm, fine tactile grain, premium contemporary music artwork. Full bleed, centered with deliberate negative space and excellent thumbnail legibility. Entirely original, do not imitate existing album covers."
+    },
+    {
+      "id": "fieldnotes",
+      "file": "covers/fieldnotes.png",
+      "prompt": "Square 1:1 original album artwork for a fictional ambient instrumental album called Fieldnotes from the Northern Coast. No text, letters, logo or watermark. A quiet imagined northern coast viewed from above: dark basalt curves, turquoise shallows, pale mist and a narrow warm sand contour forming graceful abstract map-like layers. Atmospheric high-end photographic illustration, muted teal, slate, soft cream, subtle analog grain. No recognizable real landmark, no people or buildings. Full bleed, calm and spacious with a memorable coastal curve. Entirely original, do not imitate existing albums."
+    }
+  ]
+}
