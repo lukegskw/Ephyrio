@@ -54,8 +54,11 @@ Both use the existing GitHub Pages SPA routing. The support entry point only ope
 not generate reports or attach data. Apple TV provides QR codes. See [SUPPORT.md](SUPPORT.md).
 
 The owner requested a separate demo compose on the Ugreen NAS with Portainer/Tailscale. It is prepared in the
-Portainer repository; see [demo/README.md](demo/README.md). It has not been deployed or made public. App Review
-access, licensed media, final captures, distribution validation and TestFlight remain release gates.
+Portainer repository; see [demo/README.md](demo/README.md). The owner now reports it publicly deployed; external
+public-info requests succeed and setup is now complete. The agent configured the isolated Music library using the
+owner-created administrator. An original twelve-track catalog ZIP is ready; NAS copying, a limited reviewer account
+and authenticated playback remain pending. Final Mac captures, distribution validation and
+TestFlight remain release gates. See [HANDOFF.md](HANDOFF.md).
 
 ## Archive evidence
 
@@ -66,3 +69,8 @@ outcomes must be checked before claiming a distribution-ready build. Final resul
 All three Release archives now pass local metadata/resource checks, including universal Mac slices. Actual App Store
 export failed on all three with No Accounts/missing distribution identities and profiles. See VERIFICATION.md and
 the ignored build/releases/verification.json. No App Store/TestFlight upload occurred.
+
+Fresh archives incorporating the capture-preparation source are in `build/releases/current/`. Their identity,
+version, six locales, privacy/notices and binary architectures were verified. Capture switches and StoreCovers are
+absent from Release. A new iOS export attempt also exits 70 with No Accounts. No further TV/Mac export retry is useful
+until the same account blocker is resolved. The last Mac-only DEBUG presenter adjustment does not enter Release.

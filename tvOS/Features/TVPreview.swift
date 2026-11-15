@@ -23,7 +23,7 @@ import JellyCore
         let feed = HomeSnapshot(recentlyPlayed: tracks, recentlyAdded: albums, favorites: [.track(tracks[1])],
                                 artists: artists, mixes: [artists[0]], randomAlbums: albums)
         home = HomeModel(store: TVPreviewStore(snapshot: feed)) { HomeLoadResult(snapshot: feed) }
-        let albumEntries = albums.map(LibraryEntry.album) + (4..<1200).map {
+        let albumEntries = albums.map(LibraryEntry.album) + (StoreCaptureMode.isActive ? 4..<4 : 4..<1200).map {
             .album(Album(id: "large-\($0)", title: String(format: "Album %04d", $0), artistName: "Fixture artist"))
         }
         library = LibraryModel(pageSize: 20, loadPage: { content, start, limit in
@@ -47,6 +47,7 @@ import JellyCore
             if term == "empty" { return SearchResults() }
             return SearchResults(tracks: tracks, albums: albums, artists: artists, playlists: playlists)
         }
+        if StoreCaptureMode.isActive && StoreCaptureMode.scene == "search" { search.setQuery("Nova"); search.submit() }
         player = PlayerEngine(backend: TVSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
         if !ProcessInfo.processInfo.arguments.contains("--tv-empty-queue") { player.play(tracks); player.pause() }
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--tv-query"),
@@ -102,6 +103,14 @@ struct TVPreviewView: View {
     @State private var data = TVPreviewData()
     private var initialTab: TVTab {
         let args = ProcessInfo.processInfo.arguments
+        if StoreCaptureMode.isActive {
+            switch StoreCaptureMode.scene {
+            case "player", "queue": return .nowPlaying
+            case "search": return .search
+            case "library": return .library
+            default: return .home
+            }
+        }
         guard let index = args.firstIndex(of: "--tv-tab"), args.indices.contains(index + 1) else { return .home }
         return TVTab(rawValue: args[index + 1]) ?? .home
     }

@@ -1,6 +1,12 @@
 # Store assets and video brief
 
-Status: production plan. Final localized screenshots, graphics and videos do not exist yet.
+Status: **90 real native screenshots** validated for iPhone/iPad/Apple TV (five scenes × six locales), plus twelve
+localized promotional PNGs and their editable SVG sources. Mac's thirty captures are pending host access; optional
+videos have not been produced. These are owner-review drafts, not uploaded/accepted App Store assets.
+
+Local galleries: `build/release-materials/screenshots/index.html` and `build/release-materials/promotional/index.html`.
+The generated `Ephyrio-Store-Kit-Draft.zip` packages the exports, metadata and this documentation. The separate
+`Ephyrio-Demo-Catalog.zip` contains the original audio. Start with [HANDOFF.md](HANDOFF.md).
 
 ## Visual direction
 
@@ -26,23 +32,25 @@ from the accepted sets, checked 2026-11-15:
 
 Source: [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
 Recheck the accepted sets before upload. Six languages with five scenes across four families produces **120 planned
-exports**, not 120 completed files. CarPlay gets additional contextual marketing captures in the iPhone story; it
+exports**; ninety are complete and thirty Mac files remain. CarPlay is described in the iOS store copy; no separate
+CarPlay screenshot export is claimed. It
 does not have a separate app record. Recheck special iPhone Duo requirements if release moves to April 2027 or later.
 
-## Scene list
+## Exported scene list
 
 | Order | iPhone/iPad | Mac | Apple TV |
 |---|---|---|---|
-| 1 | Home/library: your own collection | Home + persistent player | Home shelves |
-| 2 | Search and album songs | Search + album detail | Album detail |
-| 3 | Now Playing and editable queue | Track table + queue | Now Playing + timeline |
-| 4 | Downloads/offline listening | Keyboard/queue organization | Library browsing |
-| 5 | CarPlay connection and favorites | Playlists/favorites | Favorites/search |
+| 1 | Home | Home + persistent player (pending) | Home shelves |
+| 2 | Search results | Albums (pending) | Library categories |
+| 3 | Now Playing | Search (pending) | Search results |
+| 4 | Editable queue | Artists (pending) | Now Playing + timeline |
+| 5 | Completed Downloads | Queue inspector (pending) | Queue popover |
 
 Downloads are an iPhone feature. Do not imply offline audio downloads on Mac/TV. Show Siri only as actually shipped
 and accepted; never advertise Phase 7 lyrics, equalizer, crossfade, widgets or multi-server as part of this release.
 
-Produce separate 16:9/1:1 social/website graphics from the same identity after store compositions are approved.
+Six localized 16:9 and 1:1 social graphics are exported from the existing vector identity and actual iPhone player
+capture. They use the original demo covers. These promotional files are separate from App Store screenshot slots.
 Use official Apple badges only under their applicable usage rules. No badge or "available now" claim before release.
 
 ## Optional app previews
@@ -70,3 +78,34 @@ Provide localized poster frames and review legibility on a physical screen. A st
 Validate dimensions, no alpha, color profile, spelling, locale, accurate feature claims and the complete status of
 each capture. Keep authentication credentials/server addresses and DEBUG panels out of public media. Confirm that
 the raw capture is from the app and that final compositions do not conceal material differences from release behavior.
+
+## Reproduce and remaining limits
+
+`scripts/capture-store.py` installs Debug builds on the task-owned simulators listed in the ignored
+`build/release-materials/capture-devices.json`. It copies original cover/audio fixtures into their cache, chooses the
+real view/language, polls for pixel stability, checks visible text with offline Vision OCR, and exports RGB PNGs.
+Only fictional local metadata is used; no authentication or real stream is opened. Completed-download file sizes
+come from the actual original audio, rather than the three-byte unit-test fixture. No switches/artwork ship in Release.
+
+```sh
+python3 scripts/capture-store.py --products /path/to/Xcode/Build/Products
+python3 scripts/capture-store.py --verify
+python3 scripts/create-release-materials.py --graphics --package
+```
+
+The run initially caught duplicate TV scenes: the system app switcher was stable while the app was opening. OCR
+now requires actual app content, with a bounded foreground activation, before accepting a shot. All ninety final
+captures pass dimensions/RGB/no-alpha/unique-scene checks. A deliberately incorrect dimension was rejected.
+All six languages' contact sheets and full-resolution representatives were visually inspected; editorial acceptance
+still belongs to the owner. The iPad system status-bar date can follow the device language while the app override differs.
+
+Mac attempts initially stalled in `_libsecinit_appsandbox`. Three subsequent AppKit cache snapshots lacked the
+native sidebar and were rejected/deleted; the exporter was removed. Later CUA inspections still returned no window.
+No OS security permission or sandbox entitlement was changed. Task preview processes/copies were cleaned up and
+the original app registered again. No Mac screenshot is accepted or included in the package.
+
+After the owner restores normal preview launch, use
+`capture-store.py --present-mac --locale en-US --scene home --products /path/to/Xcode/Build/Products` to present one
+silent native scene. Capture the real window through CUA, repeat for the five scenes/six locales, and export RGB
+2560×1600 files without altering the UI. Use `--verify --families iPhone iPad TV Mac` only once all thirty Mac files
+exist and have been visually checked. The presenter builds; final native-window output is still unverified.

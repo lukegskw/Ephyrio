@@ -28,7 +28,7 @@ playback. CarPlay is part of the iPhone build. Mac and TV provide metadata cachi
 HTTP access supports independently hosted local Jellyfin servers whose address is chosen by the user. The supplied
 review endpoint uses HTTPS. Final ATS notes should name the actual reviewed behavior and reference ADR-007.
 
-## Privacy/support pages to prepare
+## Privacy/support pages and final assessment
 
 The public privacy policy must accurately cover the final application and any site/server services:
 
@@ -44,8 +44,9 @@ against actual data flows and third-party services; do not equate "no analytics 
 "Data Not Collected" answer. [Apple App Privacy details](https://developer.apple.com/app-store/app-privacy-details/).
 
 The support page should explain server requirements, connection/login, stream/transcode permissions, download scope,
-CarPlay and how to contact support. Publish working HTTPS pages before submitting their URLs. No site was published
-and no legal policy was accepted by this preparation.
+CarPlay and how to contact support. The owner-selected Support URL and explicitly approved Ephyrio privacy policy
+are now published on the existing hosting. The app opens these pages (QR on TV). No additional reporting service
+was implemented. The final account declarations still require the owner.
 
 ## Account and archive checklist
 

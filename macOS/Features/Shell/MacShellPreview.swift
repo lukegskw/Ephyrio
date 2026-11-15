@@ -58,6 +58,7 @@ import JellyCore
                 albums: albums.filter { $0.title.localizedCaseInsensitiveContains(query) },
                 artists: artists.filter { $0.name.localizedCaseInsensitiveContains(query) }, playlists: playlists)
         }
+        if StoreCaptureMode.isActive && StoreCaptureMode.scene == "search" { search.setQuery("Nova"); search.submit() }
         let engine = player
         context = MacLibraryContext(player: engine, home: home, library: library, search: search,
             details: DetailsProvider(albumTracks: { _ in songs }, artistContent: { _ in ArtistContent(topTracks: songs, albums: albums) },
@@ -125,7 +126,13 @@ private struct MacPreviewWindowProbe: NSViewRepresentable {
             Task { @MainActor [weak self] in
                 guard let window = self?.window else { return }
                 let arguments = ProcessInfo.processInfo.arguments
-                if arguments.contains("--minimum-window") {
+                if StoreCaptureMode.isActive {
+                    var frame = window.frame
+                    frame.size = NSSize(width: 1280, height: 800)
+                    window.setFrame(frame, display: true)
+                    window.makeKeyAndOrderFront(nil)
+                    NSApplication.shared.activate()
+                } else if arguments.contains("--minimum-window") {
                     var frame = window.frame
                     frame.size = window.minSize
                     window.setFrame(frame, display: true)

@@ -27,7 +27,12 @@
 
 **Latest owner decision:** all implemented functional corrections are accepted. The owner created **Ephyrio** in
 App Store Connect with bundle **com.gigliodev.ephyrio** and Apple ID **6835109205**, and explicitly requests the new
-identity throughout the project. Rename and six-language localization are implemented. Release archives are verified; App Store export is waiting for Xcode account/distribution signing. See docs/release/VERIFICATION.md. The first
+identity throughout the project. Rename and six-language localization are implemented. Fresh Release archives are
+verified; App Store export is waiting for Xcode account/distribution signing. An original twelve-track demo ZIP,
+ninety localized native screenshots, twelve promotional graphics and eighteen platform copy sets are prepared.
+The demo wizard/Music library are configured through the owner's existing administrator; media copying and a
+limited reviewer account remain. Mac captures/host audio verification are pending. See docs/release/HANDOFF.md and
+docs/release/VERIFICATION.md. The first
 release is free. Changing the bundle creates a separate installation/container; the old JellyBeat app/data stays
 intact, without an automatic credential/download migration. The new development profile verifies Siri and CarPlay; App Store distribution export still needs authenticated Xcode account access and distribution signing.
 
@@ -51,15 +56,20 @@ intact, without an automatic credential/download migration. The new development 
 
 **What to do next.**
 1. Wait for the owner's answer about Xcode → Settings → Accounts, then retry **export only** from the three verified
-   `build/releases/Ephyrio-<platform>.xcarchive` archives. Current failure: No Accounts/missing distribution
+   `build/releases/current/Ephyrio-<platform>.xcarchive` archives. Current failure: No Accounts/missing distribution
    certificates/profiles. Do not claim distribution readiness or upload success. Rebuild only if source changes.
 2. Owner checks the new Ephyrio installation, language selection/layouts and real Siri recognition. Use Ephyrio.xcodeproj
    and Ephyrio-iOS/Ephyrio-iOS-Startup/Ephyrio-tvOS/Ephyrio-macOS. The old app/data remains separate and intact.
-3. Owner deploys the prepared `jellyfin-ephyrio-demo` Portainer stack on the Ugreen NAS, configures the authorized
-   catalog/account through private Serve, then enables only its public Funnel route and verifies it without VPN.
-4. Prepare final localized real-UI store captures/optional previews, finish App Store Connect platform versions/forms,
+3. The separate demo stack/Funnel is deployed and the wizard is complete. Copy the prepared original catalog's
+   `media/` contents to `<demo-media-path>/`, scan the existing `/data/music` Music library, and
+   create/verify a non-admin reviewer. Browser Users currently shows only the owner-created administrator.
+4. Review the ninety iPhone/iPad/TV captures and twelve promotional graphics; finish thirty Mac captures once its
+   native window is available. Real-audio tests currently fail with host HAL/AudioQueue error 35 and must be rerun
+   in a working audio session. Full iOS 180/181 exposed a test-only animation race; corrected launch suite 4/4 and
+   wrong-value mutation verified. Other results/limits are in docs/release/VERIFICATION.md.
+5. Finish App Store Connect platform versions/forms using the eighteen localized copy sets/private review templates,
    upload signed builds to TestFlight and validate them before review submission. Public support/privacy are ready.
-5. First release free; future optional Phase 7 subscriptions and dynamic TV Top Shelf stay deferred. Preserve the
+6. First release free; future optional Phase 7 subscriptions and dynamic TV Top Shelf stay deferred. Preserve the
    accepted process-wide player. Do not repeat closed owner checks except for new identity/localization effects.
 
 ### Launch timing (P3.10, closed by the owner 2026-11-13)
@@ -510,10 +520,10 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P9.0 | [x] | 2026-11-15 | Release audit/guide, localization brief, creative/video plan, review notes and six-language store-copy drafts created in docs/release. JSON length/UTF-8 keyword limits and local links validated; no app code or store configuration changed. Name check is provisional; P9.1–P9.6 remain unimplemented. |
 | P9.0.1 | [~] | 2026-11-15 | Built and verified; waiting for the owner's new-installation checks. Implemented the Ephyrio identity, com.gigliodev.ephyrio and Apple ID 6835109205 across build targets, native UI, Siri IDs, storage namespaces, tests and current documentation. Development signing verifies Siri and CarPlay. iOS hosted 115/115, Mac hosted 21/21, TV build and Core Mac 534 cases pass. Full iOS 175/176 exposed only an obsolete version expectation; corrected Settings suite 5/5. Fresh startup 1.9 s with no >100 ms frame gaps. Full final runs follow localization. Owner checks of the separate new installation remain pending; old installations are intact. |
 | P9.1 | [~] | 2026-11-15 | Built and verified; waiting for the owner's language/layout acceptance. Implemented shared catalogs (447 final keys), six languages, system default/device-local override, typed interpolation/plurals, translated native CarPlay/menus/accessibility/errors, language-aware formatting and an external Support button/TV QR. Hosted iOS 119/119 and deliberate 15-issue English-bundle mutation verified; live Portuguese/relaunch/System UI flow passes. Full iOS first run 178/181: native Clear text/Reorder controls followed the newly supported Portuguese OS locale; explicit English XCTest launch settings fix the fixtures without weakening assertions. Focused affected suites pass. Fresh startup 1,901 ms, no >100 ms gaps; German onboarding/Mac layouts inspected. Final complete matrix passes; see docs/release/VERIFICATION.md. Owner physical/localization/editorial acceptance remains. |
-| P9.2 | [~] | 2026-11-15 | Built and verified; waiting for the owner's Xcode account/distribution access. Implemented required-reason privacy manifest, encryption flag, offline license reader/notices and public privacy links. Three Release archives generated and their metadata/resources checked (Mac universal). Full final checks: iOS 181, Core Mac 534/Core iOS 543 (nine live skipped each), Mac hosted 25, TV UI 6 pass. App Store exports fail with No Accounts/missing distribution certificates/profiles; owner Xcode authentication/signing required. No upload. See docs/release/VERIFICATION.md. |
-| P9.3 | [~] | 2026-11-15 | Built and verified; waiting for the owner's initial account setup permission and NAS media copy. Public privacy/support ready. Owner deployed the separate demo stack/Funnel; external public-info API HTTP 200 confirms an incomplete startup wizard. No account/server writes performed. Four original generated covers and twelve synthesized recordings packaged with tags, embedded/local artwork, playlist and checksums (23 files; ffprobe checks and corruption mutation pass). See docs/release/media/README.md. Authenticated external playback/download validation remains pending. |
-| P9.4 | [~] | 2026-11-15 | In progress: localized real-view capture fixtures with the original demonstration covers; preparing exports and verification. Preview videos are optional, not yet produced. |
-| P9.5 | [ ] | — | App Store Connect setup and TestFlight. |
+| P9.2 | [~] | 2026-11-15 | Built and verified archives; waiting for the owner's Xcode account/distribution access and outstanding environment checks. Fresh current Release archives pass identity/version/six locales/privacy/notices/architecture inspection (Mac universal); DEBUG capture switches/artwork are absent. Current iOS App Store export still exits 70 with No Accounts; previous TV/Mac exports have the same account/signing blocker. No upload. Earlier green baseline and follow-up iOS 180/181 + corrected launch suite 4/4, unresolved real-audio/HAL failures and fresh 2,414-ms startup are distinguished in docs/release/VERIFICATION.md. |
+| P9.3 | [~] | 2026-11-15 | Built and verified package/setup; waiting for NAS media copy, a limited reviewer and authenticated playback/download validation. Four original covers/twelve synthesized tracks, tags, embedded/local art, playlist and 23 checksums pass ffprobe/checksum/corruption checks. Owner deployed demo stack/Funnel and created the administrator. Agent configured Ephyrio Demo at /data/music, disabled external metadata/images and completed the wizard; external API HTTP 200/setup complete. Users page has only the owner-created administrator; no account/password changed or saved. See docs/release/media/README.md. |
+| P9.4 | [~] | 2026-11-15 | Built and verified ninety native iPhone/iPad/TV captures plus twelve promotional PNG/editable SVG exports; waiting for thirty Mac captures and owner/editorial acceptance. Six locales, RGB/no-alpha/dimensions/unique scenes, OCR, contact sheets and malformed-dimension rejection checked. Original-catalog DEBUG scenes do not ship in Release. Bad AppKit cache snapshots were discarded/exporter removed; CUA cannot obtain a Mac window. No Mac screenshot or video is claimed. Packaged kit/limits in docs/release/HANDOFF.md and STORE-ASSETS.md. |
+| P9.5 | [~] | 2026-11-15 | Prepared and validated eighteen localized platform text sets, credential-free review notes and TestFlight instructions; waiting for owner account/contact/legal declarations and distribution upload. Name/subtitle/promotion/description/keyword budgets pass; an over-budget mutation fails. No App Store Connect field, platform version, pricing, submission or TestFlight build was changed/uploaded. |
 | P9.6 | [ ] | — | Review submission, feedback and release. |
 
 ### Latest owner follow-up (2026-11-14)

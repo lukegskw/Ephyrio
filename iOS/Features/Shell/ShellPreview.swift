@@ -111,6 +111,7 @@ struct ShellPreview: View {
         if queued {
             player.play(ComponentPreviewData.tracks)
             backend.onEvent?(.timeChanged(elapsed: 94, duration: 222))
+            if StoreCaptureMode.isActive { player.pause() }
         }
         return player
     }

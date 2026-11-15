@@ -26,7 +26,13 @@ struct AppShell: View {
     @State private var loadError: String?
     @State private var loadTask: Task<Void, Never>?
     @State private var isSigningOut = false
-    @State private var showsNowPlaying = false
+    @State private var showsNowPlaying: Bool = {
+        #if DEBUG
+        return StoreCaptureMode.isActive && ["player", "queue"].contains(StoreCaptureMode.scene)
+        #else
+        return false
+        #endif
+    }()
     @State private var showsSettings = false
     @State private var coverPlaylistSource: PlaylistSource?
     @State private var homePath = NavigationPath()

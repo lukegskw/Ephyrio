@@ -58,3 +58,46 @@ The attempted new-app iPhone installation returned CoreDevice connection error 4
 was not uninstalled. The isolated simulator used for clean timing was deleted after verification. Native Mac UI
 test execution still requires the host's disabled developer automation permission; it was not changed. Mac hosted
 tests and direct silent preview inspection passed.
+
+## Original catalog and store capture follow-up
+
+The earlier table is the green baseline before capture preparation, not a claim that every later rerun passed.
+Follow-up results on 2026-11-15:
+
+| Check | Actual result |
+|---|---|
+| Native iOS/tvOS/macOS Debug builds | Passed; latest Mac-only DEBUG presenter build also passed |
+| Current Release archives | All three passed; iOS/tvOS arm64, Mac arm64+x86_64 |
+| Release archive inspection | Correct identity/version, six locales, privacy/notices; capture flags/artwork absent |
+| Current iOS distribution export | Exit 70, No Accounts/missing distribution signing; no upload |
+| Full iOS app/UI | **180/181**; one animation-test snapshot race, described below |
+| Corrected animation UI suite | **4/4 passed**; deliberate wrong Reduce Motion value fails 1/1 |
+| Core macOS | 534 tests attempted, two real-playback tests failed; nine opt-in live skipped |
+| Focused real Mac audio after closing capture simulators | Still failed; no assertion or player change |
+| Core iOS | Framework attempted 543 tests with 11 real-playback issues; HAL/AudioQueue start error **35**, FigPlayer -12864. Final xcresult reports 542 (532 passed, 1 failed, 9 skipped) after timeout/recovery; a zero-test recovery is not counted as success. |
+| Fresh normal iOS simulator launch, no debugger/fixture flags | App init 663 ms; animation 1,002–2,414 ms; no >100 ms gaps recorded |
+| Original demo package | Twelve tagged/covered audio files; all 23 package checksums pass; corruption rejected |
+| Store capture exports | **90** RGB PNGs, correct dimensions/no alpha/unique scenes; OCR and contact-sheet QA |
+| Promotional exports | **12** localized PNGs + editable SVGs, dimensions/RGB verified |
+| Store copy exports | **18** localized platform sets; field limits pass; 101-byte keyword mutation rejected |
+| Public demo setup | Owner administrator preserved; agent configured Music library and completed wizard; external API HTTP 200/setup complete |
+
+The animation test previously queried `exists`, then separately `value` after the short overlay had disappeared.
+The existing DEBUG freeze-frame flag now makes both semantic assertions mandatory. An unfrozen Reduce Motion launch
+retains the exact automatic-dismissal/navigation checks. Temporarily labelling Reduce Motion as animated failed the
+static-value assertion; production code was restored. Four launch tests pass; no second complete 181-test run is claimed.
+
+The real-audio failures remain unresolved in this session. The player sources did not change, an isolated AVPlayer
+probe also did not advance, and iOS logs expose an output-start failure. This is evidence suggesting a host audio
+problem, not proof of its cause or a substitute for rerunning those tests in a working session. No failing audio test was skipped,
+deadline increased or assertion relaxed to obtain green. Live server cases remain opt-in and were not run.
+
+Mac capture attempts initially stalled in sandbox initialization. AppKit cache snapshots omitted native sidebar
+content and were discarded; that implementation was removed. CUA later reported no window for both disposable and
+original signed previews. Strict code-signature verification passes, but no Mac screenshot is accepted. Owner help
+restoring normal window/audio availability is needed; no security settings were changed. All disposable capture
+copies/processes were cleaned up, original app registration restored, and task-owned simulators shut down.
+
+The original music has not been copied to NAS storage. The browser Users list has only the owner-created administrator;
+a least-privilege review account, scan, playlist/favorites seed and authenticated external streaming/download check
+remain pending. No account credentials, stream URLs or real server endpoint were placed in files or commits.

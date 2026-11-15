@@ -33,8 +33,8 @@ See [Apple: Add platforms](https://developer.apple.com/help/app-store-connect/cr
 
 ## Findings to address before upload
 
-1. **Localization is not implemented yet.** No string catalog was found in this audit. Translating store copy alone
-   will not translate the application. Follow [LOCALIZATION.md](LOCALIZATION.md) before final screenshots.
+1. **Localization is implemented.** Shared catalogs contain six languages with system default and a selectable
+   override. Automated validation passes; owner/native-language editorial acceptance remains. See [LOCALIZATION.md](LOCALIZATION.md).
 2. **iPad is enabled:** `TARGETED_DEVICE_FAMILY = 1,2`. Include it in distribution testing and store materials.
 3. **Mac signing:** Apple Development is currently forced for the Mac target. Keep stable development signing, but
    configure/validate an appropriate Mac App Store distribution archive instead of uploading the development build.
@@ -78,9 +78,10 @@ See [App Review Guidelines 3.1.2](https://developer.apple.com/app-store/review/g
 - [Ephyrio preliminary availability check](NAME-CHECK.md).
 - [Localized store-copy drafts](METADATA.draft.json): editable source text, not an upload payload. Subtitle/promotion/description lengths and UTF-8 keyword budgets have been checked against [Apple’s metadata fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
 
-No screenshots/videos have been exported for submission yet. Existing DEBUG fixtures can help composition with
-fictional artwork, but final captures must match the localized release UI. Initial P9.0 drafts did not change production code. The owner subsequently created the App Store record and authorized
-the Ephyrio identity change (ADR-035). No store upload, domain purchase or public page deployment is claimed.
+Localized native screenshots and twelve promotional graphics are now being exported from actual DEBUG views with
+the original demo catalog. They require artifact/owner review; Mac capture is blocked in host sandbox initialization.
+Optional videos have not been produced. See [the publication handoff](HANDOFF.md) for concrete paths and remaining
+owner actions. The Ephyrio privacy policy is approved and published. No app upload, submission or release is claimed.
 
 ## Immediate owner decisions
 
@@ -92,5 +93,6 @@ the Ephyrio identity change (ADR-035). No store upload, domain purchase or publi
   [Apple requires a trader-status assessment](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/);
   do not infer a legal status from the app being free.
 
-P9.1 localization and public links are implemented. P9.2 distribution verification is in progress; the NAS demo configuration is prepared. The remaining work is tracked in PLAN.md; functional acceptance
+P9.1 localization and public links are implemented. P9.2 distribution export needs Xcode account access; the owner
+deployed the separate NAS demo and its original catalog package is ready. The remaining work is tracked in PLAN.md; functional acceptance
 of the previous phases remains closed.

@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Export editable store copy and original, accurately labelled promotional graphics."""
+import argparse, base64, hashlib, html, json, struct, subprocess, textwrap, zipfile
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+COPY={
+ 'en-US':('Your music, within reach','An independent Jellyfin music player.'),
+ 'pt-BR':('Sua música sempre por perto','Um player independente para o Jellyfin.'),
+ 'es-ES':('Tu música, siempre a mano','Un reproductor independiente para Jellyfin.'),
+ 'de-DE':('Deine Musik, direkt zur Hand','Ein unabhängiger Musikplayer für Jellyfin.'),
+ 'fr-FR':('Votre musique à portée de main','Un lecteur indépendant pour Jellyfin.'),
+ 'it':('La tua musica a portata di mano','Un lettore indipendente per Jellyfin.'),
+}
+
+def put(path,text):path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text+'\n')
+def data_url(path):return 'data:image/png;base64,'+base64.b64encode(path.read_bytes()).decode()
+
+def metadata(source, output):
+ data=json.loads(source.read_text());name=data['current_display_name']
+ assert len(name)<=30
+ for platform in ['iOS','macOS','tvOS']:
+  for locale,values in data['localizations'].items():
+   description=values['description_common']+'\n\n'+values['platform_details'][platform]
+   assert len(values['subtitle'])<=30 and len(values['promotional_text'])<=170
+   assert len(values['keywords'].encode())<=100 and len(description)<=4000
+   fields={'name':name,'subtitle':values['subtitle'],'description':description,
+     'promotional_text':values['promotional_text'],'keywords':values['keywords'],
+     'support_url':data['support_url'],'privacy_url':data['privacy_policy_url']}
+   for field,value in fields.items():put(output/platform/locale/(field+'.txt'),value)
+ put(output/'README.txt','''Ephyrio 1.0 — editable App Store Connect copy
+
+Folders contain plain-text fields for manual entry, not an API upload payload.
+One app record, three platform versions; CarPlay belongs to iOS. English, Portuguese (Brazil),
+Spanish (Spain), German, French and Italian are provided. App category: Music. Initial price: Free.
+Descriptions name only shipped features; downloads are described only in the iOS version.
+Name/subtitle/promotion/description/UTF-8 keyword limits are validated by the exporter.
+
+Owner decisions still required in App Store Connect: legal copyright owner, private App Review
+contact, feedback contact for TestFlight, territories, trader/account declarations, content rights,
+age rating and the final App Privacy assessment. No values for these are guessed here.
+The public Marketing URL can be omitted; the chosen Support and Privacy URLs are included.
+Review credentials and the real demo endpoint belong only in private App Review fields.
+No store record, submission, pricing or account was modified by generating these files.''')
+ put(output/'review-notes-template.txt','''Ephyrio is an independent Jellyfin music client, not a music subscription or hosting service.
+Version 1.0 is free and contains no in-app purchases. It requires a user-supplied Jellyfin account.
+
+Sign-in required: Yes. Supply the dedicated reviewer username/password in the private fields.
+Demo server URL: ENTER ONLY IN THE PRIVATE APP REVIEW NOTES; no VPN is required.
+
+On first launch enter the supplied demo server URL, continue and choose password sign-in.
+Enter the review account credentials. Quick Connect is optional; it is not required for review.
+Search Nova Reyes, open Glass Tides, and play Low Tide. The demo uses original instrumental
+recordings and artwork with fictional artist metadata. It is separate from the developer's private library.
+Home, Library, Search, Favorites, playlists and the queue are available on all three platforms.
+On iPhone/iPad, use a track/album/playlist menu to download, then open Downloads for offline playback.
+CarPlay is included in the iOS app. Voice playback uses Siri media intents and the user's server library.
+Mac and Apple TV cache metadata/artwork and stream audio; they do not provide audio downloads.
+The app does not create accounts or sell digital content. Sign-out removes its stored authentication.
+
+HTTP support is retained for local, user-entered Jellyfin servers; onboarding warns before unencrypted use.
+The supplied review endpoint uses HTTPS. The demo backend will remain active throughout review.
+
+Before submission, verify every instruction against the actual TestFlight build and populate the private
+server/account/contact fields. This template contains no working login or private endpoint.''')
+ put(output/'testflight-what-to-test.txt','''Connect to the dedicated public demo server using password sign-in, with VPN disabled.
+Confirm Home shows four albums, search Nova Reyes and play Low Tide; pause/resume, seek and skip.
+Favorite/unfavorite a song and verify the change in Jellyfin and another signed-in device.
+Create/edit a playlist and reorder the playback queue. Relaunch and resume the paused queue.
+On iPhone/iPad download Glass Tides, enable airplane mode and play from Downloads; remove it afterwards.
+On real CarPlay verify Library A–Z, limited/unlimited lists, Search restrictions and Siri artist playback.
+On Mac check keyboard/media controls, drag-and-drop and closing/reopening the window during playback.
+On Apple TV check remote focus, Settings return to tabs, seek, queue and account sign-out.
+On each device verify system language, manual override, relaunch persistence, Support, Privacy and Licenses.
+Do not use a private personal library when attaching public screenshots or feedback.''')
+ print('Exported',18,'localized platform copy sets.',flush=True)
+
+def graphics(output, screenshots):
+ logo=ROOT/'docs/design/logo/ephyrio-mark.svg'
+ mark='data:image/svg+xml;base64,'+base64.b64encode(logo.read_bytes()).decode()
+ cards=[]
+ for locale,(headline,subtitle) in COPY.items():
+  for width,height in [(1920,1080),(1080,1080)]:
+   square=width==height
+   size='square' if square else 'landscape';path=output/locale/size
+   lines=textwrap.wrap(headline,24 if square else 30)
+   title=''.join(f'<tspan x="80" dy="{0 if i==0 else 76}">{html.escape(s)}</tspan>' for i,s in enumerate(lines))
+   art_x=690 if square else 1435;art_y=350 if square else 150;art_w=300 if square else 365
+   shot=data_url(screenshots/'iPhone'/locale/'03-player.png')
+   svg=f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
+<rect width="100%" height="100%" fill="#0d100e"/>
+<circle cx="{width-120}" cy="{height//2}" r="530" fill="none" stroke="#28302b" stroke-width="2"/>
+<circle cx="{width-120}" cy="{height//2}" r="400" fill="none" stroke="#28302b" stroke-width="2"/>
+<image href="{mark}" x="70" y="65" width="105" height="105"/>
+<g fill="#f3f5f3" font-family="system-ui,Helvetica,sans-serif">
+<text x="195" y="140" font-size="72" font-weight="700">Ephyrio</text>
+<text x="80" y="{285 if square else 375}" font-size="{60 if square else 76}" font-weight="700">{title}</text>
+<text x="80" y="{470 if square else 600}" font-size="{22 if square else 30}" fill="#aab7ae">{html.escape(subtitle)}</text>
+<text x="80" y="1000" font-size="{23 if square else 32}">iPhone · iPad · Mac · Apple TV</text>
+</g><rect x="80" y="{510 if square else 650}" width="110" height="5" rx="2" fill="#2bb673"/>
+<image href="{shot}" x="{art_x}" y="{art_y}" width="{art_w}" height="{art_w*2622/1206:.2f}"/>
+</svg>'''
+   put(path.with_suffix('.svg'),svg)
+   subprocess.run(['rsvg-convert','-o',str(path.with_suffix('.png')),str(path.with_suffix('.svg'))],check=True)
+   subprocess.run(['magick',str(path.with_suffix('.png')),'-alpha','off','-define','png:color-type=2',str(path.with_suffix('.png'))],check=True)
+   png=path.with_suffix('.png');raw=png.read_bytes();assert struct.unpack('>II',raw[16:24])==(width,height) and raw[25]==2
+   cards.append(f'<a href="{locale}/{size}.png"><img src="{locale}/{size}.png"><span>{locale} / {size}</span></a>')
+ put(output/'index.html','<!doctype html><meta charset="utf-8"><title>Ephyrio promotional drafts</title><style>body{font:16px system-ui;background:#0d100e;color:white;margin:32px}main{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}img{width:100%}a{color:white}span{display:block}</style><h1>Promotional drafts — owner review</h1><p>Original identity and real iPhone UI. These are social graphics, not App Store screenshot slots.</p><main>'+''.join(cards)+'</main>')
+ print('Rendered',len(cards),'promotional PNGs and editable SVGs.',flush=True)
+
+def package(output):
+ manifest=json.loads((output/'screenshots/manifest.json').read_text())
+ count=len(manifest['files'])
+ readme=f'''Ephyrio 1.0 — store preparation draft
+
+Includes {count} verified RGB native screenshots, twelve promotional PNGs with editable SVGs,
+and eighteen localized platform text sets. Open screenshots/index.html and promotional/index.html.
+Languages: English, Portuguese (Brazil), Spanish, German, French and Italian.
+
+Mac screenshots are pending a working desktop/sandbox session. Optional preview videos are not included.
+The app has not been uploaded or submitted. Distribution export still requires the owner's Xcode account.
+See docs/release/HANDOFF.md for NAS setup, signing, owner declarations and TestFlight checks.
+Original demo audio is delivered separately as Ephyrio-Demo-Catalog.zip.
+No private endpoint, authentication credential or signing artifact belongs in this package.
+'''
+ put(output/'STORE-KIT-README.txt',readme)
+ entries=[(output/'STORE-KIT-README.txt',Path('README.txt'))]
+ for folder in ['metadata','screenshots','promotional']:
+  entries += [(p,p.relative_to(output)) for p in sorted((output/folder).rglob('*')) if p.is_file()]
+ entries += [(p,p.relative_to(ROOT)) for p in sorted((ROOT/'docs/release').rglob('*')) if p.is_file()]
+ archive=output/'Ephyrio-Store-Kit-Draft.zip'
+ sums=''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+target.as_posix()+'\n' for p,target in entries)
+ with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
+  for p,target in entries:z.write(p,target)
+  z.writestr('SHA256SUMS',sums)
+ with zipfile.ZipFile(archive) as z:assert z.testzip() is None
+ print('Packaged',len(entries),'files:',archive,flush=True)
+
+if __name__=='__main__':
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,default=ROOT/'docs/release/METADATA.draft.json');p.add_argument('--output',type=Path,default=ROOT/'build/release-materials');p.add_argument('--graphics',action='store_true');p.add_argument('--package',action='store_true');a=p.parse_args()
+ metadata(a.source,a.output/'metadata')
+ if a.graphics:graphics(a.output/'promotional',a.output/'screenshots')
+ if a.package:package(a.output)

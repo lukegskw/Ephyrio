@@ -14,7 +14,16 @@ final class PreviewDownloadTransport: DownloadTransport, @unchecked Sendable {
         callback?(.progress(attempt, received: 25, expected: 100))
         guard finishes else { return }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        do { try Data([1, 2, 3]).write(to: file); callback?(.staged(attempt, file, bytes: 3)) }
+        do {
+            if let id = request.url?.pathComponents.dropFirst(2).first, let source = StoreCaptureMode.audio(id) {
+                try FileManager.default.copyItem(at: source, to: file)
+                let size = (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value ?? 0
+                callback?(.staged(attempt, file, bytes: size))
+            } else {
+                try Data([1, 2, 3]).write(to: file)
+                callback?(.staged(attempt, file, bytes: 3))
+            }
+        }
         catch { callback?(.failed(attempt, unauthorized: false)) }
     }
     func cancel(_ attempt: UUID) {}

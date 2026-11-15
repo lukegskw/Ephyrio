@@ -3,7 +3,13 @@ import JellyCore
 
 struct TVNowPlayingView: View {
     let context: TVContext
-    @State private var showsQueue = false
+    @State private var showsQueue: Bool = {
+        #if DEBUG
+        return StoreCaptureMode.isActive && StoreCaptureMode.scene == "queue"
+        #else
+        return false
+        #endif
+    }()
     @State private var favoritePending = false
     @State private var favoriteFailed = false
     @FocusState private var focus: Control?

@@ -10,7 +10,7 @@ enum SearchPreviewData {
         let arguments = ProcessInfo.processInfo.arguments
         let store = InMemoryRecentSearches(arguments.contains("--search-recents") ? ["Ember", "Nova"] : [])
         let tracks = ComponentPreviewData.tracks, albums = ComponentPreviewData.albums, artists = ComponentPreviewData.artists
-        return SearchModel(store: store) { term in
+        let model = SearchModel(store: store) { term in
             try await Task.sleep(for: .milliseconds(120))
             func hit(_ text: String) -> Bool { text.localizedCaseInsensitiveContains(term) }
             return SearchResults(
@@ -20,6 +20,8 @@ enum SearchPreviewData {
                 playlists: [Playlist(id: "pl-nova", name: "Nova Favorites", trackCount: 12),
                             Playlist(id: "pl-night", name: "Late Night Drive", trackCount: 20)].filter { hit($0.name) })
         }
+        if StoreCaptureMode.isActive && StoreCaptureMode.scene == "search" { model.setQuery("Nova"); model.submit() }
+        return model
     }
 }
 #endif

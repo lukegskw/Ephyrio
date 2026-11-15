@@ -71,7 +71,15 @@ struct MacAppShell: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init(context: MacLibraryContext) {
-        _workspace = State(initialValue: MacWorkspace(context: context))
+        let workspace = MacWorkspace(context: context)
+        #if DEBUG
+        if StoreCaptureMode.isActive {
+            workspace.selection = MacDestination(rawValue: StoreCaptureMode.scene) ?? .home
+            workspace.showsQueue = StoreCaptureMode.scene == "queue"
+            workspace.showsExpanded = StoreCaptureMode.scene == "player"
+        }
+        #endif
+        _workspace = State(initialValue: workspace)
     }
 
     var body: some View {

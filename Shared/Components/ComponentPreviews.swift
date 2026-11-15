@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Fictional local content. Preview artwork is drawn in SwiftUI; production artwork always comes from Jellyfin.
 @MainActor
 enum ComponentPreviewData {
-    static let albums: [Album] = [
+    private static let baseAlbums: [Album] = [
         Album(id: "glass-tides", title: "Glass Tides", artistName: "Nova Reyes", year: 2024,
               isFavorite: true, image: ImageRef(itemID: "glass-tides")),
         Album(id: "ember-hours", title: "Ember Hours", artistName: "The Parallels", year: 2022,
@@ -16,12 +16,22 @@ enum ComponentPreviewData {
         Album(id: "fieldnotes", title: "Fieldnotes from the Northern Coast", artistName: "Mira Vale",
               image: ImageRef(itemID: "fieldnotes"))
     ]
-    static let artists: [Artist] = [
+    private static let baseArtists: [Artist] = [
         Artist(id: "nova", name: "Nova Reyes", image: ImageRef(itemID: "nova")),
         Artist(id: "parallels", name: "The Parallels"),
         Artist(id: "mira", name: "Mira Vale", image: ImageRef(itemID: "mira"))
     ]
-    static let tracks: [Track] = [
+    static var albums: [Album] {
+        guard StoreCaptureMode.isActive else { return baseAlbums }
+        return baseAlbums.map { Album(id: $0.id, title: $0.title, artistName: $0.artistName, year: $0.year,
+                                      isFavorite: $0.isFavorite, image: ImageRef(itemID: $0.id)) }
+    }
+    static var artists: [Artist] {
+        guard StoreCaptureMode.isActive else { return baseArtists }
+        return baseArtists.map { Artist(id: $0.id, name: $0.name, image: ImageRef(itemID: $0.id)) }
+    }
+
+    private static let baseTracks: [Track] = [
         Track(id: "low-tide", title: "Low Tide", artistName: "Nova Reyes", trackNumber: 1, duration: 222,
               image: ImageRef(itemID: "glass-tides")),
         Track(id: "glass-tides", title: "Glass Tides", artistName: "Nova Reyes", trackNumber: 2,
@@ -29,8 +39,19 @@ enum ComponentPreviewData {
         Track(id: "harbor", title: "Harbor Lights over the Northern Coast", artistName: "Nova Reyes & Mira Vale",
               trackNumber: 3, duration: 195)
     ]
+    static var tracks: [Track] {
+        guard StoreCaptureMode.isActive else { return baseTracks }
+        return baseTracks.map {
+            Track(id: $0.id, title: $0.title, artistName: "Nova Reyes",
+                  artists: [EntityRef(id: "nova", name: "Nova Reyes")],
+                  album: EntityRef(id: "glass-tides", name: "Glass Tides"), trackNumber: $0.trackNumber,
+                  duration: $0.duration, year: 2024, container: $0.id == "low-tide" ? "flac" : "m4a",
+                  isFavorite: $0.isFavorite, image: ImageRef(itemID: "glass-tides"))
+        }
+    }
 
     static let artwork = ArtworkImageStore { image, _ in
+        if let bytes = StoreCaptureMode.artwork(image.itemID) { return bytes }
         let gold = image.itemID == "ember-hours"
         let renderer = ImageRenderer(content:
             ZStack {

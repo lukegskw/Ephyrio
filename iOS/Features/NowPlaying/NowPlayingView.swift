@@ -14,7 +14,13 @@ struct NowPlayingView: View {
 
     @Environment(\.artworkStore) private var store
     @State private var wash: Color?
-    @State private var showsQueue = false
+    @State private var showsQueue: Bool = {
+        #if DEBUG
+        return StoreCaptureMode.isActive && StoreCaptureMode.scene == "queue"
+        #else
+        return false
+        #endif
+    }()
 
     var body: some View {
         VStack(spacing: 0) {
