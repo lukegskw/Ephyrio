@@ -31,8 +31,12 @@ private actor RetryReportSender: PlaybackReportSending {
 }
 private actor HeldReportSender: PlaybackReportSending {
     var gate: CheckedContinuation<Void, Never>?
-    func send(_ report: PlaybackReport) async { await withCheckedContinuation { gate = $0 } }
-    func finish() { gate?.resume(); gate = nil }
+    private var released = false
+    var waiting: Bool { gate != nil }
+    func send(_ report: PlaybackReport) async {
+        if !released { await withCheckedContinuation { gate = $0 } }
+    }
+    func finish() { released = true; gate?.resume(); gate = nil }
 }
 @MainActor @Suite struct ResilienceTests {
     private func requester(_ host: String, script: StatusScript, retry: RetryPolicy, retryAfter: String? = nil) -> AuthenticatedRequester {
@@ -90,14 +94,29 @@ private actor HeldReportSender: PlaybackReportSending {
         reporter.stop()
     }
     @Test func aSlowReportCannotHoldSignOutIndefinitelyAndLateBarrierIsSafe() async {
-        let sender = HeldReportSender(); let backend = FakeBackend()
+        let sender = HeldReportSender(), timeoutGate = DownloadBackoffGate(), delays = RetryDelays()
+        let backend = FakeBackend()
         let player = PlayerEngine(backend: backend) { _ in URL(string: "https://audio.invalid") }
-        let reporter = PlaybackReporter(engine: player, sender: { sender })
+        let reporter = PlaybackReporter(engine: player, deadlineSleep: { duration in
+            await delays.append(duration); await timeoutGate.wait()
+        }, sender: { sender })
         player.play([Track(id: "a", title: "Song", artistName: "Artist")])
-        let start = ContinuousClock.now
-        await reporter.flush(timeout: .milliseconds(10))
-        #expect(start.duration(to: .now) < .seconds(1))
-        await sender.finish(); await reporter.flush(); reporter.stop()
+        var completed = false
+        let flush = Task { await reporter.flush(timeout: .milliseconds(10)); completed = true }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while ContinuousClock.now < deadline {
+            let sending = await sender.waiting, sleeping = await timeoutGate.waiting
+            if sending && sleeping { break }
+            await Task.yield()
+        }
+        #expect(await sender.waiting)
+        #expect(await delays.values == [.milliseconds(10)])
+        #expect(!completed)
+        await timeoutGate.finish()
+        while !completed, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(completed, "The timeout must release sign-out while the network report is still held")
+        #expect(await sender.waiting)
+        await sender.finish(); await flush.value; await reporter.flush(); reporter.stop()
     }
     @Test func noticesKeepCredentialsOutOfMessagesAndExposeOneExplicitRetry() async {
         let center = NoticeCenter(); var retries = 0

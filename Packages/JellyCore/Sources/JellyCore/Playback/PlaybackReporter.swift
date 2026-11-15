@@ -39,6 +39,7 @@ public final class PlaybackReporter {
 
     private let engine: PlayerEngine
     private let progressInterval: Duration
+    private let deadlineSleep: @Sendable (Duration) async throws -> Void
     private let now: @MainActor () -> Date
     private let playMethod: @MainActor (Track) -> ReportedPlayMethod
     private let sender: @MainActor () -> PlaybackReportSending?
@@ -58,11 +59,13 @@ public final class PlaybackReporter {
         now: @escaping @MainActor () -> Date = { Date() },
         playMethod: @escaping @MainActor (Track) -> ReportedPlayMethod = { _ in .directPlay },
         retry: RetryPolicy = .standard,
+        deadlineSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         deliveryFailed: @escaping @MainActor (any PlaybackReportSending) -> Void = { _ in },
         sender: @escaping @MainActor () -> PlaybackReportSending?
     ) {
         self.engine = engine
         self.progressInterval = progressInterval
+        self.deadlineSleep = deadlineSleep
         self.now = now
         self.playMethod = playMethod
         self.sender = sender
@@ -90,7 +93,10 @@ public final class PlaybackReporter {
         sync()   // pick up what the engine just did (for example a stop) that the observer has not seen yet
         await withCheckedContinuation { continuation in
             let waiter = FlushWaiter(continuation)
-            if let timeout { waiter.deadline = Task { try? await Task.sleep(for: timeout); if !Task.isCancelled { waiter.finish() } } }
+            if let timeout {
+                let sleep = deadlineSleep
+                waiter.deadline = Task { try? await sleep(timeout); if !Task.isCancelled { waiter.finish() } }
+            }
             if case .terminated = queue.yield(.barrier(waiter)) { waiter.finish() }
         }
     }
