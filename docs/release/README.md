@@ -11,7 +11,7 @@ The first version will be free; an optional subscription for future advanced fea
 | 1. Product identity | Check candidate names and prepare the final display name, icon exports and copy. | Choose the public name after reviewing the findings. |
 | 2. Localization | Translate the app and store materials; implement system default plus a selectable language; check layouts. | Review terminology and help obtain native-language editorial checks. |
 | 3. Distribution audit | Configure and validate Release signing, privacy resources, notices, version/build and archives. | Complete Apple account agreements and declarations that require the Account Holder. |
-| 4. Public information | Prepare privacy and App Review instructions; use the owner-selected existing support page. | Supply an applicable privacy-policy URL and review-only, externally reachable demo server. |
+| 4. Public information | Prepare privacy and App Review instructions; use the owner-selected existing support page. | The approved policy is published; deploy the prepared review-only demo server and provide private reviewer access. |
 | 5. Store materials | Capture the localized app; compose screenshots, promotional graphics and optional videos. | Review the concrete exported materials and approve the demo catalog's media rights. |
 | 6. App Store Connect | Prepare the app/platform records, localized metadata and uploaded builds. | Sign in/complete 2FA when needed; confirm territories, contact details and account declarations. |
 | 7. TestFlight | Prepare a focused distribution-build checklist and process feedback. | Test installed store-signed builds on iPhone/iPad, Mac, TV and real CarPlay. |
