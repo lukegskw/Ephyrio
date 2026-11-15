@@ -53,7 +53,6 @@ struct MacRootView: View {
 
 struct MacAppShell: View {
     @State private var workspace: MacWorkspace
-    @FocusState private var contentFocused: Bool
     @SceneStorage("mac.window.v1") private var savedWindow = ""
     @State private var visibility: NavigationSplitViewVisibility = .all
     @State private var didRestore = false
@@ -139,9 +138,7 @@ struct MacAppShell: View {
     }
     private var focusedLayout: some View {
         observedLayout
-            .focusable(interactions: .edit).focusEffectDisabled().focused($contentFocused)
-            .defaultFocus($contentFocused, true).focusedSceneValue(\.macWorkspace, workspace)
-            .onKeyPress(.space, phases: .down) { press in workspace.handleSpace(modifiers: press.modifiers) ? .handled : .ignored }
+            .focusedSceneValue(\.macWorkspace, workspace)
             .background(MacCommandWindowBridge(workspace: workspace).frame(width: 0, height: 0))
             .onAppear(perform: restoreWindow)
             .onDisappear {

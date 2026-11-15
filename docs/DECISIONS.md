@@ -1099,3 +1099,17 @@ Prepare the staged file using the requested container before validation, preserv
 The manager regression uses actual WAV bytes and the default validator; it failed before the fix and now passes.
 Distinguish unreadable audio from file-writing failure; only an actual out-of-space error should mention storage.
 Physical download/background/offline acceptance remains pending. No account/download data is deleted to apply this fix.
+
+### P8.4 window focus and process lifetime correction (2026-11-15)
+
+The owner's paused process contains thousands of recursive NSHostingView/FocusNavigator frames. An isolated silent
+copy of the previous build also exits with SIGSEGV. Do not make the entire NavigationSplitView a default focus target.
+Use a window-scoped key monitor for unmodified Space instead; native text editors and other windows keep their input.
+Only Sendable key data crosses the main-actor boundary, never NSEvent. The monitor is removed on window detachment
+or view destruction. Native item focus and Command-F remain intact. Explicitly keep the app alive after its last
+window closes; normal Quit pauses/persists the queue and clears remote/Now Playing services.
+
+Hosted tests cover hosting focus negotiation, retained player state, window identity, modifiers and native field
+editing. This host cannot activate a real key window; dispatch and close/reopen assertions belong to the native UI
+suite instead of treating a fixture as real desktop activation. Developer mode remains disabled. Separate silent
+app runs provide direct launch evidence; real-server audio/media controls still require owner acceptance.

@@ -114,12 +114,39 @@ struct MacCommandWindowBridge: NSViewRepresentable {
 
     final class CommandWindowView: NSView {
         weak var workspace: MacWorkspace?
+        struct Key: Sendable {
+            let windowNumber: Int
+            let code: UInt16
+            let modifiers: UInt
+            init(_ event: NSEvent) {
+                windowNumber = event.windowNumber; code = event.keyCode; modifiers = event.modifierFlags.rawValue
+            }
+        }
+        private struct MonitorToken: @unchecked Sendable { let value: Any }
+        private var monitor: MonitorToken?
         init(workspace: MacWorkspace) { self.workspace = workspace; super.init(frame: .zero) }
         required init?(coder: NSCoder) { nil }
+        deinit {
+            if let monitor { Task { @MainActor in NSEvent.removeMonitor(monitor.value) } }
+        }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor.value); self.monitor = nil }
             guard let window else { return }
             workspace?.bringWindowToFront = { [weak window] in window?.makeKeyAndOrderFront(nil) }
+            if let token = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { @Sendable [weak self] event in
+                let key = Key(event)
+                let handled = MainActor.assumeIsolated { self?.handleKey(key) ?? false }
+                return handled ? nil : event
+            }) { monitor = MonitorToken(value: token) }
+        }
+        /// A window-scoped event avoids making the entire split view a focus target, which recurses in SwiftUI.
+        func handleKey(_ key: Key) -> Bool {
+            guard let window, key.windowNumber == window.windowNumber, window.isKeyWindow, key.code == 49,
+                  NSEvent.ModifierFlags(rawValue: key.modifiers).intersection([.command, .control, .option, .shift]).isEmpty,
+                  !(window.firstResponder is NSTextView), !(window.firstResponder is NSTextField),
+                  workspace?.handleSpace(modifiers: []) == true else { return false }
+            return true
         }
     }
 }

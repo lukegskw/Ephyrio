@@ -131,9 +131,32 @@ import XCTest
         XCTAssertEqual(search.value as? String, "Nova Reyes")
         XCTAssertEqual(app.staticTexts["mac.player.state"].label, "Paused 0:00")
         destination("home", in: app).click()
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["mac.player.state"].wait(for: \.label, toEqual: "Playing 0:00", timeout: 3))
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["mac.player.state"].wait(for: \.label, toEqual: "Paused 0:00", timeout: 3))
         app.typeKey(.rightArrow, modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["mac.player.title"].wait(for: \.label, toEqual: "Glass Tides", timeout: 3))
         app.typeKey(.leftArrow, modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["mac.player.title"].wait(for: \.label, toEqual: "Low Tide", timeout: 3))
+    }
+
+    func testClosingAndReopeningTheWindowKeepsPlaybackAndControls() {
+        let app = launch()
+        defer { attach(app) }
+        app.buttons["mac.player.playPause"].click()
+        XCTAssertTrue(app.staticTexts["mac.player.state"].wait(for: \.label, toEqual: "Playing 0:00", timeout: 3))
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.windows.firstMatch.waitForNonExistence(timeout: 3))
+        XCTAssertNotEqual(app.state, .notRunning)
+        app.typeKey("f", modifierFlags: .command)
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["mac.player.state"].wait(for: \.label, toEqual: "Playing 0:00", timeout: 3))
+        app.typeKey(.space, modifierFlags: [])
+        // Search owns text input after Command-F, so the same player must remain playing.
+        XCTAssertEqual(app.staticTexts["mac.player.state"].label, "Playing 0:00")
+        destination("home", in: app).click()
+        app.buttons["mac.player.playPause"].click()
+        XCTAssertTrue(app.staticTexts["mac.player.state"].wait(for: \.label, toEqual: "Paused 0:00", timeout: 3))
     }
 }
