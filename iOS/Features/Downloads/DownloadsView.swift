@@ -9,13 +9,14 @@ struct DownloadsView: View {
     @AppStorage("downloads.allowsCellular") private var allowsCellular = false
 
     var body: some View {
+        let available = manager.availability
         List {
             Section {
                 Toggle("Download using cellular", isOn: $allowsCellular)
                     .accessibilityIdentifier("downloads.cellular")
                 Text(ByteCountFormatter.string(fromByteCount: manager.storedBytes, countStyle: .file) + " downloaded")
                     .font(.footnote).foregroundStyle(Theme.muted)
-                if !manager.readyTracks.isEmpty {
+                if !available.tracks.isEmpty {
                     Button("Play downloaded music", systemImage: "play.fill") {
                         play(.tracks(manager.readyTracks, startingAt: 0, shuffled: false))
                     }.accessibilityIdentifier("downloads.playAll")
@@ -28,17 +29,17 @@ struct DownloadsView: View {
             if !manager.collections.isEmpty {
                 Section("Albums and playlists") {
                     ForEach(manager.collections) { collection in
-                        let available = collection.tracks.filter { manager.localURL(for: $0) != nil }
+                        let collectionTracks = collection.tracks.filter { available.trackIDs.contains($0.id) }
                         NavigationLink {
-                            List(Array(available.enumerated()), id: \.offset) { index, track in
-                                Button { play(.tracks(available, startingAt: index, shuffled: false)) } label: {
+                            List(Array(collectionTracks.enumerated()), id: \.offset) { index, track in
+                                Button { play(.tracks(collectionTracks, startingAt: index, shuffled: false)) } label: {
                                     TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id, isPlaying: player.isPlaying)
                                 }.buttonStyle(.plain).trackMenu(track)
                             }.navigationTitle(collection.title)
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(collection.title)
-                                Text("\(available.count) of \(collection.tracks.count) tracks available offline").font(.caption).foregroundStyle(Theme.muted)
+                                Text("\(collectionTracks.count) of \(collection.tracks.count) tracks available offline").font(.caption).foregroundStyle(Theme.muted)
                             }
                         }
                         .contextMenu {
@@ -56,14 +57,15 @@ struct DownloadsView: View {
                     Text("Download music from a song, album or playlist menu.").foregroundStyle(Theme.muted)
                 }
                 ForEach(manager.records) { record in
+                    let isAvailable = available.trackIDs.contains(record.track.id)
                     VStack(alignment: .leading, spacing: 8) {
                         Button {
-                            guard manager.localURL(for: record.track) != nil,
-                                  let index = manager.readyTracks.firstIndex(where: { $0.id == record.track.id }) else { return }
-                            play(.tracks(manager.readyTracks, startingAt: index, shuffled: false))
+                            let ready = manager.readyTracks
+                            guard let index = ready.firstIndex(where: { $0.id == record.track.id }) else { return }
+                            play(.tracks(ready, startingAt: index, shuffled: false))
                         } label: {
                             TrackRow(track: record.track, isCurrent: player.currentTrack?.id == record.track.id, isPlaying: player.isPlaying)
-                        }.buttonStyle(.plain).disabled(manager.localURL(for: record.track) == nil)
+                        }.buttonStyle(.plain).disabled(!isAvailable)
                         switch record.state {
                         case .queued, .downloading:
                             if let progress = record.progress { ProgressView(value: progress).accessibilityLabel("Download of \(record.track.title)") }
@@ -78,10 +80,10 @@ struct DownloadsView: View {
                             Button("Retry") { manager.retry(record.id) }.buttonStyle(.borderless)
                                 .accessibilityLabel("Retry download of \(record.track.title)").accessibilityIdentifier("downloads.retry.\(record.track.id)")
                         case .complete:
-                            Label(manager.localURL(for: record.track) == nil ? "File missing — download again" : "Available offline",
-                                  systemImage: manager.localURL(for: record.track) == nil ? "exclamationmark.circle" : "checkmark.circle")
+                            Label(isAvailable ? "Available offline" : "File missing — download again",
+                                  systemImage: isAvailable ? "checkmark.circle" : "exclamationmark.circle")
                                 .font(.caption).foregroundStyle(Theme.muted)
-                            if manager.localURL(for: record.track) == nil { Button("Download again") { manager.retry(record.id) } }
+                            if !isAvailable { Button("Download again") { manager.retry(record.id) } }
                         }
                     }.swipeActions { Button("Remove", role: .destructive) { manager.remove(record.id) } }
                         .accessibilityElement(children: .contain)
@@ -98,6 +100,7 @@ struct DownloadsView: View {
             Button("Remove downloads", role: .destructive) { manager.removeAll() }
         }
         .onAppear { manager.allowsCellular = allowsCellular }
+        .task { await manager.refreshAvailability() }
         .onChange(of: allowsCellular) { _, value in manager.allowsCellular = value }
     }
 }

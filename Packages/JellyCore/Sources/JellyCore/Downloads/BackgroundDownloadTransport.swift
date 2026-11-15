@@ -1,10 +1,21 @@
 import Foundation
 
+/// Coalesce delegate progress before it reaches the main actor; completion and failure are never delayed.
+struct DownloadProgressThrottle {
+    private var last: [UUID: TimeInterval] = [:]
+    mutating func accepts(_ attempt: UUID, at time: TimeInterval) -> Bool {
+        if let previous = last[attempt], time - previous < 0.2 { return false }
+        last[attempt] = time; return true
+    }
+    mutating func finish(_ attempt: UUID) { last[attempt] = nil }
+}
+
 /// URLSession delegates are nonisolated. Move temporary files before returning from the delegate callback.
 public final class BackgroundDownloadTransport: NSObject, DownloadTransport, URLSessionDownloadDelegate, @unchecked Sendable {
     public static let identifier = "com.gigliodev.jellybeat.audio-downloads.v1"
     private let lock = NSLock()
     private var callback: (@Sendable (DownloadEvent) -> Void)?
+    private var progress = DownloadProgressThrottle()
     private let incoming: URL
     private var sessionStorage: URLSession!
 
@@ -51,10 +62,12 @@ public final class BackgroundDownloadTransport: NSObject, DownloadTransport, URL
     public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                            totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
         guard let id = downloadTask.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
+        guard lock.withLock({ progress.accepts(id, at: ProcessInfo.processInfo.systemUptime) }) else { return }
         emit(.progress(id, received: totalBytesWritten, expected: totalBytesExpectedToWrite))
     }
     public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         guard let id = downloadTask.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
+        lock.withLock { progress.finish(id) }
         let response = downloadTask.response as? HTTPURLResponse
         let mime = response?.mimeType?.lowercased() ?? ""
         guard let response, (200..<300).contains(response.statusCode), !mime.contains("json"), !mime.contains("html"), !mime.contains("mpegurl"),
@@ -75,7 +88,9 @@ public final class BackgroundDownloadTransport: NSObject, DownloadTransport, URL
         } catch { emit(.failed(id, unauthorized: false)) }
     }
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        guard error != nil, let id = task.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
+        guard let id = task.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
+        lock.withLock { progress.finish(id) }
+        guard error != nil else { return }
         emit(.failed(id, unauthorized: (task.response as? HTTPURLResponse)?.statusCode == 401, retryable: error.map(RetryPolicy.isTransient) ?? false))
     }
     public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) { emit(.finishedBackgroundEvents) }

@@ -17,6 +17,18 @@ final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
 }
 
 @MainActor @Suite struct DownloadTests {
+    @Test func progressFloodsAreCoalescedPerAttemptWithoutDelayingCompletion() {
+        var throttle = DownloadProgressThrottle()
+        let first = UUID(), second = UUID()
+        #expect((0..<1_000).filter { _ in throttle.accepts(first, at: 10) }.count == 1)
+        let independent = throttle.accepts(second, at: 10)
+        let tooSoon = throttle.accepts(first, at: 10.19)
+        let next = throttle.accepts(first, at: 10.21)
+        #expect(independent && !tooSoon && next)
+        throttle.finish(first)
+        let restarted = throttle.accepts(first, at: 10.21)
+        #expect(restarted)
+    }
     @Test func realAudioFromAnExtensionlessDownloadIsValidatedAndInstalled() async throws {
         let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
         let transport = TestDownloadTransport()
@@ -107,9 +119,18 @@ final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
         let restored = DownloadManager(store: store, transport: TestDownloadTransport(), validate: { _ in true })
         await restored.activate(session(), client: client)
         #expect(restored.readyTracks == [track] && restored.storedBytes == 3)
+        #expect(restored.availability == DownloadAvailability(tracks: [track], bytes: 3))
+        let pending = Track(id: "pending", title: "Another song", artistName: "Artist")
+        restored.enqueue([pending])
+        // Rendering availability is independent of hot progress records.
+        #expect(restored.availability == DownloadAvailability(tracks: [track], bytes: 3))
         try FileManager.default.removeItem(at: local)
         #expect(restored.localURL(for: track) == nil && restored.readyTracks.isEmpty)
+        await restored.refreshAvailability()
+        #expect(restored.availability.tracks.isEmpty && restored.storedBytes == 0)
         restored.enqueue([track]); #expect(restored.records[0].state == .downloading)
+        await restored.activate(session("other"), client: client)
+        #expect(restored.availability == DownloadAvailability())
     }
     @Test func unplayableFilesAndForeignFilenamesAreNeverPublished() async throws {
         let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }

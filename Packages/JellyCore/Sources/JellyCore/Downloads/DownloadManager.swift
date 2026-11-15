@@ -4,6 +4,7 @@ import Observation
 @MainActor @Observable public final class DownloadManager {
     public private(set) var records: [DownloadRecord] = []
     public private(set) var collections: [DownloadCollection] = []
+    public private(set) var availability = DownloadAvailability()
     public private(set) var isRestoring = true
     public private(set) var issue: String?
     public var allowsCellular = false {
@@ -32,6 +33,8 @@ import Observation
     @ObservationIgnored private var account: UserSession?
     @ObservationIgnored private var client: ClientInfo?
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var availableIDs: Set<String> = []
+    @ObservationIgnored private var availabilityRevision = 0
     @ObservationIgnored private var completion: (() -> Void)?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
     @ObservationIgnored private var pendingEvents: [DownloadEvent] = []
@@ -79,10 +82,12 @@ import Observation
         do {
             let saved = try await Task.detached {
                 let manifest = try store.load(key)
-                return (manifest, store.recoveryEvents(manifest.records, scope: key))
+                let available = Set(manifest.records.compactMap { store.file($0, scope: key) == nil ? nil : $0.track.id })
+                return (manifest, store.recoveryEvents(manifest.records, scope: key), available)
             }.value
             guard generation == current else { return }
             records = saved.0.records; collections = saved.0.collections; manifestReadable = true
+            availableIDs = saved.2
             buffered += saved.1
         } catch { issue = "Couldn't read saved downloads. Your files have not been deleted." }
         let tasks = await transport.tasks()
@@ -121,6 +126,7 @@ import Observation
         }
         persist()
         account = nil; scopeKey = nil; client = nil; records = []; collections = []; isRestoring = false; issue = nil; manifestReadable = true
+        availableIDs = []; updateAvailability()
         finishIfReady()
     }
     public func enqueue(_ tracks: [Track], collection: DownloadCollection? = nil) {
@@ -176,7 +182,10 @@ import Observation
         guard let account else { return }
         retries.values.forEach { $0.cancel() }; retries = [:]; failures = [:]
         records.forEach { transport.cancel($0.attempt) }
-        do { try store.clear(scope: AccountScope.key(account)); records = []; collections = []; issue = nil; manifestReadable = true }
+        do {
+            try store.clear(scope: AccountScope.key(account)); records = []; collections = []; issue = nil; manifestReadable = true
+            availableIDs = []; updateAvailability()
+        }
         catch { issue = "Couldn't clear downloads." }
     }
     public func localURL(for track: Track, session: UserSession) -> URL? {
@@ -191,7 +200,23 @@ import Observation
         guard let scopeKey else { return [] }
         return records.compactMap { store.file($0, scope: scopeKey) == nil ? nil : $0.track }
     }
-    public var storedBytes: Int64 { records.filter { $0.state == .complete }.reduce(0) { $0 + $1.received } }
+    public var storedBytes: Int64 { availability.bytes }
+    /// Check files away from scrolling/rendering. An older scan cannot discard a newly completed transfer.
+    public func refreshAvailability() async {
+        guard let scopeKey, !isRestoring else { return }
+        let current = generation, revision = availabilityRevision, records = records, store = store
+        let ids = await Task.detached {
+            Set(records.compactMap { store.file($0, scope: scopeKey) == nil ? nil : $0.track.id })
+        }.value
+        guard generation == current, availabilityRevision == revision else { return }
+        availableIDs = ids; updateAvailability()
+    }
+    private func updateAvailability() {
+        let completed = records.filter { $0.state == .complete && availableIDs.contains($0.track.id) }
+        availableIDs = Set(completed.map { $0.track.id })
+        let value = DownloadAvailability(tracks: completed.map(\.track), bytes: completed.reduce(0) { $0 + $1.received })
+        if availability != value { availability = value; availabilityRevision += 1 }
+    }
     public func restoreSavedDownloads() async {
         guard let account, let client else { return }
         await activate(account, client: client)
@@ -206,6 +231,7 @@ import Observation
         completion = nil; finishedEvents = false; done()
     }
     @discardableResult private func persist() -> Bool {
+        updateAvailability()
         guard let account, manifestReadable else { return false }
         do { try store.save(DownloadManifest(records: records, collections: collections), scope: AccountScope.key(account)); return true }
         catch { issue = "Couldn't save download progress. Check available storage."; return false }
@@ -288,6 +314,7 @@ import Observation
                 let name = try store.install(typed, record: records[index], scope: AccountScope.key(account))
                 records[index].filename = name; records[index].received = bytes; records[index].expected = bytes
                 records[index].state = .complete; records[index].message = nil
+                availableIDs.insert(records[index].track.id)
             } catch {
                 store.discardStaging(typed)
                 records[index].state = .failed
