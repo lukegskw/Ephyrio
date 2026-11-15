@@ -36,10 +36,10 @@ enum CarPlayTemplates {
         let title: String
         let symbol: String
         switch tab {
-        case .home: (title, symbol) = ("Home", "house.fill")
-        case .library: (title, symbol) = ("Library", "rectangle.stack.fill")
-        case .playlists: (title, symbol) = ("Playlists", "music.note.list")
-        case .search: (title, symbol) = ("Search", "magnifyingglass")
+        case .home: (title, symbol) = (L10n.text("Home"), "house.fill")
+        case .library: (title, symbol) = (L10n.text("Library"), "rectangle.stack.fill")
+        case .playlists: (title, symbol) = (L10n.text("Playlists"), "music.note.list")
+        case .search: (title, symbol) = (L10n.text("Search"), "magnifyingglass")
         }
         let template = list(title: title)
         template.tabTitle = title

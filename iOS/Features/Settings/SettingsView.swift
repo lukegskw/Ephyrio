@@ -19,10 +19,10 @@ struct SettingsContext {
 }
 
 extension StreamQuality {
-    var displayName: String {
+    @MainActor var displayName: String {
         switch self {
-        case .original: "Original quality"
-        default: "\(rawValue) kbps"
+        case .original: L10n.text("Original quality")
+        default: L10n.text("\(rawValue) kbps")
         }
     }
 }
@@ -37,58 +37,60 @@ struct SettingsView: View {
     @State private var confirmsSignOut = false
     @State private var siriStatus = INPreferences.siriAuthorizationStatus()
     @Environment(\.openURL) private var openURL
-    @State private var cacheText = ""
+    @State private var cacheByteCount = 0
+    private var cacheText: String { Self.size(cacheByteCount) }
     @State private var cacheStatus: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Account") {
-                    row("User", context.userName, id: "settings.user")
-                    row("Server", context.serverAddress, id: "settings.server")
+                Section(L10n.text("Language")) { AppLanguagePicker() }.listRowBackground(Theme.ink2)
+                Section(L10n.text("Account")) {
+                    row(L10n.text("User"), context.userName, id: "settings.user")
+                    row(L10n.text("Server"), context.serverAddress, id: "settings.server")
                 }
                 .listRowBackground(Theme.ink2)
 
                 Section {
-                    qualityPicker("Wi-Fi", network: .wifi, id: "settings.quality.wifi")
-                    qualityPicker("Cellular", network: .cellular, id: "settings.quality.cellular")
+                    qualityPicker(L10n.text("Wi-Fi"), network: .wifi, id: "settings.quality.wifi")
+                    qualityPicker(L10n.text("Cellular"), network: .cellular, id: "settings.quality.cellular")
                 } header: {
-                    Text("Streaming quality")
+                    Text(L10n.text("Streaming quality"))
                 } footer: {
-                    Text("A lower quality uses less data; the server converts the song. A change applies from the next song that starts.")
+                    Text(L10n.text("A lower quality uses less data; the server converts the song. A change applies from the next song that starts."))
                 }
                 .listRowBackground(Theme.ink2)
 
                 if let sync = context.librarySync, let synchronize = context.synchronize {
-                    Section("Library cache") {
-                        if sync.isSyncing { ProgressView("Syncing library…") }
-                        if let date = sync.lastSynced { Text("Last synced \(date.formatted(date: .abbreviated, time: .shortened))").font(.footnote) }
-                        if let error = sync.error { Text(error).foregroundStyle(Theme.gold) }
-                        Button("Sync library now") { Task { await synchronize() } }.disabled(sync.isSyncing)
+                    Section(L10n.text("Library cache")) {
+                        if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }
+                        if let date = sync.lastSynced { Text(L10n.text("Last synced \(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLanguageSettings.shared.locale)))")).font(.footnote) }
+                        if let error = sync.error { Text(L10n.key(error)).foregroundStyle(Theme.gold) }
+                        Button(L10n.text("Sync library now")) { Task { await synchronize() } }.disabled(sync.isSyncing)
                             .accessibilityIdentifier("settings.syncLibrary")
                     }.listRowBackground(Theme.ink2)
                 }
                 Section {
-                    row("Image cache", cacheText, id: "settings.cacheSize")
-                    Button("Clear cache") { confirmsClear = true }
+                    row(L10n.text("Image cache"), cacheText, id: "settings.cacheSize")
+                    Button(L10n.text("Clear cache")) { confirmsClear = true }
                         .accessibilityIdentifier("settings.clearCache")
-                    Button("Clear recent searches") {
+                    Button(L10n.text("Clear recent searches")) {
                         context.clearRecentSearches()
-                        cacheStatus = "Recent searches cleared"
+                        cacheStatus = L10n.text("Recent searches cleared")
                     }
                     .accessibilityIdentifier("settings.clearSearches")
                     if let cacheStatus {
-                        Text(cacheStatus).font(.footnote).foregroundStyle(Theme.muted).accessibilityIdentifier("settings.status")
+                        Text(L10n.key(cacheStatus)).font(.footnote).foregroundStyle(Theme.muted).accessibilityIdentifier("settings.status")
                     }
                 } header: {
-                    Text("Storage")
+                    Text(L10n.text("Storage"))
                 } footer: {
-                    Text("Clearing removes cached covers, Home and library metadata. Downloaded audio is kept; manage it in Downloads. Your server music and playlists are unchanged.")
+                    Text(L10n.text("Clearing removes cached covers, Home and library metadata. Downloaded audio is kept; manage it in Downloads. Your server music and playlists are unchanged."))
                 }
                 .listRowBackground(Theme.ink2)
 
                 Section {
-                    Button(siriStatus == .authorized ? "Siri enabled" : "Enable Siri") {
+                    Button(siriStatus == .authorized ? L10n.text("Siri enabled") : L10n.text("Enable Siri")) {
                         if siriStatus == .denied || siriStatus == .restricted {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         } else {
@@ -97,28 +99,29 @@ struct SettingsView: View {
                             }
                         }
                     }.disabled(siriStatus == .authorized).accessibilityIdentifier("settings.siri")
-                } header: { Text("Siri") } footer: {
-                    Text("Ask Siri to play a song, artist, album or playlist on Ephyrio, including in CarPlay.")
+                } header: { Text(L10n.text("Siri")) } footer: {
+                    Text(L10n.text("Ask Siri to play a song, artist, album or playlist on Ephyrio, including in CarPlay."))
                 }.listRowBackground(Theme.ink2)
 
-                Section("About") {
-                    row("Version", context.appVersion, id: "settings.version")
+                Section(L10n.text("About")) {
+                    row(L10n.text("Version"), context.appVersion, id: "settings.version")
+                    SupportButton()
                 }
                 .listRowBackground(Theme.ink2)
 
                 Section {
-                    Button("Sign out", role: .destructive) { confirmsSignOut = true }
+                    Button(L10n.text("Sign out"), role: .destructive) { confirmsSignOut = true }
                         .accessibilityIdentifier("settings.signOut")
                 }
                 .listRowBackground(Theme.ink2)
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ink)
-            .navigationTitle("Settings")
+            .navigationTitle(L10n.text("Settings"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close).accessibilityIdentifier("settings.done") } }
-            .confirmationDialog("Clear cached covers and the Home feed?", isPresented: $confirmsClear, titleVisibility: .visible) {
-                Button("Clear cached data", role: .destructive) {
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("Done"), action: close).accessibilityIdentifier("settings.done") } }
+            .confirmationDialog(L10n.text("Clear cached covers and the Home feed?"), isPresented: $confirmsClear, titleVisibility: .visible) {
+                Button(L10n.text("Clear cached data"), role: .destructive) {
                     Task {
                         let before = context.cacheBytes()
                         await context.clearCaches()
@@ -129,18 +132,18 @@ struct SettingsView: View {
                             try? await Task.sleep(for: .milliseconds(200))
                             after = context.cacheBytes()
                         }
-                        cacheText = Self.size(after)
-                        cacheStatus = "Cache cleared"
+                        cacheByteCount = after
+                        cacheStatus = L10n.text("Cache cleared")
                     }
                 }
             }
-            .confirmationDialog("Sign out of Ephyrio?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
-                Button("Sign out now", role: .destructive) { close(); signOut() }
+            .confirmationDialog(L10n.text("Sign out of Ephyrio?"), isPresented: $confirmsSignOut, titleVisibility: .visible) {
+                Button(L10n.text("Sign out now"), role: .destructive) { close(); signOut() }
             } message: {
-                Text("Playback stops and the queue is cleared on this device.")
+                Text(L10n.text("Playback stops and the queue is cleared on this device."))
             }
         }
-        .onAppear { cacheText = Self.size(context.cacheBytes()) }
+        .onAppear { cacheByteCount = context.cacheBytes() }
         .accessibilityIdentifier("settings")
     }
 
@@ -162,6 +165,6 @@ struct SettingsView: View {
     }
 
     private static func size(_ bytes: Int) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        Int64(bytes).formatted(.byteCount(style: .file).locale(AppLanguageSettings.shared.locale))
     }
 }

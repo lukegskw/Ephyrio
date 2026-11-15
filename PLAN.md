@@ -418,9 +418,9 @@ Lyrics (`/Audio/{id}/Lyrics`), crossfade, equalizer, iOS widgets, Live Activity,
   player/queue/account; persistence, fallback, plurals and long-text layouts tested. Native-language editorial review remains.
 - **P9.2** Distribution configuration: privacy manifests/declarations, notices, signing, version/build, export compliance
   and ATS justification; validate actual Release archives on each platform.
-- **P9.3** Licensed demo catalog/review server, public support/privacy pages and customer support/reporting entry points.
-  Follow docs/release/SUPPORT.md: private report queue, reviewed optional diagnostics, TV QR flow and Apple crash reports.
-  Public domain/contact/provider and retention remain owner decisions; no support service is implemented yet.
+- **P9.3** Licensed demo catalog/review server, applicable public privacy policy and the owner-selected support link.
+  Support scope is only a button to https://lukegskw.github.io/vouchpass-frontend/support (QR on TV). No new site,
+  report form, diagnostics, help desk or domain. See docs/release/SUPPORT.md. Private review contact/access remain pending.
 - **P9.4** Capture localized real UI; produce and validate store screenshots, optional 15–30-second previews and marketing art.
 - **P9.5** App Store Connect record/platforms, compliance forms and TestFlight verification of uploaded builds.
 - **P9.6** Complete review notes and submit platform versions; handle review feedback and release the accepted builds.
@@ -505,9 +505,9 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P8.6 | [x] | 2026-11-14 | **Owner accepted on 2026-11-15.** Built and verified scoped track/collection drag into queue/playlists, multi-selection including unloaded pages, paged playlist picker/create, complete music/queue menus, explicit focus/Enter/Delete/arrow actions and VoiceOver actions/announcements. SceneStorage restores sidebar, route, queue and sorting for the same account; native window restoration remains automatic. Mac hosted 18/18; 9-issue safety/reorder/state mutation, cache mutation (1 issue) and core selection mutation (2 issues) failed as intended and were restored. The owner accepts the documented gestures, keyboard/restoration and remaining Mac checks. |
 | P9.0 | [x] | 2026-11-15 | Release audit/guide, localization brief, creative/video plan, review notes and six-language store-copy drafts created in docs/release. JSON length/UTF-8 keyword limits and local links validated; no app code or store configuration changed. Name check is provisional; P9.1–P9.6 remain unimplemented. |
 | P9.0.1 | [~] | 2026-11-15 | Implemented the Ephyrio identity, com.gigliodev.ephyrio and Apple ID 6835109205 across build targets, native UI, Siri IDs, storage namespaces, tests and current documentation. Development signing verifies Siri and CarPlay. iOS hosted 115/115, Mac hosted 21/21, TV build and Core Mac 534 cases pass. Full iOS 175/176 exposed only an obsolete version expectation; corrected Settings suite 5/5. Fresh startup 1.9 s with no >100 ms frame gaps. Full final runs follow localization. Owner checks of the separate new installation remain pending; old installations are intact. |
-| P9.1 | [ ] | — | App localization across platforms, system default and selectable language override. |
+| P9.1 | [~] | 2026-11-15 | Implemented shared catalogs (443 keys), six languages, system default/device-local override, typed interpolation/plurals, translated native CarPlay/menus/accessibility/errors, language-aware formatting and an external Support button/TV QR. Hosted iOS 119/119 and deliberate 15-issue English-bundle mutation verified; live Portuguese/relaunch/System UI flow passes. Full iOS first run 178/181: native Clear text/Reorder controls followed the newly supported Portuguese OS locale; explicit English XCTest launch settings fix the fixtures without weakening assertions. Focused affected suites pass. Fresh startup 1,901 ms, no >100 ms gaps; German onboarding/Mac layouts inspected. Final complete matrix pending; owner physical/localization/editorial acceptance remains. |
 | P9.2 | [ ] | — | Release archives, distribution signing, privacy and notices. |
-| P9.3 | [ ] | — | Public support/privacy, licensed external review catalog and in-app support/bug reports. Proposed scope is in docs/release/SUPPORT.md; no channel/provider is deployed. |
+| P9.3 | [ ] | — | Owner-selected external support link implemented alongside localization; verify buttons/TV QR. Licensed review catalog/access and applicable privacy URL remain pending. No report service or new website. |
 | P9.4 | [ ] | — | Localized store screenshots, preview videos and promotional art. |
 | P9.5 | [ ] | — | App Store Connect setup and TestFlight. |
 | P9.6 | [ ] | — | Review submission, feedback and release. |

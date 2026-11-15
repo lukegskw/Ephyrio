@@ -1,6 +1,6 @@
 # Localization implementation brief
 
-Status: requested and scoped; not implemented by the release-preparation audit.
+Status: implemented in P9.1; automated and layout verification in progress. Native-language editorial review remains pending.
 
 ## Initial language set
 
@@ -13,8 +13,7 @@ Status: requested and scoped; not implemented by the release-preparation audit.
 | fr | Français | fr-FR |
 | it | Italiano | it |
 
-This is the initial proposed set for wider reach, not a claim of current app support. More languages can be added
-after this pipeline is validated. Store copy and supported application languages must agree at submission time.
+These six languages are packaged in each app. Store copy and supported application languages must agree at submission time.
 
 ## Required behavior
 
@@ -54,4 +53,36 @@ and [preparing app text for translation](https://developer.apple.com/documentati
   selection path to prove the regression can fail. Run the normal cross-platform checks after implementation.
 - Obtain native-language editorial review for store text and terminology. Until then, translations remain drafts.
 
-No resource catalog, language picker or live language switching was added in P9.0. P9.1 is the next code task.
+## Implementation and limits
+
+`Shared/Resources/Localizable.xcstrings` and `InfoPlist.xcstrings` are shared by all three app targets. Typed
+`L10n.text` calls preserve compiler extraction and locale-aware interpolation/plurals; `L10n.key` is reserved for
+known app-owned Core/native labels. The core library stays free of UI/localization dependencies. Runtime metadata
+is rendered verbatim. The shared observable preference uses the app's own UserDefaults domain; no account or
+player is recreated. Regional variants resolve to the supported base language (Portuguese to pt-BR), then English
+when none of the preferred languages is supported. A manual choice persists across sign-out and app relaunch.
+
+CarPlay rebuilds its native templates when the app language changes, preserving the selected tab and shared player.
+A pushed browse/search stack returns to that tab's root during this explicit language change. Vehicle restrictions
+are reapplied. Siri's own assistant labels, system prompts and standard Mac menus use Apple's system/app settings;
+they are not changed through private preferences. Localized permission descriptions are packaged for those prompts.
+
+DEBUG-only fixture launches default to English. `--app-language <code>` enables an ephemeral preview override;
+`--language-test-suite <unique-name>` isolates the persistence UI regression. Neither bypass exists in Release.
+
+Run `python3 scripts/check-localizations.py`, optionally with `--extracted-dir <compiler-output-directory>`. It
+checks language coverage and format arguments; hosted tests inspect the actual compiled resources and plurals.
+A deliberate English-bundle mutation produced 15 failures in the hosted localization regression and was restored.
+The iPhone UI regression verifies Portuguese, live labels, unchanged music metadata/player, relaunch and System
+language. German onboarding and the minimum-width Mac Home/Settings were inspected. Fresh signed-out iOS startup
+completed at 1,901 ms, compared with 1,896 ms immediately before localization, with no >100 ms animation gaps.
+
+Final cross-platform results and remaining owner checks are recorded in the owner checklist and PLAN.md.
+
+
+The first complete localized iOS matrix ran 181 tests: 178 passed; three UI tests failed because they looked for
+native English Clear text/Reorder labels while the newly localized app enabled the simulator's Portuguese system
+labels (Clear text was observed as Limpar texto). Fixture launchers now explicitly select English through standard
+XCTest launch arguments. App production code does not change Apple's language preferences. Queue order, player state
+and search assertions remain strict. The final rerun is recorded in PLAN.md. Cache byte counts also use the selected
+locale; the English zero unit is now Foundation's `Zero kB`, while German renders `0 kB`.

@@ -20,7 +20,7 @@ struct ArtistDetailView: View {
     private var topTracks: [Track] { loaded?.topTracks ?? [] }
 
     /// "Most played" only when the user has actually played them; otherwise the songs are just songs.
-    private var topTitle: String { topTracks.contains { $0.playCount > 0 } ? "Most played" : "Songs" }
+    private var topTitle: String { topTracks.contains { $0.playCount > 0 } ? L10n.text("Most played") : L10n.text("Songs") }
 
     var body: some View {
         ScrollView {
@@ -28,7 +28,7 @@ struct ArtistDetailView: View {
                 DetailHeader(image: artist.image, circular: true, placeholderSymbol: "person.fill", title: artist.name, details: detailsLine) {
                     EmptyView()
                 } actions: {
-                    DetailActionBar(isEnabled: loaded != nil, secondaryTitle: "Radio", secondarySymbol: "dot.radiowaves.left.and.right",
+                    DetailActionBar(isEnabled: loaded != nil, secondaryTitle: L10n.text("Radio"), secondarySymbol: "dot.radiowaves.left.and.right",
                                     secondaryIdentifier: "radio", perform: perform)
                 }
                 phaseContent(for: content.phase)
@@ -54,7 +54,7 @@ struct ArtistDetailView: View {
             } else if let loaded, loaded.topTracksFailed || loaded.albumsFailed {
                 DetailStatus(kind: .failed { Task { await content.reload() } })
             } else {
-                DetailStatus(kind: .empty(title: "Nothing by this artist", symbol: "person", text: "Their music is not in your library."))
+                DetailStatus(kind: .empty(title: L10n.text("Nothing by this artist"), symbol: "person", text: L10n.text("Their music is not in your library.")))
             }
         }
     }
@@ -63,9 +63,9 @@ struct ArtistDetailView: View {
     private func sections(_ loaded: ArtistContent) -> some View {
         if loaded.topTracksFailed || loaded.albumsFailed {
             HStack {
-                Text("Some of this couldn't load.").font(.callout).foregroundStyle(Theme.muted)
+                Text(L10n.text("Some of this couldn't load.")).font(.callout).foregroundStyle(Theme.muted)
                 Spacer()
-                Button("Retry") { Task { await content.reload() } }.accessibilityIdentifier("detail.retry")
+                Button(L10n.text("Retry")) { Task { await content.reload() } }.accessibilityIdentifier("detail.retry")
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
         }
@@ -78,10 +78,10 @@ struct ArtistDetailView: View {
             }
         }
         if !loaded.albums.isEmpty {
-            SectionCarousel("Albums") {
+            SectionCarousel(L10n.text("Albums")) {
                 ForEach(loaded.albums) { album in
                     NavigationLink(value: album) { AlbumCard(album: album) }
-                        .accessibilityLabel("Open album \(album.title)")
+                        .accessibilityLabel(L10n.text("Open album \(album.title)"))
                         .accessibilityIdentifier("detail.album.\(album.id)")
                         .albumMenu(album)
                 }
@@ -93,8 +93,8 @@ struct ArtistDetailView: View {
     }
 
     private var detailsLine: String {
-        guard let loaded else { return artist.albumCount.map { "\($0) album\($0 == 1 ? "" : "s")" } ?? "" }
-        return [loaded.albums.isEmpty ? nil : "\(loaded.albums.count) album\(loaded.albums.count == 1 ? "" : "s")",
+        guard let loaded else { return artist.albumCount.map { L10n.text("\($0) albums") } ?? "" }
+        return [loaded.albums.isEmpty ? nil : L10n.text("\(loaded.albums.count) albums"),
                 artist.trackCount.map(songsCount)].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -106,8 +106,8 @@ struct ArtistDetailView: View {
         case .secondary:
             // The radio opens with one of their own songs; the server's mix alone may start with someone else.
             request(topTracks.first.map { .artistRadio(artist, firstSong: $0) } ?? .artistMix(artist))
-        case .playNext: request(.playNext(topTracks)); toast = "Playing next"
-        case .addToQueue: request(.addToQueue(topTracks)); toast = "Added to queue"
+        case .playNext: request(.playNext(topTracks)); toast = L10n.text("Playing next")
+        case .addToQueue: request(.addToQueue(topTracks)); toast = L10n.text("Added to queue")
         }
     }
 }

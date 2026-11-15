@@ -27,7 +27,7 @@ final class CarPlayLibraryController {
             self.list = list
             self.session = session
             self.lifetime = lifetime
-            self.template = template ?? CPListTemplate(title: list.title, sections: [])
+            self.template = template ?? CPListTemplate(title: list.localizedTitle, sections: [])
         }
 
         func cancel() {
@@ -116,7 +116,7 @@ final class CarPlayLibraryController {
                     }, popToRoot: { [weak interfaceController] in
                         interfaceController?.popToRootTemplate(animated: false, completion: nil)
                     }, playbackError: { [weak interfaceController] message in
-                        let action = CPAlertAction(title: "OK", style: .default) { @Sendable [weak interfaceController] _ in
+                        let action = CPAlertAction(title: L10n.text("OK"), style: .default) { @Sendable [weak interfaceController] _ in
                             Task { @MainActor in interfaceController?.dismissTemplate(animated: true, completion: nil) }
                         }
                         interfaceController?.presentTemplate(CPAlertTemplate(titleVariants: [message], actions: [action]),
@@ -201,8 +201,8 @@ final class CarPlayLibraryController {
         guard let session = observedSession else {
             root.assistantCellConfiguration = nil
             root.updateSections([])
-            root.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to Ephyrio"]
-            root.emptyViewSubtitleVariants = [sessionExpired() ? "Open Ephyrio on your iPhone to sign in again." : "Open Ephyrio on your iPhone to connect your server."]
+            root.emptyViewTitleVariants = [sessionExpired() ? L10n.text("Your sign-in expired") : L10n.text("Sign in to Ephyrio")]
+            root.emptyViewSubtitleVariants = [sessionExpired() ? L10n.text("Open Ephyrio on your iPhone to sign in again.") : L10n.text("Open Ephyrio on your iPhone to connect your server.")]
             return
         }
         CarPlayTemplates.configureAssistant(on: root, signedIn: true)
@@ -216,7 +216,7 @@ final class CarPlayLibraryController {
         let entries: [(CarPlayList, String)] = [(.artists, "music.mic"), (.albums, "square.stack.fill"),
                                                    (.index(.artists), "list.bullet"), (.index(.albums), "list.bullet")]
         let items = entries.map { list, symbol in
-            let item = CPListItem(text: list.title, detailText: nil, image: CarPlayArtwork.placeholder(symbol: symbol),
+            let item = CPListItem(text: list.localizedTitle, detailText: nil, image: CarPlayArtwork.placeholder(symbol: symbol),
                                   accessoryImage: nil, accessoryType: .disclosureIndicator)
             item.handler = { @Sendable [weak self] _, completion in
                 let completion = CarPlaySelectionCompletion(completion)
@@ -249,7 +249,7 @@ final class CarPlayLibraryController {
         let template = presenter.template
         template.updateSections([])
         template.trailingNavigationBarButtons = []
-        template.emptyViewTitleVariants = ["Loading \(presenter.list.title)…"]
+        template.emptyViewTitleVariants = [L10n.text("Loading \(presenter.list.localizedTitle)…")]
         template.emptyViewSubtitleVariants = [""]
         if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = true }
         presenter.task = Task { [weak self, weak presenter] in
@@ -270,10 +270,10 @@ final class CarPlayLibraryController {
                 guard !Task.isCancelled, presenter.revision == revision,
                       self.isCurrent(presenter.session, lifetime: presenter.lifetime) else { return }
                 template.updateSections([])
-                template.emptyViewTitleVariants = ["Couldn't load \(presenter.list.title)"]
-                template.emptyViewSubtitleVariants = ["Check your connection and choose Retry."]
+                template.emptyViewTitleVariants = [L10n.text("Couldn't load \(presenter.list.localizedTitle)")]
+                template.emptyViewSubtitleVariants = [L10n.text("Check your connection and choose Retry.")]
                 if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
-                let retry = CPBarButton(title: "Retry") { @Sendable [weak self, weak template] _ in
+                let retry = CPBarButton(title: L10n.text("Retry")) { @Sendable [weak self, weak template] _ in
                     Task { @MainActor in
                         guard let self, let template else { return }
                         self.retry(template)
@@ -298,25 +298,25 @@ final class CarPlayLibraryController {
         presenter.artworkTasks.removeAll()
         template.trailingNavigationBarButtons = []
         if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
-        template.emptyViewTitleVariants = ["Nothing here yet"]
+        template.emptyViewTitleVariants = [L10n.text("Nothing here yet")]
         template.emptyViewSubtitleVariants = [""]
         var items: [CPListItem] = []
         if result.hasPrevious {
-            items.append(pageItem("Previous Page", result, symbol: "chevron.left", target: result.page - 1, presenter: presenter))
+            items.append(pageItem(L10n.text("Previous Page"), result, symbol: "chevron.left", target: result.page - 1, presenter: presenter))
         }
         if listsLimited, result.hasNext {
-            items.append(pageItem("Next Page", result, symbol: "chevron.right", target: result.page + 1, presenter: presenter))
+            items.append(pageItem(L10n.text("Next Page"), result, symbol: "chevron.right", target: result.page + 1, presenter: presenter))
         }
         // While limited, keep paging controls before content so vehicle truncation cannot hide Next.
         for row in result.rows { items.append(item(for: row, presenter: presenter, revision: revision)) }
         if !listsLimited, result.hasNext {
-            items.append(pageItem("Next Page", result, symbol: "chevron.right", target: result.page + 1, presenter: presenter))
+            items.append(pageItem(L10n.text("Next Page"), result, symbol: "chevron.right", target: result.page + 1, presenter: presenter))
         }
         template.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
         // These controls stay outside the list's row allowance, like the system's own More navigation.
         var buttons: [CPBarButton] = []
-        if result.hasPrevious { buttons.append(navigationButton("Previous", target: result.page - 1, presenter: presenter)) }
-        if result.hasNext { buttons.append(navigationButton("Next", target: result.page + 1, presenter: presenter)) }
+        if result.hasPrevious { buttons.append(navigationButton(L10n.text("Previous"), target: result.page - 1, presenter: presenter)) }
+        if result.hasNext { buttons.append(navigationButton(L10n.text("Next"), target: result.page + 1, presenter: presenter)) }
         template.trailingNavigationBarButtons = buttons
     }
 
@@ -330,7 +330,7 @@ final class CarPlayLibraryController {
     }
 
     private func pageItem(_ title: String, _ result: CarPlayListPage, symbol: String, target: Int, presenter: Presenter) -> CPListItem {
-        let item = CPListItem(text: title, detailText: "Page \(result.page + 1) of \(result.pageCount)",
+        let item = CPListItem(text: title, detailText: L10n.text("Page \(result.page + 1) of \(result.pageCount)"),
                               image: CarPlayArtwork.placeholder(symbol: symbol))
         let revision = presenter.revision
         item.handler = { @Sendable [weak self, weak presenter] _, completion in
@@ -349,7 +349,7 @@ final class CarPlayLibraryController {
     private func item(for row: CarPlayRow, presenter: Presenter, revision: Int) -> CPListItem {
         let opens: Bool
         switch row.action { case .open, .replace: opens = true; case .play: opens = false }
-        let item = CPListItem(text: row.title, detailText: row.subtitle,
+        let item = CPListItem(text: row.localizedTitle, detailText: row.localizedSubtitle,
                               image: CarPlayArtwork.placeholder(symbol: row.symbol ?? "music.note"),
                               accessoryImage: nil, accessoryType: opens ? .disclosureIndicator : .none)
         let session = presenter.session
@@ -396,12 +396,12 @@ final class CarPlayLibraryController {
                     self?.isCurrent(session, lifetime: lifetime) == true && !Task.isCancelled
                 }
                 guard let self, self.isCurrent(session, lifetime: lifetime), !Task.isCancelled else { return }
-                if played { self.nowPlaying() } else { self.playbackError("No songs available for this selection.") }
+                if played { self.nowPlaying() } else { self.playbackError(L10n.text("No songs available for this selection.")) }
             } catch is CancellationError {
                 // A newer selection, an account change or a disconnected display owns the player now.
             } catch {
                 guard let self, self.isCurrent(session, lifetime: lifetime), !Task.isCancelled else { return }
-                self.playbackError("Couldn't play this selection. Check your connection and try again.")
+                self.playbackError(L10n.text("Couldn't play this selection. Check your connection and try again."))
             }
         }
     }

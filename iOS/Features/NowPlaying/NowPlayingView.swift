@@ -54,10 +54,10 @@ struct NowPlayingView: View {
             Button(action: close) {
                 Image(systemName: "chevron.down").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Close")
+            .accessibilityLabel(L10n.text("Close"))
             .accessibilityIdentifier("nowPlaying.close")
             Spacer()
-            Text(showsQueue ? "Queue" : "Now Playing")
+            Text(showsQueue ? L10n.text("Queue") : L10n.text("Now Playing"))
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -65,7 +65,7 @@ struct NowPlayingView: View {
                 Menu { TrackMenuItems(track: track) } label: {
                     Image(systemName: "ellipsis").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel("More")
+                .accessibilityLabel(L10n.text("More"))
                 .accessibilityIdentifier("nowPlaying.more")
             } else {
                 Color.clear.frame(width: 44, height: 44)
@@ -100,7 +100,7 @@ struct NowPlayingView: View {
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel(track.isFavorite ? "Remove from favorites" : "Add to favorites")
+                    .accessibilityLabel(track.isFavorite ? L10n.text("Remove from favorites") : L10n.text("Add to favorites"))
                     .accessibilityIdentifier("nowPlaying.favorite")
                 }
                 .padding(.horizontal, 28)
@@ -110,9 +110,9 @@ struct NowPlayingView: View {
 
     private var transport: some View {
         HStack(spacing: 0) {
-            control("shuffle", label: "Shuffle", value: player.isShuffled ? "On" : "Off", id: "nowPlaying.shuffle",
+            control("shuffle", label: L10n.text("Shuffle"), value: player.isShuffled ? L10n.text("On") : L10n.text("Off"), id: "nowPlaying.shuffle",
                     tint: player.isShuffled ? Theme.accent : Theme.text) { player.setShuffle(!player.isShuffled) }
-            control("backward.fill", label: "Previous track", id: "nowPlaying.previous", size: 30) { player.previous() }
+            control("backward.fill", label: L10n.text("Previous track"), id: "nowPlaying.previous", size: 30) { player.previous() }
             Button { player.togglePlayPause() } label: {
                 Group {
                     if player.isBuffering && player.isPlaying { ProgressView().controlSize(.large).tint(Theme.ink) }
@@ -123,11 +123,11 @@ struct NowPlayingView: View {
                 .background(Theme.text, in: Circle())
             }
             .frame(maxWidth: .infinity)
-            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+            .accessibilityLabel(player.isPlaying ? L10n.text("Pause") : L10n.text("Play"))
             .accessibilityIdentifier("nowPlaying.playPause")
-            control("forward.fill", label: "Next track", id: "nowPlaying.next", size: 30,
+            control("forward.fill", label: L10n.text("Next track"), id: "nowPlaying.next", size: 30,
                     disabled: player.queueState.indexAfterCurrent(automatic: false) == nil) { player.next() }
-            control(player.repeatMode == .one ? "repeat.1" : "repeat", label: "Repeat", value: repeatValue, id: "nowPlaying.repeat",
+            control(player.repeatMode == .one ? "repeat.1" : "repeat", label: L10n.text("Repeat"), value: repeatValue, id: "nowPlaying.repeat",
                     tint: player.repeatMode == .off ? Theme.text : Theme.accent) { player.setRepeat(player.repeatMode.cycled) }
         }
         .padding(.horizontal, 16)
@@ -137,7 +137,7 @@ struct NowPlayingView: View {
         HStack {
             AirPlayButton()
                 .frame(width: 44, height: 44)
-                .accessibilityLabel("AirPlay")
+                .accessibilityLabel(L10n.text("AirPlay"))
                 .accessibilityIdentifier("nowPlaying.airplay")
             Spacer()
             Button { showsQueue.toggle() } label: {
@@ -146,8 +146,8 @@ struct NowPlayingView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("Queue")
-            .accessibilityValue(showsQueue ? "Shown" : "Hidden")
+            .accessibilityLabel(L10n.text("Queue"))
+            .accessibilityValue(showsQueue ? L10n.text("Shown") : L10n.text("Hidden"))
             .accessibilityIdentifier("nowPlaying.queue")
         }
     }
@@ -168,7 +168,7 @@ struct NowPlayingView: View {
     }
 
     private var repeatValue: String {
-        switch player.repeatMode { case .off: "Off"; case .all: "All"; case .one: "One" }
+        switch player.repeatMode { case .off: L10n.text("Off"); case .all: L10n.text("All"); case .one: L10n.text("One") }
     }
 }
 
@@ -187,8 +187,8 @@ private struct ScrubBar: View {
                 if !editing { Task { await player.seek(to: value) } }
             }
             .tint(Theme.text)
-            .accessibilityLabel("Position")
-            .accessibilityValue("\(clock(value)) of \(clock(player.duration))")
+            .accessibilityLabel(L10n.text("Position"))
+            .accessibilityValue(L10n.text("\(clock(value)) of \(clock(player.duration))"))
             .accessibilityIdentifier("nowPlaying.scrubber")
             HStack {
                 Text(clock(value)).accessibilityIdentifier("nowPlaying.elapsed")
@@ -228,16 +228,16 @@ private struct QueueList: View {
                 let row = Button { player.jump(to: index) } label: {
                     TrackRow(track: item.track, isCurrent: index == player.currentIndex, isPlaying: player.isPlaying)
                 }
-                .accessibilityLabel("\(item.track.title) by \(item.track.artistName)")
-                .accessibilityValue(index == player.currentIndex ? (player.isPlaying ? "Playing" : "Paused") : "")
+                .accessibilityLabel(L10n.text("\(item.track.title) by \(item.track.artistName)"))
+                .accessibilityValue(index == player.currentIndex ? (player.isPlaying ? L10n.text("Playing") : L10n.text("Paused")) : "")
                 .accessibilityIdentifier("nowPlaying.queue.row.\(index)")
                 .listRowBackground(Color.clear)
                 .listRowSeparatorTint(Theme.line)
                 if voiceOver {
                     row.accessibilityActions {
-                        Button("Remove from queue") { player.removeFromQueue(at: index) }
-                        if index > 0 { Button("Move up") { player.moveInQueue(from: index, to: index - 1) } }
-                        if index + 1 < items.count { Button("Move down") { player.moveInQueue(from: index, to: index + 1) } }
+                        Button(L10n.text("Remove from queue")) { player.removeFromQueue(at: index) }
+                        if index > 0 { Button(L10n.text("Move up")) { player.moveInQueue(from: index, to: index - 1) } }
+                        if index + 1 < items.count { Button(L10n.text("Move down")) { player.moveInQueue(from: index, to: index + 1) } }
                     }
                 } else {
                     row

@@ -233,7 +233,7 @@ final class NowPlayingUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--start-tab", "library"]
-        app.launch()
+        app.launchEnglishFixture()
         XCTAssertTrue(app.staticTexts["miniPlayer.title"].waitForExistence(timeout: 8))
         return app
     }

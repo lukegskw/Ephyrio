@@ -54,51 +54,51 @@ struct MacMusicCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .sidebar) {
-            Button("Search", systemImage: "magnifyingglass") {
+            Button(L10n.text("Search"), systemImage: "magnifyingglass") {
                 if let workspace { workspace.bringWindowToFront(); workspace.focusSearch() }
                 else { state.pendingSearch = true; openWindow(id: "main") }
             }.keyboardShortcut("f", modifiers: .command)
-            Button(workspace?.showsQueue == true ? "Hide Queue" : "Show Queue", systemImage: "list.bullet") {
+            Button(workspace?.showsQueue == true ? L10n.text("Hide Queue") : L10n.text("Show Queue"), systemImage: "list.bullet") {
                 workspace?.showsQueue.toggle(); workspace?.bringWindowToFront()
             }.keyboardShortcut("q", modifiers: [.command, .option]).disabled(workspace == nil)
-            Button("Now Playing", systemImage: "play.square") {
+            Button(L10n.text("Now Playing"), systemImage: "play.square") {
                 workspace?.showsExpanded = true; workspace?.bringWindowToFront()
             }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(workspace == nil)
         }
-        CommandMenu("Music") {
+        CommandMenu(L10n.text("Music")) {
             if let workspace, let item = workspace.selectedItem {
                 MacMusicMenu(item: item, workspace: workspace, selection: workspace.selectedMusic)
-            } else { Text("Select music to see actions") }
+            } else { Text(L10n.text("Select music to see actions")) }
         }
-        CommandMenu("Queue") {
-            Button("Move Selected Up") {
+        CommandMenu(L10n.text("Queue")) {
+            Button(L10n.text("Move Selected Up")) {
                 if let workspace, let id = workspace.selectedQueueID { MacQueueEditor(player: workspace.player).move(id, by: -1) }
             }.keyboardShortcut(.upArrow, modifiers: [.command, .option]).disabled(workspace?.selectedQueueID == nil || workspace?.isEditingText == true)
-            Button("Move Selected Down") {
+            Button(L10n.text("Move Selected Down")) {
                 if let workspace, let id = workspace.selectedQueueID { MacQueueEditor(player: workspace.player).move(id, by: 1) }
             }.keyboardShortcut(.downArrow, modifiers: [.command, .option]).disabled(workspace?.selectedQueueID == nil || workspace?.isEditingText == true)
-            Button("Remove Selected from Queue") {
+            Button(L10n.text("Remove Selected from Queue")) {
                 if let workspace, let id = workspace.selectedQueueID { MacQueueEditor(player: workspace.player).remove(id) }
             }.disabled(workspace?.selectedQueueID == nil || workspace?.isEditingText == true)
         }
-        CommandMenu("Playback") {
-            Button(player?.isPlaying == true ? "Pause" : "Play", systemImage: player?.isPlaying == true ? "pause.fill" : "play.fill") {
+        CommandMenu(L10n.text("Playback")) {
+            Button(player?.isPlaying == true ? L10n.text("Pause") : L10n.text("Play"), systemImage: player?.isPlaying == true ? "pause.fill" : "play.fill") {
                 perform(.playPause)
-            }.disabled(player?.currentTrack == nil).help("Space")
-            Button("Previous", systemImage: "backward.end.fill") { perform(.previous) }
+            }.disabled(player?.currentTrack == nil).help(L10n.text("Space"))
+            Button(L10n.text("Previous"), systemImage: "backward.end.fill") { perform(.previous) }
                 .keyboardShortcut(.leftArrow, modifiers: .command)
                 .disabled(player?.currentTrack == nil || workspace?.isEditingText == true)
-            Button("Next", systemImage: "forward.end.fill") { perform(.next) }
+            Button(L10n.text("Next"), systemImage: "forward.end.fill") { perform(.next) }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
                 .disabled(player?.queueState.indexAfterCurrent(automatic: false) == nil || workspace?.isEditingText == true)
             Divider()
-            Button(player?.isShuffled == true ? "Turn Shuffle Off" : "Turn Shuffle On", systemImage: "shuffle") { perform(.shuffle) }
+            Button(player?.isShuffled == true ? L10n.text("Turn Shuffle Off") : L10n.text("Turn Shuffle On"), systemImage: "shuffle") { perform(.shuffle) }
                 .disabled(player?.currentTrack == nil)
-            Button("Repeat: \(player?.repeatMode.rawValue.capitalized ?? "Off")", systemImage: "repeat") { perform(.repeatMode) }
+            Button(L10n.text("Repeat: \(L10n.key(player?.repeatMode.rawValue.capitalized ?? "Off"))"), systemImage: "repeat") { perform(.repeatMode) }
                 .disabled(player?.currentTrack == nil)
             Divider()
-            Button("Volume Up", systemImage: "speaker.plus") { perform(.louder) }.disabled(player == nil)
-            Button("Volume Down", systemImage: "speaker.minus") { perform(.quieter) }.disabled(player == nil)
+            Button(L10n.text("Volume Up"), systemImage: "speaker.plus") { perform(.louder) }.disabled(player == nil)
+            Button(L10n.text("Volume Down"), systemImage: "speaker.minus") { perform(.quieter) }.disabled(player == nil)
         }
     }
     private func perform(_ action: MacPlaybackAction) {

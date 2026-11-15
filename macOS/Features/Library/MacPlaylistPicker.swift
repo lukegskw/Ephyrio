@@ -16,8 +16,8 @@ struct MacPlaylistPicker: View {
     var body: some View {
         let list = workspace.context.library.list(for: LibraryContent(kind: .playlists))
         VStack(alignment: .leading, spacing: 16) {
-            Text("Add to Playlist").font(.title2.bold())
-            Text("Choose a playlist or create one.").foregroundStyle(.secondary)
+            Text(L10n.text("Add to Playlist")).font(.title2.bold())
+            Text(L10n.text("Choose a playlist or create one.")).foregroundStyle(.secondary)
             List(selection: Binding(get: { selected?.id }, set: { id in
                 selected = (0..<list.totalCount).compactMap { list.item(at: $0) }.compactMap {
                     if case .playlist(let p) = $0 { p } else { nil }
@@ -30,20 +30,20 @@ struct MacPlaylistPicker: View {
                         } else { MacLoadingSlot(list: list, index: index) }
                     }.onAppear { list.willDisplay(index: index) }
                 }
-            }.accessibilityLabel("Playlists").disabled(busy)
-            if list.phase == .failed { Button("Retry loading playlists") { list.retry() } }
-            if list.phase == .loading { ProgressView("Loading playlists…") }
+            }.accessibilityLabel(L10n.text("Playlists")).disabled(busy)
+            if list.phase == .failed { Button(L10n.text("Retry loading playlists")) { list.retry() } }
+            if list.phase == .loading { ProgressView(L10n.text("Loading playlists…")) }
             HStack {
-                TextField("New playlist name", text: $name).textFieldStyle(.roundedBorder).focused($editingName).disabled(busy)
+                TextField(L10n.text("New playlist name"), text: $name).textFieldStyle(.roundedBorder).focused($editingName).disabled(busy)
                     .onSubmit { if !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { request(create: true) } }
-                Button("Create") { request(create: true) }.disabled(busy || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button(L10n.text("Create")) { request(create: true) }.disabled(busy || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if let error = workspace.error { Text(error).foregroundStyle(.red).font(.callout) }
             HStack {
                 if busy { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Add") { request(create: false) }.keyboardShortcut(.defaultAction).disabled(busy || selected == nil)
+                Button(L10n.text("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L10n.text("Add")) { request(create: false) }.keyboardShortcut(.defaultAction).disabled(busy || selected == nil)
             }
         }
         .padding(24).frame(width: 480, height: 470)

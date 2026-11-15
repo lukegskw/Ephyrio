@@ -3,7 +3,7 @@ import XCTest
 @MainActor final class OfflineAccessibilityUITests: XCTestCase {
     private func launch(_ arguments: [String]) -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--ui-testing-shell"] + arguments; app.launch(); return app
+        let app = XCUIApplication(); app.launchArguments = ["--ui-testing-shell"] + arguments; app.launchEnglishFixture(); return app
     }
     func testDownloadFromSongMenuCanBeCancelledRetriedAndRemoved() {
         let app = launch(["--start-tab", "library", "--library-segment", "tracks"])

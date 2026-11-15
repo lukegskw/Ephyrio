@@ -42,7 +42,7 @@ import JellyCore
             items.sort { left, right in
                 let order: Bool
                 switch content.sort.field {
-                case .artist: order = left.subtitle == right.subtitle ? left.title < right.title : left.subtitle < right.subtitle
+                case .artist: order = (left.track?.artistName ?? "") == (right.track?.artistName ?? "") ? left.title < right.title : (left.track?.artistName ?? "") < (right.track?.artistName ?? "")
                 case .album: order = (left.track?.album?.name ?? "") == (right.track?.album?.name ?? "") ? left.title < right.title : (left.track?.album?.name ?? "") < (right.track?.album?.name ?? "")
                 case .duration: order = (left.track?.duration ?? 0) == (right.track?.duration ?? 0) ? left.title < right.title : (left.track?.duration ?? 0) < (right.track?.duration ?? 0)
                 case .favorite: order = left.isFavorite == right.isFavorite ? left.title < right.title : !left.isFavorite

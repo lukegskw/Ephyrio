@@ -126,7 +126,7 @@ final class MenuUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--start-tab", "library", "--library-segment", segment]
-        app.launch()
+        app.launchEnglishFixture()
         XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 8))
         return app
     }

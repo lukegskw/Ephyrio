@@ -61,7 +61,7 @@ struct DetailHeader<Subtitle: View, Actions: View>: View {
 /// Play, a second action, and a menu with "Play next" and "Add to queue". Disabled until there is something to play.
 struct DetailActionBar: View {
     let isEnabled: Bool
-    var secondaryTitle = "Shuffle"
+    var secondaryTitle = L10n.text("Shuffle")
     var secondarySymbol = "shuffle"
     var secondaryIdentifier = "shuffle"
     let perform: (DetailAction) -> Void
@@ -78,7 +78,7 @@ struct DetailActionBar: View {
 
     private var primaryButton: some View {
             Button { perform(.play) } label: {
-                Label("Play", systemImage: "play.fill").fontWeight(.semibold)
+                Label(L10n.text("Play"), systemImage: "play.fill").fontWeight(.semibold)
                     .padding(.horizontal, 22).padding(.vertical, 12)
                     .foregroundStyle(Theme.onAccent).background(Theme.accent, in: Capsule())
             }
@@ -94,16 +94,16 @@ struct DetailActionBar: View {
     }
     private var moreButton: some View {
             Menu {
-                Button("Play next", systemImage: "text.insert") { perform(.playNext) }
+                Button(L10n.text("Play next"), systemImage: "text.insert") { perform(.playNext) }
                     .accessibilityIdentifier("detail.playNext")
-                Button("Add to queue", systemImage: "text.append") { perform(.addToQueue) }
+                Button(L10n.text("Add to queue"), systemImage: "text.append") { perform(.addToQueue) }
                     .accessibilityIdentifier("detail.addToQueue")
             } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.bold))
                     .frame(width: 44, height: 44)
                     .foregroundStyle(Theme.text).background(Theme.ink3, in: Circle())
             }
-            .accessibilityLabel("More")
+            .accessibilityLabel(L10n.text("More"))
             .accessibilityIdentifier("detail.more")
     }
 }
@@ -145,7 +145,7 @@ struct DetailTrackRows: View {
             ForEach(rows) { row in
                 switch row {
                 case .disc(let number):
-                    Text("Disc \(number)")
+                    Text(L10n.text("Disc \(number)"))
                         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 4)
@@ -158,7 +158,7 @@ struct DetailTrackRows: View {
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 20)
-                        .accessibilityLabel("Play \(track.title) by \(track.artistName)")
+                        .accessibilityLabel(L10n.text("Play \(track.title) by \(track.artistName)"))
                         .accessibilityIdentifier("detail.track.\(index)")
                         .trackMenu(track)
                         Rectangle().fill(Theme.line).frame(height: 0.5).padding(.leading, showsArtwork ? 80 : 56)
@@ -217,11 +217,11 @@ extension View {
 }
 
 /// "43 min" or "1 hr 5 min".
-func detailDuration(_ seconds: TimeInterval) -> String {
-    Duration.seconds(max(seconds, 0)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+@MainActor func detailDuration(_ seconds: TimeInterval) -> String {
+    Duration.seconds(max(seconds, 0)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(AppLanguageSettings.shared.locale))
 }
 
-func songsCount(_ count: Int) -> String { "\(count) song\(count == 1 ? "" : "s")" }
+@MainActor func songsCount(_ count: Int) -> String { L10n.text("\(count) songs") }
 
 /// The loading, empty and failed states shared by the detail screens.
 struct DetailStatus: View {
@@ -231,14 +231,14 @@ struct DetailStatus: View {
     var body: some View {
         switch kind {
         case .loading:
-            ProgressView("Loading…").frame(maxWidth: .infinity).padding(.vertical, 40)
+            ProgressView(L10n.text("Loading…")).frame(maxWidth: .infinity).padding(.vertical, 40)
         case .failed(let retry):
             ContentUnavailableView {
-                Label("Couldn't load this", systemImage: "wifi.exclamationmark")
+                Label(L10n.text("Couldn't load this"), systemImage: "wifi.exclamationmark")
             } description: {
-                Text("Check your connection and try again.")
+                Text(L10n.text("Check your connection and try again."))
             } actions: {
-                Button("Retry", action: retry).jellyProminentButton().accessibilityIdentifier("detail.retry")
+                Button(L10n.text("Retry"), action: retry).jellyProminentButton().accessibilityIdentifier("detail.retry")
             }
             .padding(.vertical, 20)
         case .empty(let title, let symbol, let text):

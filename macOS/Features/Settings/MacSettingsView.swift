@@ -27,7 +27,7 @@ struct MacSettingsRoot: View {
                                 clearRecents: { env.searchModel(for: session).clearRecents() },
                                 signOut: { await env.signOut() }, librarySync: env.librarySync, synchronize: { await env.synchronizeLibrary(full: true) })
             } else {
-                ContentUnavailableView("Sign in to manage your account", systemImage: "person.crop.circle")
+                ContentUnavailableView(L10n.text("Sign in to manage your account"), systemImage: "person.crop.circle")
                     .frame(width: 480, height: 280)
             }
         }
@@ -52,40 +52,42 @@ struct MacSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Account") {
-                LabeledContent("Server", value: server).textSelection(.enabled)
-                LabeledContent("Account", value: account)
-                Button("Sign out…", role: .destructive) { confirmsSignOut = true }
+            Section(L10n.text("Language")) { AppLanguagePicker() }
+            Section(L10n.text("Account")) {
+                LabeledContent(L10n.text("Server"), value: server).textSelection(.enabled)
+                LabeledContent(L10n.text("Account"), value: account)
+                Button(L10n.text("Sign out…"), role: .destructive) { confirmsSignOut = true }
                     .accessibilityIdentifier("mac.settings.signOut")
             }
-            Section("Streaming quality") {
-                quality("Wi-Fi / Ethernet", network: .wifi)
-                                Text("Changes apply to the next song that starts.")
+            Section(L10n.text("Streaming quality")) {
+                quality(L10n.text("Wi-Fi / Ethernet"), network: .wifi)
+                                Text(L10n.text("Changes apply to the next song that starts."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let sync = librarySync, let synchronize {
-                Section("Library cache") {
-                    if sync.isSyncing { ProgressView("Syncing library…") }
-                    if let date = sync.lastSynced { Text("Last synced \(date.formatted(date: .abbreviated, time: .shortened))").font(.caption) }
-                    if let error = sync.error { Text(error).foregroundStyle(.secondary) }
-                    Button("Sync library now") { Task { await synchronize() } }.disabled(sync.isSyncing)
+                Section(L10n.text("Library cache")) {
+                    if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }
+                    if let date = sync.lastSynced { Text(L10n.text("Last synced \(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLanguageSettings.shared.locale)))")).font(.caption) }
+                    if let error = sync.error { Text(L10n.key(error)).foregroundStyle(.secondary) }
+                    Button(L10n.text("Sync library now")) { Task { await synchronize() } }.disabled(sync.isSyncing)
                 }
             }
-            Section("Storage") {
-                LabeledContent("Cached covers", value: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
-                Button("Clear cached covers and library…") { confirmsClear = true }
-                Button("Clear recent searches") { clearRecents(); status = "Recent searches cleared" }
+            Section(L10n.text("Support")) { SupportButton() }
+            Section(L10n.text("Storage")) {
+                LabeledContent(L10n.text("Cached covers"), value: Int64(bytes).formatted(.byteCount(style: .file).locale(AppLanguageSettings.shared.locale)))
+                Button(L10n.text("Clear cached covers and library…")) { confirmsClear = true }
+                Button(L10n.text("Clear recent searches")) { clearRecents(); status = L10n.text("Recent searches cleared") }
                 if let status { Text(status).font(.caption).foregroundStyle(.secondary) }
             }
         }
         .formStyle(.grouped).frame(width: 540, height: 620).disabled(busy)
         .onAppear { bytes = cacheBytes() }
-        .confirmationDialog("Sign out and stop playback?", isPresented: $confirmsSignOut) {
-            Button("Sign out", role: .destructive) { Task { busy = true; await signOut(); busy = false } }
+        .confirmationDialog(L10n.text("Sign out and stop playback?"), isPresented: $confirmsSignOut) {
+            Button(L10n.text("Sign out"), role: .destructive) { Task { busy = true; await signOut(); busy = false } }
         }
-        .confirmationDialog("Clear cached covers, Home and library metadata?", isPresented: $confirmsClear) {
-            Button("Clear cache", role: .destructive) {
-                Task { busy = true; await clearCache(); bytes = cacheBytes(); status = "Cache cleared"; busy = false }
+        .confirmationDialog(L10n.text("Clear cached covers, Home and library metadata?"), isPresented: $confirmsClear) {
+            Button(L10n.text("Clear cache"), role: .destructive) {
+                Task { busy = true; await clearCache(); bytes = cacheBytes(); status = L10n.text("Cache cleared"); busy = false }
             }
         }
     }
@@ -94,7 +96,7 @@ struct MacSettingsView: View {
         Picker(title, selection: Binding(get: { streaming.quality(for: network) },
                                          set: { streaming.setQuality($0, for: network) })) {
             ForEach(StreamQuality.allCases, id: \.self) { value in
-                Text(value == .original ? "Original" : "\(value.rawValue) kbps").tag(value)
+                Text(value == .original ? L10n.text("Original") : L10n.text("\(value.rawValue) kbps")).tag(value)
             }
         }
     }

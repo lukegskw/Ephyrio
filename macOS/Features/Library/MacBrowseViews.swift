@@ -8,46 +8,46 @@ struct MacHomeView: View {
         ScrollView {
             if let feed = model.snapshot, !feed.isEmpty {
                 VStack(alignment: .leading, spacing: 28) {
-                    shelf("Recently played", entries: feed.recentlyPlayed.map(LibraryEntry.track))
-                    shelf("Recently added", entries: feed.recentlyAdded.map(LibraryEntry.album))
-                    shelf("Favorites", entries: feed.favorites.map { favorite in
+                    shelf(L10n.text("Recently played"), entries: feed.recentlyPlayed.map(LibraryEntry.track))
+                    shelf(L10n.text("Recently added"), entries: feed.recentlyAdded.map(LibraryEntry.album))
+                    shelf(L10n.text("Favorites"), entries: feed.favorites.map { favorite in
                         switch favorite {
                         case .track(let v): .track(v)
                         case .album(let v): .album(v)
                         case .artist(let v): .artist(v)
                         }
                     })
-                    shelf("Your artists", entries: feed.artists.map(LibraryEntry.artist))
+                    shelf(L10n.text("Your artists"), entries: feed.artists.map(LibraryEntry.artist))
                     if !feed.mixes.isEmpty {
-                        Text("Made for you").font(.title2.bold())
+                        Text(L10n.text("Made for you")).font(.title2.bold())
                         ScrollView(.horizontal) {
                             HStack(spacing: 20) {
                                 ForEach(feed.mixes) { artist in
                                     Button { workspace.start(.artistMix(artist)) } label: {
-                                        VStack { ArtistCircle(artist: artist); Label("Start mix", systemImage: "shuffle").font(.caption) }
+                                        VStack { ArtistCircle(artist: artist); Label(L10n.text("Start mix"), systemImage: "shuffle").font(.caption) }
                                             .frame(width: 140)
                                     }.buttonStyle(.plain)
                                 }
                             }
                         }
                     }
-                    shelf("Discover albums", entries: feed.randomAlbums.map(LibraryEntry.album))
+                    shelf(L10n.text("Discover albums"), entries: feed.randomAlbums.map(LibraryEntry.album))
                     if !model.failedSections.isEmpty {
-                        Label("Some shelves couldn't load. Refresh to try again.", systemImage: "wifi.exclamationmark")
+                        Label(L10n.text("Some shelves couldn't load. Refresh to try again."), systemImage: "wifi.exclamationmark")
                             .foregroundStyle(.secondary)
                     }
                 }.padding(24)
-            } else if model.isRefreshing { ProgressView("Loading your music…").padding(40) }
+            } else if model.isRefreshing { ProgressView(L10n.text("Loading your music…")).padding(40) }
             else {
                 ContentUnavailableView {
-                    Label(model.failedSections.isEmpty ? "Your music" : "Couldn't load Home", systemImage: "music.note")
-                } description: { Text("Refresh to load your library.") } actions: {
-                    Button("Refresh") { Task { await model.refresh() } }
+                    Label(model.failedSections.isEmpty ? L10n.text("Your music") : L10n.text("Couldn't load Home"), systemImage: "music.note")
+                } description: { Text(L10n.text("Refresh to load your library.")) } actions: {
+                    Button(L10n.text("Refresh")) { Task { await model.refresh() } }
                 }
             }
         }
         .task { await model.loadIfNeeded() }
-        .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }.disabled(model.isRefreshing) }
+        .toolbar { Button(L10n.text("Refresh"), systemImage: "arrow.clockwise") { Task { await model.refresh() } }.disabled(model.isRefreshing) }
     }
     @ViewBuilder private func shelf(_ title: String, entries: [LibraryEntry]) -> some View {
         if !entries.isEmpty {
@@ -98,14 +98,14 @@ struct MacFavoritesView: View {
     let workspace: MacWorkspace
     @State private var kind: LibraryKind = .tracks
     var body: some View {
-        MacLibraryView(content: LibraryContent(kind: kind, favoritesOnly: true), title: "Favorites", workspace: workspace)
+        MacLibraryView(content: LibraryContent(kind: kind, favoritesOnly: true), title: L10n.text("Favorites"), workspace: workspace)
             .id(kind)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Picker("Favorites", selection: $kind) {
-                        Text("Songs").tag(LibraryKind.tracks)
-                        Text("Albums").tag(LibraryKind.albums)
-                        Text("Artists").tag(LibraryKind.artists)
+                    Picker(L10n.text("Favorites"), selection: $kind) {
+                        Text(L10n.text("Songs")).tag(LibraryKind.tracks)
+                        Text(L10n.text("Albums")).tag(LibraryKind.albums)
+                        Text(L10n.text("Artists")).tag(LibraryKind.artists)
                     }.pickerStyle(.segmented).frame(width: 230)
                 }
             }
@@ -131,12 +131,12 @@ struct MacLibraryView: View {
         Group {
             if list.phase == .failed && list.totalCount == 0 {
                 ContentUnavailableView {
-                    Label("Couldn't load \(title.lowercased())", systemImage: "wifi.exclamationmark")
-                } actions: { Button("Retry") { list.retry() } }
+                    Label(L10n.text("Couldn't load \(displayTitle)"), systemImage: "wifi.exclamationmark")
+                } actions: { Button(L10n.text("Retry")) { list.retry() } }
             } else if list.isEmpty {
-                ContentUnavailableView("No \(title.lowercased())", systemImage: "music.note")
+                ContentUnavailableView(L10n.text("No \(displayTitle)"), systemImage: "music.note")
             } else if list.totalCount == 0 {
-                ProgressView("Loading…")
+                ProgressView(L10n.text("Loading…"))
             } else if content.kind == .tracks {
                 MacTrackTable(list: list, content: $content, workspace: workspace).id(content)
             } else {
@@ -153,7 +153,7 @@ struct MacLibraryView: View {
                     }
                     .toolbar {
                         if content.supportsLetterIndex {
-                            Menu("Jump to letter", systemImage: "list.bullet") {
+                            Menu(L10n.text("Jump to letter"), systemImage: "list.bullet") {
                                 ForEach(LibraryIndex.letters, id: \.self) { letter in
                                     Button(String(letter)) {
                                         Task {
@@ -171,7 +171,7 @@ struct MacLibraryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .navigationTitle(title)
+        .navigationTitle(displayTitle)
         .task(id: ObjectIdentifier(list)) {
             if refreshOnEntry { refreshOnEntry = false; workspace.context.library.refresh(content) }
             else { list.loadIfNeeded() }
@@ -180,32 +180,48 @@ struct MacLibraryView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if !sortFields.isEmpty {
-                    Menu("Sort", systemImage: "arrow.up.arrow.down") {
+                    Menu(L10n.text("Sort"), systemImage: "arrow.up.arrow.down") {
                         ForEach(sortFields, id: \.self) { field in
                             Button(sortTitle(field)) { content.sort = LibrarySort(field: field, descending: [.favorite, .dateAdded, .year, .playCount].contains(field)) }
                         }
                         Divider()
-                        Toggle("Descending", isOn: $content.sort.descending)
+                        Toggle(L10n.text("Descending"), isOn: $content.sort.descending)
                     }
                 }
                 HStack(spacing: 8) {
-                    Text(list.totalCount == 1 ? "1 item" : "\(list.totalCount) items").foregroundStyle(.secondary).font(.caption).monospacedDigit()
+                    Text(list.totalCount == 1 ? L10n.text("1 item") : L10n.text("\(list.totalCount) items")).foregroundStyle(.secondary).font(.caption).monospacedDigit()
                         .fixedSize().accessibilityIdentifier("mac.library.count")
-                    Button("Refresh", systemImage: "arrow.clockwise") { workspace.context.library.refresh(content) }
-                        .labelStyle(.iconOnly).help("Refresh this list")
+                    Button(L10n.text("Refresh"), systemImage: "arrow.clockwise") { workspace.context.library.refresh(content) }
+                        .labelStyle(.iconOnly).help(L10n.text("Refresh this list"))
                         .accessibilityIdentifier("mac.library.refresh")
                 }.fixedSize().padding(.horizontal, 4)
             }
         }
-        .alert("Couldn't jump to that letter. Try again.", isPresented: $jumpError) { Button("OK") {} }
+        .alert(L10n.text("Couldn't jump to that letter. Try again."), isPresented: $jumpError) { Button(L10n.text("OK")) {} }
     }
+    private var displayTitle: String {
+        if content.genreID != nil { return title }
+        if content.favoritesOnly { return L10n.text("Favorites") }
+        switch content.kind {
+        case .tracks: return L10n.text("Tracks")
+        case .albums: return L10n.text("Albums")
+        case .artists: return L10n.text("Artists")
+        case .playlists: return L10n.text("Playlists")
+        case .genres: return L10n.text("Genres")
+        }
+    }
+
     private var sortFields: [LibrarySort.Field] { content.kind == .tracks ? [.name, .artist, .album, .duration, .favorite] : content.kind.sortFields }
     private func sortTitle(_ field: LibrarySort.Field) -> String {
         switch field {
-        case .name: "Name"
-        case .dateAdded: "Date added"
-        case .year: "Year"
-        default: field.rawValue.capitalized
+        case .name: L10n.text("Name")
+        case .dateAdded: L10n.text("Date added")
+        case .year: L10n.text("Year")
+        case .artist: L10n.text("Artist")
+        case .album: L10n.text("Album")
+        case .duration: L10n.text("Time")
+        case .favorite: L10n.text("Favorite")
+        case .playCount: L10n.text("Play count")
         }
     }
 }
@@ -215,9 +231,9 @@ struct MacLoadingSlot: View {
     let index: Int
     var body: some View {
         if case .failed = list.slot(at: index) {
-            Button("Retry loading") { list.retry() }.frame(maxWidth: .infinity)
+            Button(L10n.text("Retry loading")) { list.retry() }.frame(maxWidth: .infinity)
         } else if case .empty = list.slot(at: index) {
-            Text("Unavailable item").foregroundStyle(.secondary)
+            Text(L10n.text("Unavailable item")).foregroundStyle(.secondary)
         } else { ProgressView().frame(maxWidth: .infinity) }
     }
 }

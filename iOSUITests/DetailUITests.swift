@@ -108,7 +108,7 @@ final class DetailUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--empty-queue"]
-        app.launch()
+        app.launchEnglishFixture()
         tapHomeCard("home.favorite.artist-nova", in: app)
         XCTAssertTrue(app.staticTexts["detail.title"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["detail.title"].label, "Nova Reyes")
@@ -136,7 +136,7 @@ final class DetailUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--start-tab", "library", "--library-segment", segment]
-        app.launch()
+        app.launchEnglishFixture()
         XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 8))
         return app
     }

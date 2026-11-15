@@ -44,7 +44,7 @@ struct AlbumDetailView: View {
         case .idle, .loading: DetailStatus(kind: .loading)
         case .failed: DetailStatus(kind: .failed { Task { await tracks.reload() } })
         case .loaded where list.isEmpty:
-            DetailStatus(kind: .empty(title: "No songs", symbol: "music.note", text: "This album has no songs in your library."))
+            DetailStatus(kind: .empty(title: L10n.text("No songs"), symbol: "music.note", text: L10n.text("This album has no songs in your library.")))
         case .loaded:
             DetailTrackRows(tracks: list, showsDiscs: true, player: player) { index in
                 request(.tracks(list, startingAt: index, shuffled: false))
@@ -58,7 +58,7 @@ struct AlbumDetailView: View {
             NavigationLink(value: Artist(id: artist.id, name: artist.name, image: ImageRef(itemID: artist.id))) {
                 Text(album.artistName).font(.headline).foregroundStyle(Theme.accent)
             }
-            .accessibilityLabel("Artist: \(album.artistName)")
+            .accessibilityLabel(L10n.text("Artist: \(album.artistName)"))
             .accessibilityIdentifier("detail.artist")
         } else {
             Text(album.artistName).font(.headline).foregroundStyle(Theme.accent)
@@ -76,8 +76,8 @@ struct AlbumDetailView: View {
         switch action {
         case .play: request(.tracks(list, startingAt: 0, shuffled: false))
         case .secondary: request(.tracks(list, startingAt: nil, shuffled: true))
-        case .playNext: request(.playNext(list)); toast = "Playing next"
-        case .addToQueue: request(.addToQueue(list)); toast = "Added to queue"
+        case .playNext: request(.playNext(list)); toast = L10n.text("Playing next")
+        case .addToQueue: request(.addToQueue(list)); toast = L10n.text("Added to queue")
         }
     }
 }

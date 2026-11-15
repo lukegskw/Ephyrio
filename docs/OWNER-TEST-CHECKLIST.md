@@ -4,6 +4,34 @@ Updated 2026-11-15. The owner confirms all latest functional corrections are OK.
 reference, not active retest requests. Publication is now tracked in [the release guide](release/README.md) and
 Phase 9 of PLAN.md; store-signed/TestFlight checks will be defined after localization and distribution preparation.
 
+## Ephyrio release preparation — new checks
+
+The app is now **Ephyrio**, bundle `com.gigliodev.ephyrio`, Apple ID `6835109205`, version **1.0 (1)**.
+Install it alongside JellyBeat; the old app/data are intact. Sign in again and download a new test song in Ephyrio.
+Previous functional acceptance remains valid; the checks below concern the new identity and localization.
+
+1. **Language on each platform:** confirm first launch follows a supported system language. Change Language in
+   Settings, then return to System language. Explicit choices must survive relaunch and sign-out. Initial languages:
+   English, Brazilian Portuguese, Spanish, German, French and Italian. Onboarding exposes the same picker.
+2. **Continuity and layout:** change language with music queued/playing and an active iPhone download. The queue,
+   position, account and files must stay intact. Music/artist/album/playlist names must remain verbatim. Check the
+   longer German/French labels at minimum Mac size, large iPhone text and TV focus. Standard system menus, keyboards,
+   permission prompts and Siri's assistant labels follow Apple's own language settings.
+3. **CarPlay:** it follows the iPhone app language; switching language while connected returns browse/search to the
+   selected tab's root, with audio/queue retained. Check restricted A–Z lists and Search's Siri row. Enable Siri for
+   the **new Ephyrio installation**, open it signed in, and ask “Tocar Alice In Chains no Ephyrio” on the real iPhone.
+   The new development profile includes Siri and CarPlay, but signing cannot prove actual voice recognition.
+4. **Support:** open the button from onboarding/Settings on iPhone and Mac; it must open exactly
+   https://lukegskw.github.io/vouchpass-frontend/support. On TV, scan the QR with a phone and check that destination.
+   No app logs, account/server information or attachments are added. No new support site or reporting service.
+5. **Store preparation decisions:** provide an applicable public privacy-policy URL and a dedicated externally
+   reachable demo server/account with original/licensed music for App Review. Enter credentials privately in App
+   Store Connect, never in this repository. Final localized screenshot/video and TestFlight acceptance follow.
+
+The compiled translations/plurals, language persistence and an English→Portuguese→System UI flow have automated
+coverage. Translations still need native-language editorial review. Store distribution validation and physical
+Ephyrio checks must not be inferred from earlier JellyBeat acceptance.
+
 ## 0. Latest corrections — owner accepted; reference only
 
 1. **Siri on the physical iPhone:** open the updated signed-in app once, then say **“Tocar Alice In Chains no Ephyrio”**.
@@ -34,7 +62,7 @@ Phase 9 of PLAN.md; store-signed/TestFlight checks will be defined after localiz
    Physical smoothness is still an owner check. Background/offline/format behavior was already accepted and need not
    be repeated unless this retest exposes a regression.
 
-Build/install over the existing applications to preserve sign-in and downloaded data. The signed iPhone build uses
+For later Ephyrio updates, install over the existing Ephyrio application to preserve its data; do not uninstall JellyBeat. The signed iPhone build uses
 **Ephyrio-iOS-Startup**, Apple TV uses **Ephyrio-tvOS**, and Mac uses **Ephyrio-macOS**. Final installation and
 regression results are recorded in PLAN.md; no uninstall or permission reset is required. The final iPhone update
 was installed successfully. The signed TV build is ready, but automatic installation could not connect to the physical

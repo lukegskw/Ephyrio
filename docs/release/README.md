@@ -11,7 +11,7 @@ The first version will be free; an optional subscription for future advanced fea
 | 1. Product identity | Check candidate names and prepare the final display name, icon exports and copy. | Choose the public name after reviewing the findings. |
 | 2. Localization | Translate the app and store materials; implement system default plus a selectable language; check layouts. | Review terminology and help obtain native-language editorial checks. |
 | 3. Distribution audit | Configure and validate Release signing, privacy resources, notices, version/build and archives. | Complete Apple account agreements and declarations that require the Account Holder. |
-| 4. Public information | Draft privacy/support pages and App Review instructions. | Supply the public support contact/site and a review-only, externally reachable demo server. |
+| 4. Public information | Prepare privacy and App Review instructions; use the owner-selected existing support page. | Supply an applicable privacy-policy URL and review-only, externally reachable demo server. |
 | 5. Store materials | Capture the localized app; compose screenshots, promotional graphics and optional videos. | Review the concrete exported materials and approve the demo catalog's media rights. |
 | 6. App Store Connect | Prepare the app/platform records, localized metadata and uploaded builds. | Sign in/complete 2FA when needed; confirm territories, contact details and account declarations. |
 | 7. TestFlight | Prepare a focused distribution-build checklist and process feedback. | Test installed store-signed builds on iPhone/iPad, Mac, TV and real CarPlay. |
@@ -51,7 +51,7 @@ See [Apple: Add platforms](https://developer.apple.com/help/app-store-connect/cr
    actually archived. Final app licensing is an owner decision; no repository license is invented here.
 9. **Release SDK:** validate an archive made with an Apple-supported public Xcode/SDK at upload time. Existing Debug
    builds and device installation are not App Store validation or TestFlight acceptance.
-10. **Public URLs and reviewer access:** support/privacy pages and a functioning external review catalog are still needed.
+10. **Public URLs and reviewer access:** the support URL is selected; an applicable privacy-policy URL and functioning external review catalog are still needed.
     Credentials belong in App Review information, never in committed documentation or promotional captures.
 
 Apple's [privacy manifest documentation](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files)
@@ -86,11 +86,11 @@ the Ephyrio identity change (ADR-035). No store upload, domain purchase or publi
 
 - Public name is Ephyrio, chosen by the owner with a new App Store record. Name-check findings remain documented;
   this does not certify trademark/domain clearance.
-- Public support email and website/domain. No domain has been bought or reserved.
+- Support uses the existing [owner-selected page](https://lukegskw.github.io/vouchpass-frontend/support). No new domain/site/reporting service. An Ephyrio privacy-policy URL remains pending.
 - Review-server hosting/access and permission to use its music/artwork in review and marketing.
 - Release territories and the Account Holder's applicable trader/account declarations. For EU distribution,
   [Apple requires a trader-status assessment](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/);
   do not infer a legal status from the app being free.
 
-The next implementation task is P9.1 localization. The remaining work is tracked in PLAN.md; functional acceptance
+P9.1 localization and the selected support link are implemented and under verification. The remaining work is tracked in PLAN.md; functional acceptance
 of the previous phases remains closed.

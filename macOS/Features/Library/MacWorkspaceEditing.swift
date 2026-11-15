@@ -18,7 +18,7 @@ extension MacWorkspace {
             do { try await action() }
             catch is CancellationError {} catch {
                 guard let self, self.context.isCurrent(), !Task.isCancelled else { return }
-                self.error = "Couldn't complete this action. Check your connection and try again."
+                self.error = L10n.text("Couldn't complete this action. Check your connection and try again.")
             }
         }
     }
@@ -35,7 +35,7 @@ extension MacWorkspace {
             let tracks = try await selection.resolve(using: context.details)
             guard context.isCurrent() else { throw CancellationError() }
             _ = try await context.play(next ? .playNext(tracks) : .addToQueue(tracks))
-            if context.isCurrent(), !Task.isCancelled { notice = "Added \(tracks.count) songs to the queue" }
+            if context.isCurrent(), !Task.isCancelled { notice = L10n.text("Added \(tracks.count) songs to the queue") }
         }
     }
     private func resolveTransfers(_ values: [MacMusicTransfer]) async throws -> [Track] {
@@ -76,7 +76,7 @@ extension MacWorkspace {
                     _ = editor.drop([MacQueueEditor.dragPrefix + id.uuidString], before: target)
                 }
             }
-            notice = "Added \(tracks.count) songs to the queue"
+            notice = L10n.text("Added \(tracks.count) songs to the queue")
         }
         return true
     }
@@ -107,10 +107,10 @@ extension MacWorkspace {
             guard context.isCurrent() else { return false }
             context.library.reloadLists(of: .playlists)
             playlistRevision += 1
-            notice = "Added \(tracks.count) songs to \(playlist.name)"
+            notice = L10n.text("Added \(tracks.count) songs to \(playlist.name)")
             return true
         } catch {
-            if context.isCurrent(), !Task.isCancelled { self.error = "Couldn't finish adding songs. Check the playlist before trying again." }
+            if context.isCurrent(), !Task.isCancelled { self.error = L10n.text("Couldn't finish adding songs. Check the playlist before trying again.") }
             return false
         }
     }
@@ -124,10 +124,10 @@ extension MacWorkspace {
             guard context.isCurrent() else { return false }
             context.library.reloadLists(of: .playlists)
             playlistRevision += 1
-            notice = "Created \(playlist.name)"
+            notice = L10n.text("Created \(playlist.name)")
             return true
         } catch {
-            if context.isCurrent(), !Task.isCancelled { self.error = "Couldn't create this playlist. Check your playlists before trying again." }
+            if context.isCurrent(), !Task.isCancelled { self.error = L10n.text("Couldn't create this playlist. Check your playlists before trying again.") }
             return false
         }
     }
@@ -155,15 +155,15 @@ struct MacMusicAccessibility: ViewModifier {
                 return .handled
             }
             .accessibilityLabel(item.title + ", " + item.subtitle)
-            .accessibilityValue(item.canFavorite && workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? "Favorite" : "")
+            .accessibilityValue(item.canFavorite && workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? L10n.text("Favorite") : "")
             .accessibilityActions {
                 if item.source != nil {
-                    Button("Play Next") { workspace.enqueueSelection(selection, next: true) }
-                    Button("Add to Queue") { workspace.enqueueSelection(selection, next: false) }
-                    Button("Add to Playlist") { workspace.playlistSelection = selection }
+                    Button(L10n.text("Play Next")) { workspace.enqueueSelection(selection, next: true) }
+                    Button(L10n.text("Add to Queue")) { workspace.enqueueSelection(selection, next: false) }
+                    Button(L10n.text("Add to Playlist")) { workspace.playlistSelection = selection }
                 }
                 if item.canFavorite {
-                    Button(workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? "Unfavorite" : "Favorite") {
+                    Button(workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? L10n.text("Unfavorite") : L10n.text("Favorite")) {
                         workspace.toggleFavorite(item)
                     }
                 }

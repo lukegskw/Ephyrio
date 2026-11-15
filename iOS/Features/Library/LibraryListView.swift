@@ -36,14 +36,14 @@ struct LibraryListView: View {
         Group {
             switch list.phase {
             case .idle, .loading:
-                ProgressView("Loading…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView(L10n.text("Loading…")).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed:
                 ContentUnavailableView {
-                    Label("Couldn't load your library", systemImage: "wifi.exclamationmark")
+                    Label(L10n.text("Couldn't load your library"), systemImage: "wifi.exclamationmark")
                 } description: {
-                    Text("Check your connection and try again.")
+                    Text(L10n.text("Check your connection and try again."))
                 } actions: {
-                    Button("Retry") { list.retry() }.jellyProminentButton()
+                    Button(L10n.text("Retry")) { list.retry() }.jellyProminentButton()
                         .accessibilityIdentifier("library.retry")
                 }
             case .loaded where list.totalCount == 0:
@@ -104,22 +104,22 @@ struct LibraryListView: View {
             Button { play(.libraryTrack(list, index: index)) } label: {
                 TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id, isPlaying: player.isPlaying)
             }
-            .accessibilityLabel("Play \(track.title) by \(track.artistName)")
+            .accessibilityLabel(L10n.text("Play \(track.title) by \(track.artistName)"))
             .accessibilityIdentifier("library.row.\(item.id)")
             .trackMenu(track)
         case .album(let album):
             NavigationLink(value: album) { LibraryRow(album: album) }
-                .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
+                .accessibilityLabel(L10n.text("Open album \(album.title) by \(album.artistName)"))
                 .accessibilityIdentifier("library.row.\(item.id)")
                 .albumMenu(album)
         case .artist(let artist):
             NavigationLink(value: artist) { LibraryRow(artist: artist) }
-                .accessibilityLabel("Open artist \(artist.name)")
+                .accessibilityLabel(L10n.text("Open artist \(artist.name)"))
                 .accessibilityIdentifier("library.row.\(item.id)")
                 .artistMenu(artist)
         case .playlist(let playlist):
             NavigationLink(value: playlist) { LibraryRow(playlist: playlist) }
-                .accessibilityLabel("Open playlist \(playlist.name)")
+                .accessibilityLabel(L10n.text("Open playlist \(playlist.name)"))
                 .accessibilityIdentifier("library.row.\(item.id)")
                 .playlistMenu(playlist)
         case .genre(let genre):
@@ -147,11 +147,11 @@ struct LibraryListView: View {
     }
 
     private var emptyTitle: String {
-        content.favoritesOnly ? "No favorites yet" : "Nothing here yet"
+        content.favoritesOnly ? L10n.text("No favorites yet") : L10n.text("Nothing here yet")
     }
     private var emptySymbol: String { content.favoritesOnly ? "heart" : "music.note" }
     private var emptyDescription: String {
-        content.favoritesOnly ? "Mark \(content.kind == .tracks ? "songs" : content.kind.rawValue) with a heart to find them here."
-                              : "Add music to your Jellyfin library to see it here."
+        content.favoritesOnly ? L10n.text("Mark items with a heart to find them here.")
+                              : L10n.text("Add music to your Jellyfin library to see it here.")
     }
 }

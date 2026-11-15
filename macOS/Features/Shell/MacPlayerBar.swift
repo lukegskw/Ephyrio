@@ -12,40 +12,40 @@ struct MacPlayerBar: View {
             HStack(spacing: 12) {
                 if let expand {
                     Button(action: expand) { cover }
-                        .buttonStyle(.plain).help("Expand Now Playing")
-                        .accessibilityLabel("Expand Now Playing")
+                        .buttonStyle(.plain).help(L10n.text("Expand Now Playing"))
+                        .accessibilityLabel(L10n.text("Expand Now Playing"))
                         .accessibilityIdentifier("mac.player.expand")
                 } else { cover }
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(player.currentTrack?.title ?? "Nothing playing")
+                    Text(player.currentTrack?.title ?? L10n.text("Nothing playing"))
                         .font(.headline).lineLimit(1).accessibilityIdentifier("mac.player.title")
-                        .accessibilityLabel(player.currentTrack?.title ?? "Nothing playing")
-                    Text(player.currentTrack?.artistName ?? "Choose music to start listening")
+                        .accessibilityLabel(player.currentTrack?.title ?? L10n.text("Nothing playing"))
+                    Text(player.currentTrack?.artistName ?? L10n.text("Choose music to start listening"))
                         .font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
                     if player.currentTrack != nil {
-                        Text(player.isBuffering ? "Buffering…" : player.isPlaying ? "Playing" : "Paused")
+                        Text(player.isBuffering ? L10n.text("Buffering…") : player.isPlaying ? L10n.text("Playing") : L10n.text("Paused"))
                             .font(.caption2).foregroundStyle(Theme.muted).accessibilityIdentifier("mac.player.state")
                     }
                 }
-                .help(player.currentTrack.map { "\($0.title) — \($0.artistName)" } ?? "Nothing playing")
+                .help(player.currentTrack.map { L10n.text("\($0.title) — \($0.artistName)") } ?? L10n.text("Nothing playing"))
             }.frame(minWidth: 180, idealWidth: 240, maxWidth: 280, alignment: .leading)
 
             VStack(spacing: 8) {
                 HStack(spacing: 22) {
-                    control("Shuffle", symbol: "shuffle", active: player.isShuffled) { player.setShuffle(!player.isShuffled) }
-                    control("Previous", symbol: "backward.end.fill") { player.previous() }
+                    control(L10n.text("Shuffle"), symbol: "shuffle", active: player.isShuffled) { player.setShuffle(!player.isShuffled) }
+                    control(L10n.text("Previous"), symbol: "backward.end.fill") { player.previous() }
                     Button { player.togglePlayPause() } label: {
                         Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                             .font(.title3).frame(width: 34, height: 30)
                     }
                     .buttonStyle(.borderedProminent).tint(Theme.accent)
-                    .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+                    .accessibilityLabel(player.isPlaying ? L10n.text("Pause") : L10n.text("Play"))
                     .accessibilityIdentifier("mac.player.playPause")
                     .disabled(player.currentTrack == nil)
-                    control("Next", symbol: "forward.end.fill") { player.next() }
+                    control(L10n.text("Next"), symbol: "forward.end.fill") { player.next() }
                         .disabled(player.queueState.indexAfterCurrent(automatic: false) == nil)
-                    control("Repeat", symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
-                            active: player.repeatMode != .off, value: player.repeatMode.rawValue) {
+                    control(L10n.text("Repeat"), symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
+                            active: player.repeatMode != .off, value: L10n.key(player.repeatMode.rawValue.capitalized)) {
                         player.setRepeat(player.repeatMode.cycled)
                     }
                 }
@@ -56,13 +56,13 @@ struct MacPlayerBar: View {
                 Image(systemName: player.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .foregroundStyle(Theme.muted).accessibilityHidden(true)
                 Slider(value: Binding(get: { player.volume }, set: { player.setVolume($0) }), in: 0...1)
-                    .accessibilityLabel("Volume")
-                    .accessibilityValue("\(Int(player.volume * 100)) percent")
+                    .accessibilityLabel(L10n.text("Volume"))
+                    .accessibilityValue(L10n.text("\(Int(player.volume * 100)) percent"))
                     .accessibilityIdentifier("mac.player.volume")
                 Button { showsQueue.toggle() } label: { Image(systemName: "list.bullet") }
-                    .buttonStyle(.borderless).help("Show queue")
-                    .accessibilityLabel("Queue")
-                    .accessibilityValue(showsQueue ? "Shown" : "Hidden")
+                    .buttonStyle(.borderless).help(L10n.text("Show queue"))
+                    .accessibilityLabel(L10n.text("Queue"))
+                    .accessibilityValue(showsQueue ? L10n.text("Shown") : L10n.text("Hidden"))
                     .accessibilityIdentifier("mac.player.queue")
                     .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace?.dropIntoQueue(values, before: nil) ?? false }
             }.frame(width: 160)
@@ -84,8 +84,8 @@ struct MacPlayerBar: View {
         Button(action: action) { Image(systemName: symbol).frame(width: 20, height: 24) }
             .buttonStyle(.borderless).foregroundStyle(active ? Theme.gold : Theme.text)
             .help(title).accessibilityLabel(title)
-            .accessibilityValue(value ?? (active ? "On" : "Off"))
-            .accessibilityIdentifier("mac.player.\(title.lowercased())")
+            .accessibilityValue(value ?? (active ? L10n.text("On") : L10n.text("Off")))
+            .accessibilityIdentifier("mac.player.\(symbol == "shuffle" ? "shuffle" : symbol == "backward.end.fill" ? "previous" : symbol == "forward.end.fill" ? "next" : "repeat")")
             .disabled(player.currentTrack == nil)
     }
 }
@@ -105,8 +105,8 @@ private struct MacScrubber: View {
                 if editing { dragSession = player.playSessionID }
                 else if dragSession == player.playSessionID { seek(value) }
             }
-            .accessibilityLabel("Playback position")
-            .accessibilityValue("\(clock(player.elapsed)) of \(clock(player.duration))")
+            .accessibilityLabel(L10n.text("Playback position"))
+            .accessibilityValue(L10n.text("\(clock(player.elapsed)) of \(clock(player.duration))"))
             .accessibilityIdentifier("mac.player.position")
             .disabled(player.currentTrack == nil || player.duration <= 0)
             Text(clock(player.duration)).frame(width: 42, alignment: .leading).accessibilityHidden(true)

@@ -5,7 +5,18 @@ import JellyCore
 enum MacDestination: String, CaseIterable, Identifiable {
     case home, search, albums, artists, tracks, genres, favorites, playlists
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    @MainActor var title: String {
+        switch self {
+        case .home: L10n.text("Home")
+        case .search: L10n.text("Search")
+        case .albums: L10n.text("Albums")
+        case .artists: L10n.text("Artists")
+        case .tracks: L10n.text("Tracks")
+        case .genres: L10n.text("Genres")
+        case .favorites: L10n.text("Favorites")
+        case .playlists: L10n.text("Playlists")
+        }
+    }
     var symbol: String {
         switch self {
         case .home: "house.fill"
@@ -74,8 +85,8 @@ struct MacAppShell: View {
                 if workspace.isLoadingPlayback { ProgressView().controlSize(.small).padding() }
             }
             .overlay(alignment: .bottomTrailing) { noticeView }
-            .alert("Couldn't complete this action", isPresented: Binding(get: { workspace.error != nil && workspace.playlistSelection == nil }, set: { if !$0 { workspace.error = nil } })) {
-                Button("OK") { workspace.error = nil }
+            .alert(L10n.text("Couldn't complete this action"), isPresented: Binding(get: { workspace.error != nil && workspace.playlistSelection == nil }, set: { if !$0 { workspace.error = nil } })) {
+                Button(L10n.text("OK")) { workspace.error = nil }
             } message: { Text(workspace.error ?? "") }
     }
     private var shellLayout: some View {
@@ -100,7 +111,7 @@ struct MacAppShell: View {
         return List(selection: $workspace.selection) {
             link(.home)
             link(.search)
-            Section("Library") { ForEach(library) { link($0) } }
+            Section(L10n.text("Library")) { ForEach(library) { link($0) } }
             Section { link(.playlists) }
         }
         .listStyle(.sidebar).navigationTitle("Ephyrio")
@@ -149,7 +160,7 @@ struct MacAppShell: View {
     }
     @ViewBuilder private var noticeView: some View {
         if let notice = workspace.notice {
-            HStack { Text(notice); Button("Dismiss", systemImage: "xmark") { workspace.notice = nil }.labelStyle(.iconOnly) }
+            HStack { Text(notice); Button(L10n.text("Dismiss"), systemImage: "xmark") { workspace.notice = nil }.labelStyle(.iconOnly) }
                 .padding(12).background(Theme.ink2, in: RoundedRectangle(cornerRadius: 10))
                 .padding(.trailing, 16).padding(.bottom, 126)
         }

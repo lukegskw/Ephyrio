@@ -58,17 +58,17 @@ struct ComponentGallery: View {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Ephyrio").font(.largeTitle.bold())
-                    Text("Shared components · Verdão").font(.subheadline).foregroundStyle(Theme.muted)
+                    Text(L10n.text("Shared components · Verdão")).font(.subheadline).foregroundStyle(Theme.muted)
                 }
                 .padding(.horizontal, 20)
-                SectionCarousel("Recently played") {
+                SectionCarousel(L10n.text("Recently played")) {
                     ForEach(ComponentPreviewData.albums) { AlbumCard(album: $0) }
                 }
-                SectionCarousel("Artists", itemWidth: 112) {
+                SectionCarousel(L10n.text("Artists"), itemWidth: 112) {
                     ForEach(ComponentPreviewData.artists) { ArtistCircle(artist: $0) }
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Tracks").font(.title3.bold()).padding(.bottom, 8)
+                    Text(L10n.text("Tracks")).font(.title3.bold()).padding(.bottom, 8)
                     TrackRow(track: ComponentPreviewData.tracks[0])
                     Rectangle().fill(Theme.line).frame(height: 1)
                     TrackRow(track: ComponentPreviewData.tracks[1], isCurrent: true, isPlaying: true)

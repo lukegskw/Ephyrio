@@ -2,11 +2,11 @@ import SwiftUI
 
 /// Lazy, horizontal content with consistent page insets. Cards can be Buttons or NavigationLinks.
 struct SectionCarousel<Content: View>: View {
-    let title: LocalizedStringKey
+    let title: String
     var itemWidth: CGFloat = 152
     private let content: Content
 
-    init(_ title: LocalizedStringKey, itemWidth: CGFloat = 152, @ViewBuilder content: () -> Content) {
+    init(_ title: String, itemWidth: CGFloat = 152, @ViewBuilder content: () -> Content) {
         self.title = title
         self.itemWidth = itemWidth
         self.content = content()

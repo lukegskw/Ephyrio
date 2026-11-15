@@ -41,7 +41,7 @@ struct ShellPreview: View {
     @ViewBuilder
     private var content: some View {
         if signedOut {
-            Text("Signed out").ephyrioTheme()
+            Text(L10n.text("Signed out")).ephyrioTheme()
         } else {
             AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
                      settings: SettingsContext(streaming: streaming, userName: "lucas", serverAddress: "https://jellyfin.example",

@@ -6,7 +6,7 @@ import XCTest
     private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-mac"] + arguments
-        app.launch()
+        app.launchEnglishFixture()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
         return app
     }
@@ -56,7 +56,7 @@ import XCTest
         app.buttons["mac.player.shuffle"].click()
         XCTAssertEqual(app.buttons["mac.player.shuffle"].value as? String, "On")
         app.buttons["mac.player.repeat"].click()
-        XCTAssertEqual(app.buttons["mac.player.repeat"].value as? String, "all")
+        XCTAssertEqual(app.buttons["mac.player.repeat"].value as? String, "All")
         app.buttons["mac.player.queue"].click()
         XCTAssertTrue(app.staticTexts["mac.queue.title"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.staticTexts["mac.queue.title"].label, "Queue (3)")

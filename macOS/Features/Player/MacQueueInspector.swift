@@ -39,13 +39,13 @@ struct MacQueueInspector: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Queue (\(player.queueItems.count))").font(.headline).accessibilityIdentifier("mac.queue.title")
+                Text(L10n.text("Queue (\(player.queueItems.count))")).font(.headline).accessibilityIdentifier("mac.queue.title")
                 Spacer()
-                Button("Close queue", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.borderless)
+                Button(L10n.text("Close queue"), systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.borderless)
             }.padding(16)
             Divider()
             if player.queueItems.isEmpty {
-                ContentUnavailableView("The queue is empty.", systemImage: "music.note.list")
+                ContentUnavailableView(L10n.text("The queue is empty."), systemImage: "music.note.list")
                     .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace.dropIntoQueue(values, before: nil) }
             } else {
                 ScrollView {
@@ -55,7 +55,7 @@ struct MacQueueInspector: View {
                                 .draggable(MacMusicTransfer.queue(entry.id))
                                 .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace.dropIntoQueue(values, before: entry.id) }
                         }
-                        Text("End of queue").font(.caption).foregroundStyle(.secondary)
+                        Text(L10n.text("End of queue")).font(.caption).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .contentShape(Rectangle())
                             .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace.dropIntoQueue(values, before: nil) }
@@ -92,18 +92,18 @@ struct MacQueueInspector: View {
                     Spacer(minLength: 0)
                     if isCurrent { Image(systemName: "speaker.wave.2.fill").foregroundStyle(Theme.accent) }
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain).help("Play \(entry.track.title)")
-            Button("Remove \(entry.track.title)", systemImage: "xmark") { editor.remove(entry.id) }
+            }.buttonStyle(.plain).help(L10n.text("Play \(entry.track.title)"))
+            Button(L10n.text("Remove \(entry.track.title)"), systemImage: "xmark") { editor.remove(entry.id) }
                 .labelStyle(.iconOnly).buttonStyle(.borderless)
         }
         .padding(12)
         .background(isCurrent ? Theme.accent.opacity(0.1) : .clear)
         .contextMenu {
-            Button("Play") { editor.jump(entry.id) }
-            Button("Move Up") { editor.move(entry.id, by: -1) }.disabled(editor.index(entry.id) == 0)
-            Button("Move Down") { editor.move(entry.id, by: 1) }.disabled(editor.index(entry.id) == player.queueItems.count - 1)
+            Button(L10n.text("Play")) { editor.jump(entry.id) }
+            Button(L10n.text("Move Up")) { editor.move(entry.id, by: -1) }.disabled(editor.index(entry.id) == 0)
+            Button(L10n.text("Move Down")) { editor.move(entry.id, by: 1) }.disabled(editor.index(entry.id) == player.queueItems.count - 1)
             Divider()
-            Button("Remove from Queue", role: .destructive) { editor.remove(entry.id) }
+            Button(L10n.text("Remove from Queue"), role: .destructive) { editor.remove(entry.id) }
         }
         .focusable(interactions: .activate).focused($focused, equals: entry.id)
         .onKeyPress(.return, phases: .down) { _ in editor.jump(entry.id); return .handled }
@@ -112,9 +112,9 @@ struct MacQueueInspector: View {
             workspace.handleSpace(modifiers: press.modifiers); return .handled
         }
         .onKeyPress(.delete, phases: .down) { _ in editor.remove(entry.id); return .handled }
-        .accessibilityAction(named: "Move Up") { editor.move(entry.id, by: -1) }
-        .accessibilityAction(named: "Move Down") { editor.move(entry.id, by: 1) }
-        .accessibilityAction(named: "Remove from Queue") { editor.remove(entry.id) }
+        .accessibilityAction(named: L10n.text("Move Up")) { editor.move(entry.id, by: -1) }
+        .accessibilityAction(named: L10n.text("Move Down")) { editor.move(entry.id, by: 1) }
+        .accessibilityAction(named: L10n.text("Remove from Queue")) { editor.remove(entry.id) }
         .accessibilityIdentifier("mac.queue.\(entry.id)")
     }
 }
@@ -127,23 +127,23 @@ struct MacExpandedNowPlaying: View {
     var body: some View {
         VStack(spacing: 20) {
             HStack {
-                Text("Now Playing").font(.title2.bold())
+                Text(L10n.text("Now Playing")).font(.title2.bold())
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L10n.text("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 24).padding(.top, 20)
             Spacer(minLength: 0)
             ArtworkView(image: player.currentTrack?.image, pixelWidth: 900)
                 .frame(width: 300, height: 300)
             VStack(spacing: 8) {
-                Text(player.currentTrack?.title ?? "Nothing playing").font(.title.bold()).lineLimit(2).multilineTextAlignment(.center)
-                Text(player.currentTrack?.artistName ?? "Choose music from your library").foregroundStyle(Theme.muted).lineLimit(2)
+                Text(player.currentTrack?.title ?? L10n.text("Nothing playing")).font(.title.bold()).lineLimit(2).multilineTextAlignment(.center)
+                Text(player.currentTrack?.artistName ?? L10n.text("Choose music from your library")).foregroundStyle(Theme.muted).lineLimit(2)
                 if let album = player.currentTrack?.album { Text(album.name).font(.callout).foregroundStyle(Theme.muted) }
                 if let track = player.currentTrack {
-                    Button(player.currentTrack?.isFavorite == true ? "Unfavorite" : "Favorite", systemImage: "heart") {
+                    Button(player.currentTrack?.isFavorite == true ? L10n.text("Unfavorite") : L10n.text("Favorite"), systemImage: "heart") {
                         workspace.toggleFavorite(.track(track))
                     }.contextMenu { MacMusicMenu(item: .track(track), workspace: workspace) }
                 }
-                if player.error != nil { Text("Playback failed. Try another song or check your connection.").foregroundStyle(.red).font(.callout) }
+                if player.error != nil { Text(L10n.text("Playback failed. Try another song or check your connection.")).foregroundStyle(.red).font(.callout) }
             }.padding(.horizontal, 24)
             Spacer(minLength: 0)
             MacPlayerBar(player: player, showsQueue: Binding(get: { false }, set: { _ in dismiss(); showQueue() }), workspace: workspace, expand: nil)

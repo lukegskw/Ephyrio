@@ -38,7 +38,7 @@ final class LaunchAnimationUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--start-tab", "library"]
-        app.launch()
+        app.launchEnglishFixture()
         XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.descendants(matching: .any)["launchAnimation"].exists)
     }
@@ -48,7 +48,7 @@ final class LaunchAnimationUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--show-launch-animation", "--start-tab", "library"]
             + (reduceMotion ? ["--force-reduce-motion"] : [])
-        app.launch()
+        app.launchEnglishFixture()
         return app
     }
 }

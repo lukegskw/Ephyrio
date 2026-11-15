@@ -39,14 +39,14 @@ private struct MacCollectionDetails: View {
             VStack(alignment: .leading, spacing: 24) {
                 MacDetailHeader(item: item, workspace: workspace, songs: model.value ?? [])
                 if let songs = model.value {
-                    if songs.isEmpty { Text("No playable songs.").foregroundStyle(.secondary) }
+                    if songs.isEmpty { Text(L10n.text("No playable songs.")).foregroundStyle(.secondary) }
                     MacSongList(songs: songs, workspace: workspace)
                 } else if model.phase == .failed {
-                    Button("Couldn't load songs. Retry") { Task { await model.reload() } }
-                } else { ProgressView("Loading songs…") }
+                    Button(L10n.text("Couldn't load songs. Retry")) { Task { await model.reload() } }
+                } else { ProgressView(L10n.text("Loading songs…")) }
             }.padding(24)
         }.task { await model.loadIfNeeded() }
-        .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.reload() } } }
+        .toolbar { Button(L10n.text("Refresh"), systemImage: "arrow.clockwise") { Task { await model.reload() } } }
         .onChange(of: workspace.playlistRevision) { _, _ in Task { await model.reload() } }
     }
 }
@@ -65,20 +65,20 @@ private struct MacArtistDetails: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 MacDetailHeader(item: .artist(artist), workspace: workspace, songs: model.value?.topTracks ?? [])
-                Button("Start artist mix", systemImage: "shuffle") { workspace.start(.artistMix(artist)) }
+                Button(L10n.text("Start artist mix"), systemImage: "shuffle") { workspace.start(.artistMix(artist)) }
                 if let content = model.value {
                     if content.topTracksFailed || content.albumsFailed {
-                        Button("Some artist content couldn't load. Retry") { Task { await model.reload() } }
+                        Button(L10n.text("Some artist content couldn't load. Retry")) { Task { await model.reload() } }
                     }
-                    Text("Most played").font(.title2.bold())
+                    Text(L10n.text("Most played")).font(.title2.bold())
                     MacSongList(songs: content.topTracks, workspace: workspace)
-                    Text("Albums").font(.title2.bold())
+                    Text(L10n.text("Albums")).font(.title2.bold())
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 210), spacing: 20)], spacing: 20) {
                         ForEach(content.albums) { MacEntryCard(item: .album($0), workspace: workspace) }
                     }
                 } else if model.phase == .failed {
-                    Button("Couldn't load artist. Retry") { Task { await model.reload() } }
-                } else { ProgressView("Loading artist…") }
+                    Button(L10n.text("Couldn't load artist. Retry")) { Task { await model.reload() } }
+                } else { ProgressView(L10n.text("Loading artist…")) }
             }.padding(24)
         }.task { await model.loadIfNeeded() }
     }
@@ -94,13 +94,13 @@ private struct MacDetailHeader: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(item.title).font(.largeTitle.bold()).textSelection(.enabled)
                 Text(item.subtitle).foregroundStyle(Theme.muted)
-                Text("\(songs.count) songs · \(macDuration(songs.reduce(0) { $0 + $1.duration }))").font(.caption).foregroundStyle(Theme.muted)
+                Text(L10n.text("\(songs.count) songs · \(macDuration(songs.reduce(0) { $0 + $1.duration }))")).font(.caption).foregroundStyle(Theme.muted)
                 HStack {
-                    Button("Play", systemImage: "play.fill") { workspace.start(.tracks(songs, startingAt: 0, shuffled: false)) }
+                    Button(L10n.text("Play"), systemImage: "play.fill") { workspace.start(.tracks(songs, startingAt: 0, shuffled: false)) }
                         .buttonStyle(.borderedProminent)
-                    Button("Shuffle", systemImage: "shuffle") { workspace.start(.tracks(songs, startingAt: nil, shuffled: true)) }
-                    Button("Add to Queue", systemImage: "text.badge.plus") { workspace.start(.addToQueue(songs)) }
-                    Button("Add to Playlist…", systemImage: "text.badge.plus") { workspace.playlistSelection = .tracks(songs) }
+                    Button(L10n.text("Shuffle"), systemImage: "shuffle") { workspace.start(.tracks(songs, startingAt: nil, shuffled: true)) }
+                    Button(L10n.text("Add to Queue"), systemImage: "text.badge.plus") { workspace.start(.addToQueue(songs)) }
+                    Button(L10n.text("Add to Playlist…"), systemImage: "text.badge.plus") { workspace.playlistSelection = .tracks(songs) }
                 }.disabled(songs.isEmpty)
             }
         }.contextMenu { MacMusicMenu(item: item, workspace: workspace) }

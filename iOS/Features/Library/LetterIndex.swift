@@ -34,7 +34,7 @@ struct LetterIndex: View {
         .frame(width: 22)
         // Dragging on 27 tiny targets is not an option for VoiceOver: one adjustable control steps letter by letter.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Jump to letter")
+        .accessibilityLabel(L10n.text("Jump to letter"))
         .accessibilityValue(String(letters[min(accessibleIndex, letters.count - 1)]))
         .accessibilityAdjustableAction { direction in
             switch direction {

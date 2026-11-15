@@ -1,5 +1,5 @@
 {
-  "status": "Draft copy; native-language editorial review and app localization pending. Not an App Store Connect API payload.",
+  "status": "Draft copy; app translation implemented, verification and native-language editorial review pending. Not an App Store Connect API payload.",
   "current_display_name": "Ephyrio",
   "candidate_display_name": null,
   "brand_decision": "Chosen by the owner; App Store Connect record created. Trademark/domain findings remain documented; no domain purchase claimed.",
@@ -119,5 +119,6 @@
   },
   "bundle_identifier": "com.gigliodev.ephyrio",
   "app_store_id": "6835109205",
-  "version": "1.0"
+  "version": "1.0",
+  "support_url": "https://lukegskw.github.io/vouchpass-frontend/support"
 }

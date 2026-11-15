@@ -1257,3 +1257,28 @@ Fresh signed-out isolated-simulator launch without LLDB: before App init 338 ms,
 These are simulator observations, not a physical-device benchmark. The old physical app/data was not removed.
 
 The complete Core iOS run exposed an existing scheduler-sensitive sign-out regression test: a wall-clock assertion under full-suite load exceeded one second. P6.4 now injects the deadline sleeper and proves that exactly the requested 10 ms deadline releases the flush while the network report remains blocked. Production still uses Task.sleep with the same deadline. Forty focused tests passed; removing the deadline completion caused the targeted regression to fail, then the source was restored. Final complete runs follow localization.
+
+## ADR-036 — Shared app catalogs and device-local language override (2026-11-15)
+
+**Status:** Accepted; owner layout/device acceptance pending.
+
+Package English, Brazilian Portuguese, Spanish, German, French and Italian in shared app String Catalogs. Use
+Foundation's typed localized interpolation and an explicit locale bundle for native CarPlay and SwiftUI alike.
+Persist the observable selection separately from authentication; the default resolves supported system preferences.
+Update the environment without replacing view identities, the player or account services. Keep all server metadata
+verbatim and keep JellyCore independent of the UI resources. CarPlay templates rebuild in place at the selected
+tab's root on an explicit language change, preserving playback and reapplying vehicle limits. Native system panels
+and standard menus retain Apple's language handling. No private AppleLanguages mutation or method swizzling.
+
+Resource/format validation and compiled-bundle/plural tests complement interface tests. Deliberately forcing the
+English bundle failed the translated Settings and singular/plural checks in five locales (15 issues), then restored.
+English fixture defaults are DEBUG-only and isolated from the owner's language preference.
+
+## ADR-037 — One owner-selected external support link (2026-11-15)
+
+**Status:** Accepted by the owner.
+
+Support is only a button opening https://lukegskw.github.io/vouchpass-frontend/support. TV presents the same URL
+as a QR code. No new site/domain, report form, queue, diagnostics collection or upload is implemented. This replaces
+the larger proposal from the release audit. The page was observed in Chrome with its support contact despite a
+command-line HTTP 404 response. Review contact details and an applicable privacy-policy URL remain separate.

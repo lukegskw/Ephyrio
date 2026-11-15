@@ -27,8 +27,10 @@ struct OnboardingView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     header
+                    AppLanguagePicker()
+                    SupportButton().buttonStyle(.borderless)
                     if auth.sessionExpired {
-                        Text("Your sign-in expired. Please sign in again.")
+                        Text(L10n.text("Your sign-in expired. Please sign in again."))
                             .font(.callout.weight(.semibold))
                             .foregroundStyle(Theme.gold)
                             .multilineTextAlignment(.center)
@@ -40,11 +42,11 @@ struct OnboardingView: View {
                         LoginStep(model: model)
                     }
                     if let error = model.error {
-                        Text(error.message)
+                        Text(L10n.onboardingError(error))
                             .font(.callout)
                             .foregroundStyle(.red)
                             .multilineTextAlignment(.center)
-                            .accessibilityLabel("Error: \(error.message)")
+                            .accessibilityLabel(L10n.text("Error: \(L10n.onboardingError(error))"))
                     }
                 }
                 .padding()
@@ -80,9 +82,9 @@ private struct ServerStep: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Connect to your Jellyfin server").font(.title3.bold())
-            TextField("Server address", text: $model.serverAddress,
-                      prompt: Text("jellyfin.example.com or 192.168.1.10:8096"))
+            Text(L10n.text("Connect to your Jellyfin server")).font(.title3.bold())
+            TextField(L10n.text("Server address"), text: $model.serverAddress,
+                      prompt: Text(L10n.text("jellyfin.example.com or 192.168.1.10:8096")))
                 #if os(iOS)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
@@ -91,14 +93,14 @@ private struct ServerStep: View {
                 .autocorrectionDisabled()
                 .submitLabel(.go)
                 .onSubmit { Task { await model.connect() } }
-            Text("Both http:// and https:// addresses work.")
+            Text(L10n.text("Both http:// and https:// addresses work."))
                 .font(.footnote)
                 .foregroundStyle(Theme.muted)
             Button {
                 Task { await model.connect() }
             } label: {
                 Group {
-                    if model.isBusy { ProgressView() } else { Text("Continue") }
+                    if model.isBusy { ProgressView() } else { Text(L10n.text("Continue")) }
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -134,7 +136,7 @@ private struct LoginStep: View {
             case .quickConnect: QuickConnectPanel(model: model)
             }
             if model.quickConnectAvailable {
-                Button(mode == .password ? "Use Quick Connect" : "Use username and password instead") {
+                Button(mode == .password ? L10n.text("Use Quick Connect") : L10n.text("Use username and password instead")) {
                     model.cancelQuickConnect()
                     mode = mode == .password ? .quickConnect : .password
                 }
@@ -157,11 +159,11 @@ private struct LoginStep: View {
                         .foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Button("Change") { model.changeServer() }
+                Button(L10n.text("Change")) { model.changeServer() }
                     .buttonStyle(.borderless)
             }
             if !isSecure {
-                Text("This connection is not encrypted (http). Your password and activity can be seen on the network.")
+                Text(L10n.text("This connection is not encrypted (http). Your password and activity can be seen on the network."))
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
@@ -174,7 +176,7 @@ private struct PasswordForm: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            TextField("Username", text: $model.username)
+            TextField(L10n.text("Username"), text: $model.username)
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 .textContentType(.username)
@@ -182,7 +184,7 @@ private struct PasswordForm: View {
                 #endif
                 .autocorrectionDisabled()
                 .submitLabel(.next)
-            SecureField("Password", text: $model.password)
+            SecureField(L10n.text("Password"), text: $model.password)
                 #if os(iOS)
                 .textContentType(.password)
                 .textFieldStyle(.roundedBorder)
@@ -193,7 +195,7 @@ private struct PasswordForm: View {
                 Task { await model.signInWithPassword() }
             } label: {
                 Group {
-                    if model.isBusy { ProgressView() } else { Text("Sign in") }
+                    if model.isBusy { ProgressView() } else { Text(L10n.text("Sign in")) }
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -210,17 +212,17 @@ private struct QuickConnectPanel: View {
         VStack(spacing: 16) {
             switch model.quickConnect {
             case .idle:
-                Button("Get a new code") { model.startQuickConnect() }
+                Button(L10n.text("Get a new code")) { model.startQuickConnect() }
                     .jellyProminentButton()
             case .starting:
-                ProgressView("Requesting a code…")
+                ProgressView(L10n.text("Requesting a code…"))
             case .waiting(let code):
-                Text("Your code").font(.footnote).foregroundStyle(Theme.muted)
+                Text(L10n.text("Your code")).font(.footnote).foregroundStyle(Theme.muted)
                 Text(Self.grouped(code))
                     .font(.system(size: 48, weight: .bold, design: .monospaced))
                     .foregroundStyle(Theme.accent)
-                    .accessibilityLabel("Quick Connect code: \(code.map(String.init).joined(separator: " "))")
-                Text("On a device where you're signed in to Jellyfin, open your user menu, choose Quick Connect and enter this code.")
+                    .accessibilityLabel(L10n.text("Quick Connect code: \(code.map(String.init).joined(separator: " "))"))
+                Text(L10n.text("On a device where you're signed in to Jellyfin, open your user menu, choose Quick Connect and enter this code."))
                     .font(.callout)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.muted)
@@ -228,8 +230,8 @@ private struct QuickConnectPanel: View {
                 CopyCodeButton(code: code)
                     .id(code)   // a new code starts with a fresh "Copy" state
                 #endif
-                ProgressView("Waiting for approval…")
-                Button("Get a new code") { model.startQuickConnect() }
+                ProgressView(L10n.text("Waiting for approval…"))
+                Button(L10n.text("Get a new code")) { model.startQuickConnect() }
                     .buttonStyle(.borderless)
             }
         }
@@ -263,11 +265,11 @@ private struct CopyCodeButton: View {
                 copied = false
             }
         } label: {
-            Label(copied ? "Copied" : "Copy code", systemImage: copied ? "checkmark" : "doc.on.doc")
+            Label(copied ? L10n.text("Copied") : L10n.text("Copy code"), systemImage: copied ? "checkmark" : "doc.on.doc")
         }
         .buttonStyle(.bordered)
         .sensoryFeedback(.success, trigger: copied) { _, new in new }
-        .accessibilityHint("Copies the code to the clipboard")
+        .accessibilityHint(L10n.text("Copies the code to the clipboard"))
     }
 }
 #endif

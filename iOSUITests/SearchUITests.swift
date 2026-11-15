@@ -86,7 +86,7 @@ final class SearchUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--start-tab", "search"] + (recents ? ["--search-recents"] : [])
-        app.launch()
+        app.launchEnglishFixture()
         XCTAssertTrue(app.navigationBars["Search"].waitForExistence(timeout: 8))
         return app
     }

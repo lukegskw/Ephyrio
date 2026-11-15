@@ -34,7 +34,7 @@ struct LibraryRow: View {
         .padding(.vertical, 6)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(isFavorite ? "Favorite" : "")
+        .accessibilityValue(isFavorite ? L10n.text("Favorite") : "")
     }
 
     @ViewBuilder
@@ -84,7 +84,7 @@ struct SkeletonRow: View {
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Loading")
+        .accessibilityLabel(L10n.text("Loading"))
     }
 }
 
@@ -94,9 +94,9 @@ struct RetryRow: View {
     var body: some View {
         HStack {
             Image(systemName: "wifi.exclamationmark").foregroundStyle(Theme.muted)
-            Text("Couldn't load these items").font(.subheadline).foregroundStyle(Theme.muted)
+            Text(L10n.text("Couldn't load these items")).font(.subheadline).foregroundStyle(Theme.muted)
             Spacer()
-            Button("Retry", action: retry).accessibilityIdentifier("library.retryPage")
+            Button(L10n.text("Retry"), action: retry).accessibilityIdentifier("library.retryPage")
         }
         .padding(.vertical, 14)
     }

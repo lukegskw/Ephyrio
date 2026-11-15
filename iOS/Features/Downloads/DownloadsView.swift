@@ -12,22 +12,22 @@ struct DownloadsView: View {
         let available = manager.availability
         List {
             Section {
-                Toggle("Download using cellular", isOn: $allowsCellular)
+                Toggle(L10n.text("Download using cellular"), isOn: $allowsCellular)
                     .accessibilityIdentifier("downloads.cellular")
-                Text(ByteCountFormatter.string(fromByteCount: manager.storedBytes, countStyle: .file) + " downloaded")
+                Text(L10n.text("\(manager.storedBytes.formatted(.byteCount(style: .file).locale(AppLanguageSettings.shared.locale))) downloaded"))
                     .font(.footnote).foregroundStyle(Theme.muted)
                 if !available.tracks.isEmpty {
-                    Button("Play downloaded music", systemImage: "play.fill") {
+                    Button(L10n.text("Play downloaded music"), systemImage: "play.fill") {
                         play(.tracks(manager.readyTracks, startingAt: 0, shuffled: false))
                     }.accessibilityIdentifier("downloads.playAll")
                 }
                 if let issue = manager.issue {
-                    Text(issue).foregroundStyle(Theme.gold).accessibilityLabel("Download error: \(issue)")
-                    Button("Retry restoring downloads") { Task { await manager.restoreSavedDownloads() } }
+                    Text(L10n.key(issue)).foregroundStyle(Theme.gold).accessibilityLabel(L10n.text("Download error: \(L10n.key(issue))"))
+                    Button(L10n.text("Retry restoring downloads")) { Task { await manager.restoreSavedDownloads() } }
                 }
             }.listRowBackground(Theme.ink2)
             if !manager.collections.isEmpty {
-                Section("Albums and playlists") {
+                Section(L10n.text("Albums and playlists")) {
                     ForEach(manager.collections) { collection in
                         let collectionTracks = collection.tracks.filter { available.trackIDs.contains($0.id) }
                         NavigationLink {
@@ -39,22 +39,22 @@ struct DownloadsView: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(collection.title)
-                                Text("\(collectionTracks.count) of \(collection.tracks.count) tracks available offline").font(.caption).foregroundStyle(Theme.muted)
+                                Text(L10n.text("\(collectionTracks.count) of \(collection.tracks.count) tracks available offline")).font(.caption).foregroundStyle(Theme.muted)
                             }
                         }
                         .contextMenu {
-                            Button("Download missing tracks", systemImage: "arrow.down.circle") { manager.enqueue(collection.tracks, collection: collection) }
-                            Button("Cancel collection download", systemImage: "xmark.circle") { manager.cancelCollection(collection.id) }
+                            Button(L10n.text("Download missing tracks"), systemImage: "arrow.down.circle") { manager.enqueue(collection.tracks, collection: collection) }
+                            Button(L10n.text("Cancel collection download"), systemImage: "xmark.circle") { manager.cancelCollection(collection.id) }
                         }
-                        .accessibilityAction(named: "Download missing tracks") { manager.enqueue(collection.tracks, collection: collection) }
-                        .accessibilityAction(named: "Cancel collection download") { manager.cancelCollection(collection.id) }
+                        .accessibilityAction(named: L10n.text("Download missing tracks")) { manager.enqueue(collection.tracks, collection: collection) }
+                        .accessibilityAction(named: L10n.text("Cancel collection download")) { manager.cancelCollection(collection.id) }
                     }
                 }.listRowBackground(Theme.ink2)
             }
-            Section("Tracks") {
-                if manager.isRestoring { ProgressView("Restoring downloads…") }
+            Section(L10n.text("Tracks")) {
+                if manager.isRestoring { ProgressView(L10n.text("Restoring downloads…")) }
                 if manager.records.isEmpty && !manager.isRestoring {
-                    Text("Download music from a song, album or playlist menu.").foregroundStyle(Theme.muted)
+                    Text(L10n.text("Download music from a song, album or playlist menu.")).foregroundStyle(Theme.muted)
                 }
                 ForEach(manager.records) { record in
                     let isAvailable = available.trackIDs.contains(record.track.id)
@@ -68,36 +68,36 @@ struct DownloadsView: View {
                         }.buttonStyle(.plain).disabled(!isAvailable)
                         switch record.state {
                         case .queued, .downloading:
-                            if let progress = record.progress { ProgressView(value: progress).accessibilityLabel("Download of \(record.track.title)") }
+                            if let progress = record.progress { ProgressView(value: progress).accessibilityLabel(L10n.text("Download of \(record.track.title)")) }
                             HStack {
-                                Text(record.state == .queued ? "Queued" : "Downloading…").font(.caption)
+                                Text(record.state == .queued ? L10n.text("Queued") : L10n.text("Downloading…")).font(.caption)
                                 Spacer()
-                                Button("Cancel") { manager.cancel(record.id) }.buttonStyle(.borderless)
-                                    .accessibilityLabel("Cancel download of \(record.track.title)").accessibilityIdentifier("downloads.cancel.\(record.track.id)")
+                                Button(L10n.text("Cancel")) { manager.cancel(record.id) }.buttonStyle(.borderless)
+                                    .accessibilityLabel(L10n.text("Cancel download of \(record.track.title)")).accessibilityIdentifier("downloads.cancel.\(record.track.id)")
                             }
                         case .failed, .cancelled:
-                            Text(record.message ?? "Cancelled").font(.caption).foregroundStyle(Theme.muted)
-                            Button("Retry") { manager.retry(record.id) }.buttonStyle(.borderless)
-                                .accessibilityLabel("Retry download of \(record.track.title)").accessibilityIdentifier("downloads.retry.\(record.track.id)")
+                            Text(record.message.map { L10n.key($0) } ?? L10n.text("Cancelled")).font(.caption).foregroundStyle(Theme.muted)
+                            Button(L10n.text("Retry")) { manager.retry(record.id) }.buttonStyle(.borderless)
+                                .accessibilityLabel(L10n.text("Retry download of \(record.track.title)")).accessibilityIdentifier("downloads.retry.\(record.track.id)")
                         case .complete:
-                            Label(isAvailable ? "Available offline" : "File missing — download again",
+                            Label(isAvailable ? L10n.text("Available offline") : L10n.text("File missing — download again"),
                                   systemImage: isAvailable ? "checkmark.circle" : "exclamationmark.circle")
                                 .font(.caption).foregroundStyle(Theme.muted)
-                            if !isAvailable { Button("Download again") { manager.retry(record.id) } }
+                            if !isAvailable { Button(L10n.text("Download again")) { manager.retry(record.id) } }
                         }
-                    }.swipeActions { Button("Remove", role: .destructive) { manager.remove(record.id) } }
+                    }.swipeActions { Button(L10n.text("Remove"), role: .destructive) { manager.remove(record.id) } }
                         .accessibilityElement(children: .contain)
-                        .accessibilityAction(named: "Remove download") { manager.remove(record.id) }
-                        .contextMenu { Button("Remove download", role: .destructive) { manager.remove(record.id) } }
+                        .accessibilityAction(named: L10n.text("Remove download")) { manager.remove(record.id) }
+                        .contextMenu { Button(L10n.text("Remove download"), role: .destructive) { manager.remove(record.id) } }
                 }
             }.listRowBackground(Theme.ink2)
             if !manager.records.isEmpty || manager.issue != nil {
-                Button("Remove all downloads", role: .destructive) { confirmsRemoval = true }.listRowBackground(Theme.ink2)
+                Button(L10n.text("Remove all downloads"), role: .destructive) { confirmsRemoval = true }.listRowBackground(Theme.ink2)
             }
         }
         .scrollContentBackground(.hidden)
-        .confirmationDialog("Remove all downloaded music from this iPhone?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
-            Button("Remove downloads", role: .destructive) { manager.removeAll() }
+        .confirmationDialog(L10n.text("Remove all downloaded music from this iPhone?"), isPresented: $confirmsRemoval, titleVisibility: .visible) {
+            Button(L10n.text("Remove downloads"), role: .destructive) { manager.removeAll() }
         }
         .onAppear { manager.allowsCellular = allowsCellular }
         .task { await manager.refreshAvailability() }

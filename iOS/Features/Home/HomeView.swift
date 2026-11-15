@@ -18,11 +18,11 @@ struct HomeView: View {
                 if !model.failedSections.isEmpty {
                     HStack(alignment: .top) {
                         Text(model.snapshot?.isEmpty == false
-                             ? "Some music couldn't refresh. Your saved selections are still here."
-                             : "Couldn't load your music. Check your connection and try again.")
+                             ? L10n.text("Some music couldn't refresh. Your saved selections are still here.")
+                             : L10n.text("Couldn't load your music. Check your connection and try again."))
                             .font(.callout).foregroundStyle(Theme.muted)
                         Spacer(minLength: 8)
-                        Button("Retry") { Task { await model.refresh() } }
+                        Button(L10n.text("Retry")) { Task { await model.refresh() } }
                             .disabled(model.isRefreshing)
                             .accessibilityIdentifier("home.retry")
                     }
@@ -31,11 +31,11 @@ struct HomeView: View {
                 if let snapshot = model.snapshot, !snapshot.isEmpty {
                     shelves(snapshot)
                 } else if model.isRefreshing || (model.snapshot == nil && model.failedSections.isEmpty) {
-                    ProgressView("Loading your music…")
+                    ProgressView(L10n.text("Loading your music…"))
                         .frame(maxWidth: .infinity).padding(.vertical, 40)
                 } else if model.failedSections.isEmpty {
-                    ContentUnavailableView("Make yourself at home", systemImage: "music.note.house",
-                                           description: Text("Add music to your Jellyfin library to find it here."))
+                    ContentUnavailableView(L10n.text("Make yourself at home"), systemImage: "music.note.house",
+                                           description: Text(L10n.text("Add music to your Jellyfin library to find it here.")))
                         .accessibilityIdentifier("home.empty")
                 }
             }
@@ -49,10 +49,10 @@ struct HomeView: View {
     @ViewBuilder
     private func shelves(_ snapshot: HomeSnapshot) -> some View {
         if !snapshot.recentlyPlayed.isEmpty {
-            SectionCarousel("Recently played") {
+            SectionCarousel(L10n.text("Recently played")) {
                 ForEach(snapshot.recentlyPlayed) { track in
                     Button { play(.track(track)) } label: { trackCard(track) }
-                        .accessibilityLabel("Play \(track.title) by \(track.artistName)")
+                        .accessibilityLabel(L10n.text("Play \(track.title) by \(track.artistName)"))
                         .accessibilityIdentifier("home.recent.\(track.id)")
                         .trackMenu(track)
                 }
@@ -60,10 +60,10 @@ struct HomeView: View {
             .buttonStyle(.plain).disabled(isStartingPlayback)
         }
         if !snapshot.recentlyAdded.isEmpty {
-            SectionCarousel("Recently added") {
+            SectionCarousel(L10n.text("Recently added")) {
                 ForEach(snapshot.recentlyAdded) { album in
                     NavigationLink(value: album) { AlbumCard(album: album) }
-                        .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
+                        .accessibilityLabel(L10n.text("Open album \(album.title) by \(album.artistName)"))
                         .accessibilityIdentifier("home.new.\(album.id)")
                         .albumMenu(album)
                 }
@@ -71,7 +71,7 @@ struct HomeView: View {
             .buttonStyle(.plain).disabled(isStartingPlayback)
         }
         if !snapshot.favorites.isEmpty {
-            SectionCarousel("Your favorites") {
+            SectionCarousel(L10n.text("Your favorites")) {
                 ForEach(snapshot.favorites) { favorite in
                     favoriteCard(favorite).accessibilityIdentifier("home.favorite.\(favorite.id)")
                 }
@@ -79,10 +79,10 @@ struct HomeView: View {
             .buttonStyle(.plain).disabled(isStartingPlayback)
         }
         if !snapshot.artists.isEmpty {
-            SectionCarousel("Your artists", itemWidth: 132) {
+            SectionCarousel(L10n.text("Your artists"), itemWidth: 132) {
                 ForEach(snapshot.artists) { artist in
                     NavigationLink(value: artist) { ArtistCircle(artist: artist) }
-                        .accessibilityLabel("Open artist \(artist.name)")
+                        .accessibilityLabel(L10n.text("Open artist \(artist.name)"))
                         .accessibilityIdentifier("home.artist.\(artist.id)")
                         .artistMenu(artist)
                 }
@@ -91,26 +91,26 @@ struct HomeView: View {
         }
         if !snapshot.mixes.isEmpty {
             // Other artists than the shelf above, so the two do not repeat; a tap starts a mix of them.
-            SectionCarousel("Made for you", itemWidth: 132) {
+            SectionCarousel(L10n.text("Made for you"), itemWidth: 132) {
                 ForEach(snapshot.mixes) { artist in
                     Button { play(.artistMix(artist)) } label: {
                         VStack(spacing: 6) {
                             ArtistCircle(artist: artist)
-                            Text("Artist mix").font(.caption).foregroundStyle(Theme.muted)
+                            Text(L10n.text("Artist mix")).font(.caption).foregroundStyle(Theme.muted)
                         }
                     }
-                    .accessibilityLabel("Play a mix inspired by \(artist.name)")
+                    .accessibilityLabel(L10n.text("Play a mix inspired by \(artist.name)"))
                     .accessibilityIdentifier("home.mix.\(artist.id)")
                 }
             }
             .buttonStyle(.plain).disabled(isStartingPlayback)
         }
         if !snapshot.randomAlbums.isEmpty {
-            SectionCarousel("Explore your albums") {
+            SectionCarousel(L10n.text("Explore your albums")) {
                 ForEach(snapshot.randomAlbums) { album in
                     NavigationLink(value: album) { AlbumCard(album: album) }
                         .albumMenu(album)
-                        .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
+                        .accessibilityLabel(L10n.text("Open album \(album.title) by \(album.artistName)"))
                         .accessibilityIdentifier("home.random.\(album.id)")
                 }
             }

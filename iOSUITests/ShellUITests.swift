@@ -125,7 +125,7 @@ final class ShellUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell"] + (empty ? ["--empty-queue"] : []) + extra
-        app.launch()
+        app.launchEnglishFixture()
         return app
     }
 

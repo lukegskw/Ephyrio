@@ -36,7 +36,7 @@ struct MacTrackTable: View {
 
     var body: some View {
         songTable
-        .accessibilityLabel("Songs")
+        .accessibilityLabel(L10n.text("Songs"))
         .accessibilityIdentifier("mac.tracks.table")
         .contextMenu(forSelectionType: Int.self) { indices in
             if let index = indices.sorted().first, let track = list.item(at: index)?.track {
@@ -66,7 +66,7 @@ struct MacTrackTable: View {
         .toolbar { playSelectedButton }
     }
     private var playSelectedButton: some View {
-        Button { workspace.playSelection(.library(list, indices: selection.sorted())) } label: { Label("Play selected", systemImage: "play.fill") }
+        Button { workspace.playSelection(.library(list, indices: selection.sorted())) } label: { Label(L10n.text("Play selected"), systemImage: "play.fill") }
             .disabled(selection.isEmpty)
     }
     private var songTable: some View {
@@ -82,23 +82,23 @@ struct MacTrackTable: View {
     // Keep the column types concrete for the compiler and give every cell the same drag selection.
     private typealias Column = TableColumn<Row, KeyPathComparator<Row>, AnyView, Text>
     private var titleColumn: Column {
-        Column("Title", sortUsing: KeyPathComparator(\Row.title)) { AnyView(titleCell($0).modifier(dragSource($0))) }
+        Column(L10n.text("Title"), sortUsing: KeyPathComparator(\Row.title)) { AnyView(titleCell($0).modifier(dragSource($0))) }
     }
     private var artistColumn: Column {
-        Column("Artist", sortUsing: KeyPathComparator(\Row.artist)) { row in
+        Column(L10n.text("Artist"), sortUsing: KeyPathComparator(\Row.artist)) { row in
             AnyView(Text(row.artist).lineLimit(1).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).contentShape(Rectangle()).onAppear { list.willDisplay(index: row.id) }.modifier(dragSource(row)))
         }
     }
     private var albumColumn: Column {
-        Column("Album", sortUsing: KeyPathComparator(\Row.album)) { row in
+        Column(L10n.text("Album"), sortUsing: KeyPathComparator(\Row.album)) { row in
             AnyView(Text(row.album).lineLimit(1).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).contentShape(Rectangle()).onAppear { list.willDisplay(index: row.id) }.modifier(dragSource(row)))
         }
     }
     private var timeColumn: Column {
-        Column("Time", sortUsing: KeyPathComparator(\Row.duration)) { AnyView(timeCell($0).modifier(dragSource($0))) }
+        Column(L10n.text("Time"), sortUsing: KeyPathComparator(\Row.duration)) { AnyView(timeCell($0).modifier(dragSource($0))) }
     }
     private var favoriteColumn: Column {
-        Column("Favorite", sortUsing: KeyPathComparator(\Row.favorite)) { AnyView(favoriteCell($0).modifier(dragSource($0))) }
+        Column(L10n.text("Favorite"), sortUsing: KeyPathComparator(\Row.favorite)) { AnyView(favoriteCell($0).modifier(dragSource($0))) }
     }
     private func dragSource(_ row: Row) -> MacTrackDragSource {
         MacTrackDragSource(selection: .library(list, indices: selection.contains(row.id) ? selection.sorted() : [row.id]), workspace: workspace)
@@ -121,7 +121,7 @@ struct MacTrackTable: View {
             if let track = row.track {
                 Button { workspace.toggleFavorite(.track(track)) } label: {
                     Image(systemName: workspace.favorites.isFavorite(track.id, fallback: track.isFavorite) ? "heart.fill" : "heart")
-                }.buttonStyle(.borderless).help("Toggle favorite").accessibilityLabel("Favorite \(track.title)")
+                }.buttonStyle(.borderless).help(L10n.text("Toggle favorite")).accessibilityLabel(L10n.text("Favorite \(track.title)"))
             } else { Text("…") }
         }.onAppear { list.willDisplay(index: row.id) }
     }

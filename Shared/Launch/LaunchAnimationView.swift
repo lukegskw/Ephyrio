@@ -61,7 +61,7 @@ struct LaunchAnimationView: View {
         // One element for assistive technology: the app name, so nothing reads the drawing piece by piece.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ephyrio")
-        .accessibilityValue(reduceMotion ? "static" : "animated")
+        .accessibilityValue(reduceMotion ? L10n.text("static") : L10n.text("animated"))
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("launchAnimation")
     }

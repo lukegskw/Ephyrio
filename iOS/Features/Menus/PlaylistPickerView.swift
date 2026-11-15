@@ -22,15 +22,15 @@ struct PlaylistPickerView: View {
             Group {
                 if let playlists {
                     List {
-                        Button { naming = true } label: { Label("New playlist…", systemImage: "plus.circle.fill").foregroundStyle(Theme.accent) }
+                        Button { naming = true } label: { Label(L10n.text("New playlist…"), systemImage: "plus.circle.fill").foregroundStyle(Theme.accent) }
                             .accessibilityIdentifier("playlistPicker.new")
                             .listRowBackground(Theme.ink)
                         ForEach(playlists) { playlist in
                             Button { add(to: playlist) } label: {
                                 LibraryRow(playlist: playlist)
                             }
-                            .accessibilityLabel("Add to \(playlist.name)")
-                            .accessibilityValue(playlist.trackCount.map { "\($0) songs" } ?? "")
+                            .accessibilityLabel(L10n.text("Add to \(playlist.name)"))
+                            .accessibilityValue(playlist.trackCount.map { L10n.text("\($0) songs") } ?? "")
                             .accessibilityIdentifier("playlistPicker.row.\(playlist.id)")
                             .listRowBackground(Theme.ink)
                             .listRowSeparatorTint(Theme.line)
@@ -45,22 +45,22 @@ struct PlaylistPickerView: View {
                     .disabled(isWorking)
                 } else if failed {
                     ContentUnavailableView {
-                        Label("Couldn't load your playlists", systemImage: "wifi.exclamationmark")
+                        Label(L10n.text("Couldn't load your playlists"), systemImage: "wifi.exclamationmark")
                     } actions: {
-                        Button("Retry") { Task { await load() } }.jellyProminentButton()
+                        Button(L10n.text("Retry")) { Task { await load() } }.jellyProminentButton()
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .background(Theme.ink)
-            .navigationTitle("Add to playlist")
+            .navigationTitle(L10n.text("Add to playlist"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel).accessibilityIdentifier("playlistPicker.cancel") } }
-            .alert("New playlist", isPresented: $naming) {
-                TextField("Name", text: $newName)
-                Button("Create") { create() }
-                Button("Cancel", role: .cancel) { newName = "" }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("Cancel"), action: cancel).accessibilityIdentifier("playlistPicker.cancel") } }
+            .alert(L10n.text("New playlist"), isPresented: $naming) {
+                TextField(L10n.text("Name"), text: $newName)
+                Button(L10n.text("Create")) { create() }
+                Button(L10n.text("Cancel"), role: .cancel) { newName = "" }
             }
         }
         .task { await load() }
@@ -103,7 +103,7 @@ struct PlaylistPickerView: View {
                 let name = try await work(try await tracks())
                 done(name)
             } catch {
-                errorText = "Couldn't add the songs. Check your connection and try again."
+                errorText = L10n.text("Couldn't add the songs. Check your connection and try again.")
             }
         }
     }

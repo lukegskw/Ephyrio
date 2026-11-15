@@ -110,7 +110,7 @@ struct TVPreviewView: View {
             if data.signedIn {
                 TVAppShell(context: data.context, initialTab: initialTab)
                     .environment(\.artworkStore, ComponentPreviewData.artwork)
-            } else { Text("Signed out").font(.largeTitle).accessibilityIdentifier("tv.signedOut") }
+            } else { Text(L10n.text("Signed out")).font(.largeTitle).accessibilityIdentifier("tv.signedOut") }
         }.ephyrioTheme()
     }
 }

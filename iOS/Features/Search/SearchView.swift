@@ -11,7 +11,7 @@ struct SearchView: View {
     var body: some View {
         content
             .searchable(text: Binding(get: { model.query }, set: { model.setQuery($0) }),
-                        placement: .navigationBarDrawer(displayMode: .always), prompt: "Songs, albums, artists")
+                        placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.text("Songs, albums, artists"))
             .onSubmit(of: .search) { model.submit() }
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
@@ -27,15 +27,15 @@ struct SearchView: View {
         } else {
             switch model.phase {
             case .idle, .searching where model.results.isEmpty:
-                ProgressView("Searching…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView(L10n.text("Searching…")).frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("search.loading")
             case .failed:
                 ContentUnavailableView {
-                    Label("Couldn't search", systemImage: "wifi.exclamationmark")
+                    Label(L10n.text("Couldn't search"), systemImage: "wifi.exclamationmark")
                 } description: {
-                    Text("Check your connection and try again.")
+                    Text(L10n.text("Check your connection and try again."))
                 } actions: {
-                    Button("Retry") { model.retry() }.jellyProminentButton()
+                    Button(L10n.text("Retry")) { model.retry() }.jellyProminentButton()
                         .accessibilityIdentifier("search.retry")
                 }
             default:
@@ -54,9 +54,9 @@ struct SearchView: View {
     private var recents: some View {
         if model.recents.isEmpty {
             ContentUnavailableView {
-                Label("Search your music", systemImage: "magnifyingglass").foregroundStyle(Theme.text)
+                Label(L10n.text("Search your music"), systemImage: "magnifyingglass").foregroundStyle(Theme.text)
             } description: {
-                Text("Find songs, albums, artists and playlists.").foregroundStyle(Theme.muted)
+                Text(L10n.text("Find songs, albums, artists and playlists.")).foregroundStyle(Theme.muted)
             }
             .accessibilityIdentifier("search.prompt")
         } else {
@@ -69,13 +69,13 @@ struct SearchView: View {
                         }
                         .accessibilityIdentifier("search.recent.\(index)")
                         .listRowBackground(Theme.ink)
-                        .swipeActions { Button("Remove", role: .destructive) { model.removeRecent(term) } }
+                        .swipeActions { Button(L10n.text("Remove"), role: .destructive) { model.removeRecent(term) } }
                     }
                 } header: {
                     HStack {
-                        Text("Recent searches").font(.headline).foregroundStyle(Theme.text).textCase(nil)
+                        Text(L10n.text("Recent searches")).font(.headline).foregroundStyle(Theme.text).textCase(nil)
                         Spacer()
-                        Button("Clear") { model.clearRecents() }
+                        Button(L10n.text("Clear")) { model.clearRecents() }
                             .font(.subheadline).foregroundStyle(Theme.accent).textCase(nil)
                             .accessibilityIdentifier("search.clearRecents")
                     }
@@ -93,7 +93,7 @@ struct SearchView: View {
         let found = model.results
         return List {
             if !found.tracks.isEmpty {
-                section("Songs") {
+                section(L10n.text("Songs")) {
                     ForEach(Array(found.tracks.enumerated()), id: \.element.id) { index, track in
                         Button {
                             model.rememberCurrentQuery()
@@ -101,7 +101,7 @@ struct SearchView: View {
                         } label: {
                             TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id, isPlaying: player.isPlaying)
                         }
-                        .accessibilityLabel("Play \(track.title) by \(track.artistName)")
+                        .accessibilityLabel(L10n.text("Play \(track.title) by \(track.artistName)"))
                         .accessibilityIdentifier("search.song.\(track.id)")
                         .trackMenu(track)
                         .styled()
@@ -109,10 +109,10 @@ struct SearchView: View {
                 }
             }
             if !found.albums.isEmpty {
-                section("Albums") {
+                section(L10n.text("Albums")) {
                     ForEach(found.albums) { album in
                         NavigationLink(value: album) { LibraryRow(album: album) }
-                            .accessibilityLabel("Open album \(album.title) by \(album.artistName)")
+                            .accessibilityLabel(L10n.text("Open album \(album.title) by \(album.artistName)"))
                             .accessibilityIdentifier("search.album.\(album.id)")
                             .albumMenu(album)
                             .styled()
@@ -120,10 +120,10 @@ struct SearchView: View {
                 }
             }
             if !found.artists.isEmpty {
-                section("Artists") {
+                section(L10n.text("Artists")) {
                     ForEach(found.artists) { artist in
                         NavigationLink(value: artist) { LibraryRow(artist: artist) }
-                            .accessibilityLabel("Open artist \(artist.name)")
+                            .accessibilityLabel(L10n.text("Open artist \(artist.name)"))
                             .accessibilityIdentifier("search.artist.\(artist.id)")
                             .artistMenu(artist)
                             .styled()
@@ -131,10 +131,10 @@ struct SearchView: View {
                 }
             }
             if !found.playlists.isEmpty {
-                section("Playlists") {
+                section(L10n.text("Playlists")) {
                     ForEach(found.playlists) { playlist in
                         NavigationLink(value: playlist) { LibraryRow(playlist: playlist) }
-                            .accessibilityLabel("Open playlist \(playlist.name)")
+                            .accessibilityLabel(L10n.text("Open playlist \(playlist.name)"))
                             .accessibilityIdentifier("search.playlist.\(playlist.id)")
                             .playlistMenu(playlist)
                             .styled()
@@ -142,7 +142,7 @@ struct SearchView: View {
                 }
             }
             if found.failedKinds > 0 {
-                Text("Some results could not be loaded.").font(.footnote).foregroundStyle(Theme.muted)
+                Text(L10n.text("Some results could not be loaded.")).font(.footnote).foregroundStyle(Theme.muted)
                     .listRowBackground(Theme.ink)
                     .accessibilityIdentifier("search.partial")
             }

@@ -93,10 +93,10 @@ final class MacWorkspace {
             do {
                 let played = try await context.play(request)
                 guard let self, self.generation == revision, !Task.isCancelled else { return }
-                if !played { self.error = "This selection has no playable songs." }
+                if !played { self.error = L10n.text("This selection has no playable songs.") }
             } catch is CancellationError {} catch {
                 guard let self, self.generation == revision, !Task.isCancelled else { return }
-                self.error = "Couldn't load this music. Check your connection and try again."
+                self.error = L10n.text("Couldn't load this music. Check your connection and try again.")
             }
             if let self, self.generation == revision { self.isLoadingPlayback = false }
         }
@@ -124,7 +124,7 @@ final class MacWorkspace {
                 default: break
                 }
             }
-            else { error = "Couldn't change this favorite. Try again." }
+            else { error = L10n.text("Couldn't change this favorite. Try again.") }
         }
     }
 }
@@ -139,13 +139,13 @@ extension LibraryEntry {
         case .genre(let v): v.name
         }
     }
-    var subtitle: String {
+    @MainActor var subtitle: String {
         switch self {
         case .track(let v): v.artistName
         case .album(let v): v.artistName
-        case .artist(let v): v.albumCount.map { "\($0) albums" } ?? "Artist"
-        case .playlist(let v): v.trackCount.map { "\($0) songs" } ?? "Playlist"
-        case .genre: "Genre"
+        case .artist(let v): v.albumCount.map { L10n.text("\($0) albums") } ?? L10n.text("Artist")
+        case .playlist(let v): v.trackCount.map { L10n.text("\($0) songs") } ?? L10n.text("Playlist")
+        case .genre: L10n.text("Genre")
         }
     }
     var image: ImageRef? {
@@ -194,25 +194,25 @@ struct MacMusicMenu: View {
     var body: some View {
         if let source = item.source {
             let music = selection ?? .collection(source)
-            Button("Play", systemImage: "play.fill") { workspace.playSelection(music) }
-            Button("Shuffle", systemImage: "shuffle") { workspace.playSelection(music, shuffled: true) }
-            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { workspace.enqueueSelection(music, next: true) }
-            Button("Add to Queue", systemImage: "text.badge.plus") { workspace.enqueueSelection(music, next: false) }
-            Button("Add to Playlist…", systemImage: "text.badge.plus") { workspace.playlistSelection = music }
+            Button(L10n.text("Play"), systemImage: "play.fill") { workspace.playSelection(music) }
+            Button(L10n.text("Shuffle"), systemImage: "shuffle") { workspace.playSelection(music, shuffled: true) }
+            Button(L10n.text("Play Next"), systemImage: "text.line.first.and.arrowtriangle.forward") { workspace.enqueueSelection(music, next: true) }
+            Button(L10n.text("Add to Queue"), systemImage: "text.badge.plus") { workspace.enqueueSelection(music, next: false) }
+            Button(L10n.text("Add to Playlist…"), systemImage: "text.badge.plus") { workspace.playlistSelection = music }
         }
         if item.canFavorite {
-            Button(workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? "Unfavorite" : "Favorite",
+            Button(workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? L10n.text("Unfavorite") : L10n.text("Favorite"),
                    systemImage: "heart") { workspace.toggleFavorite(item) }
         }
         if case .track(let track) = item {
             if let album = track.albumForNavigation {
-                Button("Go to Album") { workspace.open(.album(album)) }
+                Button(L10n.text("Go to Album")) { workspace.open(.album(album)) }
             }
             ForEach(track.artistsForNavigation) { artist in
-                Button("Go to \(artist.name)") { workspace.open(.artist(artist)) }
+                Button(L10n.text("Go to \(artist.name)")) { workspace.open(.artist(artist)) }
             }
         } else {
-            Button("Open") { workspace.open(item) }
+            Button(L10n.text("Open")) { workspace.open(item) }
         }
     }
 }

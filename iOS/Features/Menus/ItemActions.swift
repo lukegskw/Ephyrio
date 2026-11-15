@@ -45,22 +45,22 @@ struct TrackMenuItems: View {
     @Environment(\.favoriteStore) private var favorites
 
     var body: some View {
-        Button { actions.playNext(.tracks([track])) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-        Button { actions.addToQueue(.tracks([track])) } label: { Label("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") }
+        Button { actions.playNext(.tracks([track])) } label: { Label(L10n.text("Play next"), systemImage: "text.line.first.and.arrowtriangle.forward") }
+        Button { actions.addToQueue(.tracks([track])) } label: { Label(L10n.text("Add to queue"), systemImage: "text.line.last.and.arrowtriangle.forward") }
         if let album = track.albumForNavigation {
-            Button { actions.open(.album(album)) } label: { Label("Go to album", systemImage: "square.stack") }
+            Button { actions.open(.album(album)) } label: { Label(L10n.text("Go to album"), systemImage: "square.stack") }
         }
         let artists = track.artistsForNavigation
         switch artists.count {
         case 0: EmptyView()
         case 1:
-            Button { actions.open(.artist(artists[0])) } label: { Label("Go to artist", systemImage: "music.mic") }
+            Button { actions.open(.artist(artists[0])) } label: { Label(L10n.text("Go to artist"), systemImage: "music.mic") }
         default:
             Menu {
                 ForEach(artists) { artist in Button(artist.name) { actions.open(.artist(artist)) } }
-            } label: { Label("Go to artist", systemImage: "music.mic") }
+            } label: { Label(L10n.text("Go to artist"), systemImage: "music.mic") }
         }
-        Button { actions.addToPlaylist(.tracks([track])) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
+        Button { actions.addToPlaylist(.tracks([track])) } label: { Label(L10n.text("Add to playlist…"), systemImage: "text.badge.plus") }
         FavoriteItem(id: track.id, isFavorite: track.isFavorite)
         DownloadItem(source: .tracks([track]))
     }
@@ -71,14 +71,14 @@ struct AlbumMenuItems: View {
     @Environment(\.itemActions) private var actions
 
     var body: some View {
-        Button { actions.playNext(.album(album)) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-        Button { actions.addToQueue(.album(album)) } label: { Label("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") }
+        Button { actions.playNext(.album(album)) } label: { Label(L10n.text("Play next"), systemImage: "text.line.first.and.arrowtriangle.forward") }
+        Button { actions.addToQueue(.album(album)) } label: { Label(L10n.text("Add to queue"), systemImage: "text.line.last.and.arrowtriangle.forward") }
         if let artist = album.artists.first {
             Button { actions.open(.artist(Artist(id: artist.id, name: artist.name, image: ImageRef(itemID: artist.id)))) } label: {
-                Label("Go to artist", systemImage: "music.mic")
+                Label(L10n.text("Go to artist"), systemImage: "music.mic")
             }
         }
-        Button { actions.addToPlaylist(.album(album)) } label: { Label("Add to playlist…", systemImage: "text.badge.plus") }
+        Button { actions.addToPlaylist(.album(album)) } label: { Label(L10n.text("Add to playlist…"), systemImage: "text.badge.plus") }
         FavoriteItem(id: album.id, isFavorite: album.isFavorite)
         DownloadItem(source: .album(album))
     }
@@ -89,8 +89,8 @@ struct ArtistMenuItems: View {
     @Environment(\.itemActions) private var actions
 
     var body: some View {
-        Button { actions.playNext(.artist(artist)) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-        Button { actions.addToQueue(.artist(artist)) } label: { Label("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") }
+        Button { actions.playNext(.artist(artist)) } label: { Label(L10n.text("Play next"), systemImage: "text.line.first.and.arrowtriangle.forward") }
+        Button { actions.addToQueue(.artist(artist)) } label: { Label(L10n.text("Add to queue"), systemImage: "text.line.last.and.arrowtriangle.forward") }
         FavoriteItem(id: artist.id, isFavorite: artist.isFavorite)
     }
 }
@@ -100,8 +100,8 @@ struct PlaylistMenuItems: View {
     @Environment(\.itemActions) private var actions
 
     var body: some View {
-        Button { actions.playNext(.playlist(playlist)) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-        Button { actions.addToQueue(.playlist(playlist)) } label: { Label("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") }
+        Button { actions.playNext(.playlist(playlist)) } label: { Label(L10n.text("Play next"), systemImage: "text.line.first.and.arrowtriangle.forward") }
+        Button { actions.addToQueue(.playlist(playlist)) } label: { Label(L10n.text("Add to queue"), systemImage: "text.line.last.and.arrowtriangle.forward") }
         DownloadItem(source: .playlist(playlist))
     }
 }
@@ -116,7 +116,7 @@ private struct FavoriteItem: View {
     var body: some View {
         let now = favorites?.isFavorite(id, fallback: isFavorite) ?? isFavorite
         Button { actions.setFavorite(id, !now) } label: {
-            Label(now ? "Unfavorite" : "Favorite", systemImage: now ? "heart.slash" : "heart")
+            Label(now ? L10n.text("Unfavorite") : L10n.text("Favorite"), systemImage: now ? "heart.slash" : "heart")
         }
     }
 }
@@ -126,7 +126,7 @@ private struct DownloadItem: View {
     let source: EnqueueSource
     @Environment(\.itemActions) private var actions
     var body: some View {
-        Button { actions.download?(source) } label: { Label("Download", systemImage: "arrow.down.circle") }
+        Button { actions.download?(source) } label: { Label(L10n.text("Download"), systemImage: "arrow.down.circle") }
             .disabled(actions.download == nil)
     }
 }

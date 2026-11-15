@@ -30,7 +30,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
     }
 
     let searchTemplate = CPSearchTemplate()
-    let resultsTemplate = CPListTemplate(title: "Search Results", sections: [])
+    let resultsTemplate = CPListTemplate(title: L10n.text("Search Results"), sections: [])
     private let root: CPListTemplate
     private let session: @MainActor () -> UserSession?
     private let sessionExpired: @MainActor () -> Bool
@@ -126,7 +126,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
                         return (bar.selectedTemplate?.userInfo as? String) == CarPlayTab.search.rawValue
                     }, isTop: { [weak interfaceController] in interfaceController?.topTemplate === $0 },
                     nowPlaying: nowPlaying, playbackError: { [weak interfaceController] message in
-                        let ok = CPAlertAction(title: "OK", style: .default) { @Sendable [weak interfaceController] _ in
+                        let ok = CPAlertAction(title: L10n.text("OK"), style: .default) { @Sendable [weak interfaceController] _ in
                             Task { @MainActor in interfaceController?.dismissTemplate(animated: true, completion: nil) }
                         }
                         interfaceController?.presentTemplate(CPAlertTemplate(titleVariants: [message], actions: [ok]),
@@ -192,7 +192,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         query = ""
         resultsTemplate.updateSections([])
         resultsTemplate.trailingNavigationBarButtons = []
-        resultsTemplate.emptyViewTitleVariants = ["Search your music"]
+        resultsTemplate.emptyViewTitleVariants = [L10n.text("Search your music")]
         if #available(iOS 18.4, *) { resultsTemplate.showsSpinnerWhileEmpty = false }
         if hasPushed { popToRoot() }
         hasPushed = false
@@ -205,20 +205,20 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         CarPlayTemplates.configureAssistant(on: resultsTemplate, signedIn: observedSession != nil)
         root.updateSections([])
         guard let session = observedSession else {
-            root.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to Ephyrio"]
-            root.emptyViewSubtitleVariants = ["Open Ephyrio on your iPhone to sign in."]
+            root.emptyViewTitleVariants = [sessionExpired() ? L10n.text("Your sign-in expired") : L10n.text("Sign in to Ephyrio")]
+            root.emptyViewSubtitleVariants = [L10n.text("Open Ephyrio on your iPhone to sign in.")]
             return
         }
         guard supportsSearch else {
-            root.emptyViewTitleVariants = ["Search on your iPhone"]
-            root.emptyViewSubtitleVariants = ["Use Siri here, or type a search on your iPhone."]
-            showInformation(in: root, title: "Search on your iPhone", subtitle: root.emptyViewSubtitleVariants.first!)
+            root.emptyViewTitleVariants = [L10n.text("Search on your iPhone")]
+            root.emptyViewSubtitleVariants = [L10n.text("Use Siri here, or type a search on your iPhone.")]
+            showInformation(in: root, title: L10n.text("Search on your iPhone"), subtitle: root.emptyViewSubtitleVariants.first!)
             return
         }
         let lifetime = generation
         var items: [CPListItem] = []
         if !keyboardLimited {
-            let item = CPListItem(text: "Search Music", detailText: "Songs, albums, artists and playlists",
+            let item = CPListItem(text: L10n.text("Search Music"), detailText: L10n.text("Songs, albums, artists and playlists"),
                                   image: CarPlayArtwork.placeholder(symbol: "magnifyingglass"),
                                   accessoryImage: nil, accessoryType: .disclosureIndicator)
             item.handler = { @Sendable [weak self] _, completion in
@@ -232,7 +232,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
             items.append(item)
         }
         if !query.isEmpty {
-            let item = CPListItem(text: "Search Results", detailText: query,
+            let item = CPListItem(text: L10n.text("Search Results"), detailText: query,
                                   image: CarPlayArtwork.placeholder(symbol: "music.note.list"),
                                   accessoryImage: nil, accessoryType: .disclosureIndicator)
             item.handler = { @Sendable [weak self] _, completion in
@@ -245,16 +245,16 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
             }
             items.append(item)
         }
-        root.emptyViewTitleVariants = [keyboardLimited ? "Keyboard unavailable" : "Search your music"]
+        root.emptyViewTitleVariants = [keyboardLimited ? L10n.text("Keyboard unavailable") : L10n.text("Search your music")]
         root.emptyViewSubtitleVariants = [keyboardLimited
-            ? "Use Siri to choose music, or open your existing results."
-            : "Find songs, albums, artists and playlists."]
+            ? L10n.text("Use Siri to choose music, or open your existing results.")
+            : L10n.text("Find songs, albums, artists and playlists.")]
         if items.isEmpty {
             // An empty CPListTemplate shows its empty view instead of the assistant cell.
             showInformation(in: root, title: root.emptyViewTitleVariants.first!, subtitle: root.emptyViewSubtitleVariants.first!)
         } else {
             root.updateSections([CPListSection(items: Array(items.prefix(maximumItems)),
-                                               header: keyboardLimited ? "Keyboard unavailable" : nil, sectionIndexTitle: nil)])
+                                               header: keyboardLimited ? L10n.text("Keyboard unavailable") : nil, sectionIndexTitle: nil)])
         }
     }
 
@@ -342,7 +342,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         pending = completion
         resultsTemplate.updateSections([])
         resultsTemplate.trailingNavigationBarButtons = []
-        resultsTemplate.emptyViewTitleVariants = [query.isEmpty ? "Search your music" : "Searching…"]
+        resultsTemplate.emptyViewTitleVariants = [query.isEmpty ? L10n.text("Search your music") : L10n.text("Searching…")]
         resultsTemplate.emptyViewSubtitleVariants = [""]
         if #available(iOS 18.4, *) { resultsTemplate.showsSpinnerWhileEmpty = !query.isEmpty }
         guard !query.isEmpty else {
@@ -372,20 +372,20 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
         let groups = CarPlaySearch.sections(results, maximumItems: maximumItems, maximumSections: maximumSections)
         let sections = groups.map { group in
             CPListSection(items: group.rows.map { item($0, session: session, lifetime: lifetime, revision: revision) },
-                          header: group.title, sectionIndexTitle: nil)
+                          header: L10n.key(group.title), sectionIndexTitle: nil)
         }
         resultsTemplate.updateSections(sections)
         if sections.isEmpty {
-            showInformation(in: resultsTemplate, title: results.failedKinds > 0 ? "Some results couldn't load" : "No results",
-                            subtitle: results.failedKinds > 0 ? "Choose Retry to search again." : "Try another search or ask Siri.")
+            showInformation(in: resultsTemplate, title: results.failedKinds > 0 ? L10n.text("Some results couldn't load") : L10n.text("No results"),
+                            subtitle: results.failedKinds > 0 ? L10n.text("Choose Retry to search again.") : L10n.text("Try another search or ask Siri."))
         }
-        resultsTemplate.emptyViewTitleVariants = [results.failedKinds > 0 ? "Some results couldn't load" : "No results"]
-        resultsTemplate.emptyViewSubtitleVariants = [results.failedKinds > 0 ? "Choose Retry to search again." : "Try another search."]
+        resultsTemplate.emptyViewTitleVariants = [results.failedKinds > 0 ? L10n.text("Some results couldn't load") : L10n.text("No results")]
+        resultsTemplate.emptyViewSubtitleVariants = [results.failedKinds > 0 ? L10n.text("Choose Retry to search again.") : L10n.text("Try another search.")]
         if #available(iOS 18.4, *) { resultsTemplate.showsSpinnerWhileEmpty = false }
         resultsTemplate.trailingNavigationBarButtons = results.failedKinds > 0 ? [retryButton()] : []
         // CPSearchTemplate accepts a flat list only; the Search key shows the grouped template above.
         let preview = groups.flatMap { group in
-            group.rows.map { item($0, session: session, lifetime: lifetime, revision: revision, kind: group.title) }
+            group.rows.map { item($0, session: session, lifetime: lifetime, revision: revision, kind: L10n.key(group.title)) }
         }
         pending?.finish(preview)
         pending = nil
@@ -393,16 +393,16 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
 
     private func failed() {
         if #available(iOS 18.4, *) { resultsTemplate.showsSpinnerWhileEmpty = false }
-        showInformation(in: resultsTemplate, title: "Couldn't search your music", subtitle: "Check your connection or ask Siri.")
-        resultsTemplate.emptyViewTitleVariants = ["Couldn't search your music"]
-        resultsTemplate.emptyViewSubtitleVariants = ["Check your connection and choose Retry."]
+        showInformation(in: resultsTemplate, title: L10n.text("Couldn't search your music"), subtitle: L10n.text("Check your connection or ask Siri."))
+        resultsTemplate.emptyViewTitleVariants = [L10n.text("Couldn't search your music")]
+        resultsTemplate.emptyViewSubtitleVariants = [L10n.text("Check your connection and choose Retry.")]
         resultsTemplate.trailingNavigationBarButtons = [retryButton()]
         pending?.finish([])
         pending = nil
     }
 
     private func retryButton() -> CPBarButton {
-        CPBarButton(title: "Retry") { @Sendable [weak self] _ in
+        CPBarButton(title: L10n.text("Retry")) { @Sendable [weak self] _ in
             Task { @MainActor in self?.retry() }
         }
     }
@@ -442,13 +442,13 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
                 }
                 guard let self, !Task.isCancelled,
                       self.isCurrent(selection.session, lifetime: selection.lifetime, revision: selection.revision) else { return }
-                if played { self.nowPlaying() } else { self.playbackError("No songs available for this selection.") }
+                if played { self.nowPlaying() } else { self.playbackError(L10n.text("No songs available for this selection.")) }
             } catch is CancellationError {
                 // A newer query or selection, sign-out or disconnect owns this presentation now.
             } catch {
                 guard let self, !Task.isCancelled,
                       self.isCurrent(selection.session, lifetime: selection.lifetime, revision: selection.revision) else { return }
-                self.playbackError("Couldn't play this selection. Check your connection and try again.")
+                self.playbackError(L10n.text("Couldn't play this selection. Check your connection and try again."))
             }
         }
     }

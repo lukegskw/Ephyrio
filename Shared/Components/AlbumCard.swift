@@ -34,7 +34,7 @@ struct AlbumCard: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(album.isFavorite ? "Favorite" : "")
+        .accessibilityValue(album.isFavorite ? L10n.text("Favorite") : "")
     }
 }
 

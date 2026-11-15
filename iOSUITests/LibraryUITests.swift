@@ -201,7 +201,7 @@ final class LibraryUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--large-library", "--start-tab", "library", "--library-segment", segment]
             + (queued ? [] : ["--empty-queue"]) + (slow ? ["--slow-library"] : [])
-        app.launch()
+        app.launchEnglishFixture()
         XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 8))
         return app
     }

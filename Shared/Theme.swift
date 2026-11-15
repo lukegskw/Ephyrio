@@ -32,11 +32,11 @@ extension View {
     func ephyrioTheme() -> some View {
         #if os(tvOS)
         // Native focused rows turn light. Let their labels adopt the system's contrasting foreground.
-        self.tint(Theme.text)
+        self.appLocale().tint(Theme.text)
             .background(Theme.ink)
             .preferredColorScheme(.dark)
         #else
-        foregroundStyle(Theme.text)
+        appLocale().foregroundStyle(Theme.text)
             .tint(Theme.accent)
             .background(Theme.ink)
             .preferredColorScheme(.dark)

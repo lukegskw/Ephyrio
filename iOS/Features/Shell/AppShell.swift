@@ -40,26 +40,26 @@ struct AppShell: View {
     var body: some View {
         let textSize = dynamicTypeSize
         TabView(selection: $selection) {
-            tab(title: "Home", path: $homePath) {
+            tab(title: L10n.text("Home"), path: $homePath) {
                 HomeView(model: home, player: player, isStartingPlayback: isLoading, playbackError: loadError, play: startPlayback)
             }
-                .tabItem { Label("Home", systemImage: "house.fill") }
+                .tabItem { Label(L10n.text("Home"), systemImage: "house.fill") }
                 .tag(AppTab.home)
-            tab(title: "Search", path: $searchPath) {
+            tab(title: L10n.text("Search"), path: $searchPath) {
                 SearchView(model: search, player: player, play: startPlayback)
             }
-            .tabItem { Label("Search", systemImage: "magnifyingglass") }
+            .tabItem { Label(L10n.text("Search"), systemImage: "magnifyingglass") }
             .tag(AppTab.search)
-            tab(title: "Library", path: $libraryPath) {
+            tab(title: L10n.text("Library"), path: $libraryPath) {
                 LibraryView(model: library, player: player, play: startPlayback)
             }
-            .tabItem { Label("Library", systemImage: "square.stack.fill") }
+            .tabItem { Label(L10n.text("Library"), systemImage: "square.stack.fill") }
             .tag(AppTab.library)
-            tab(title: "Downloads", path: $downloadsPath) {
+            tab(title: L10n.text("Downloads"), path: $downloadsPath) {
                 if let downloads { DownloadsView(manager: downloads, player: player, play: startPlayback) }
-                else { ContentUnavailableView("No downloads", systemImage: "arrow.down.circle", description: Text("Download music from a song, album or playlist menu.")) }
+                else { ContentUnavailableView(L10n.text("No downloads"), systemImage: "arrow.down.circle", description: Text(L10n.text("Download music from a song, album or playlist menu."))) }
             }
-            .tabItem { Label("Downloads", systemImage: "arrow.down.circle.fill") }
+            .tabItem { Label(L10n.text("Downloads"), systemImage: "arrow.down.circle.fill") }
             .tag(AppTab.downloads)
         }
         .tabViewStyle(.tabBarOnly)
@@ -79,7 +79,7 @@ struct AppShell: View {
                 .sheet(item: $coverPlaylistSource) { source in
                     PlaylistPickerView(source: source, editor: editor, details: details, done: { name in
                         coverPlaylistSource = nil
-                        toast = "Added to \(name)"
+                        toast = L10n.text("Added to \(name)")
                     }, cancel: { coverPlaylistSource = nil })
                     .ephyrioTheme()
                 }
@@ -92,7 +92,7 @@ struct AppShell: View {
         .sheet(item: $playlistSource) { source in
             PlaylistPickerView(source: source, editor: editor, details: details, done: { name in
                 playlistSource = nil
-                toast = "Added to \(name)"
+                toast = L10n.text("Added to \(name)")
             }, cancel: { playlistSource = nil })
             .ephyrioTheme()
         }
@@ -147,14 +147,14 @@ struct AppShell: View {
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             Menu {
-                                Button("Settings", systemImage: "gearshape") { showsSettings = true }
-                                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { beginSignOut() }
+                                Button(L10n.text("Settings"), systemImage: "gearshape") { showsSettings = true }
+                                Button(L10n.text("Sign out"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { beginSignOut() }
                             } label: {
                                 Image(systemName: "person.crop.circle")
                                     .font(.title3)
                                     .foregroundStyle(Theme.text)
                             }
-                            .accessibilityLabel("Account")
+                            .accessibilityLabel(L10n.text("Account"))
                         }
                     }
             }
@@ -204,17 +204,17 @@ struct AppShell: View {
                 Task { @MainActor in
                     if await favorite(id, wanted) {
                         favorites.record(id, isFavorite: wanted)
-                        toast = wanted ? "Added to favorites" : "Removed from favorites"
+                        toast = wanted ? L10n.text("Added to favorites") : L10n.text("Removed from favorites")
                     } else {
-                        toast = "Couldn't update favorites"
+                        toast = L10n.text("Couldn't update favorites")
                     }
                 }
             })
         if let download {
             result.download = { source in
                 Task { @MainActor in
-                    do { try await download(source); toast = "Added to downloads" }
-                    catch is CancellationError {} catch { toast = "Couldn't download this selection. Try again when connected." }
+                    do { try await download(source); toast = L10n.text("Added to downloads") }
+                    catch is CancellationError {} catch { toast = L10n.text("Couldn't download this selection. Try again when connected.") }
                 }
             }
         }
@@ -243,10 +243,10 @@ struct AppShell: View {
             do {
                 let added = try await play(.enqueue(source, next: next))
                 guard !Task.isCancelled else { return }
-                toast = added ? (next ? "Playing next" : "Added to queue") : "Nothing to add"
+                toast = added ? (next ? L10n.text("Playing next") : L10n.text("Added to queue")) : L10n.text("Nothing to add")
             } catch is CancellationError {
             } catch {
-                toast = "Couldn't load that. Check your connection and try again."
+                toast = L10n.text("Couldn't load that. Check your connection and try again.")
             }
         }
     }
@@ -260,12 +260,12 @@ struct AppShell: View {
             do {
                 let hasMusic = try await play(request)
                 guard !Task.isCancelled else { return }
-                if !hasMusic { loadError = "No tracks found for this selection. Try another album or mix." }
+                if !hasMusic { loadError = L10n.text("No tracks found for this selection. Try another album or mix.") }
             } catch is CancellationError {
                 // Leaving the signed-in shell cancels the request without surfacing an error.
             } catch {
                 guard !Task.isCancelled else { return }
-                loadError = "Couldn't load your music. Check your connection and try again."
+                loadError = L10n.text("Couldn't load your music. Check your connection and try again.")
             }
         }
     }

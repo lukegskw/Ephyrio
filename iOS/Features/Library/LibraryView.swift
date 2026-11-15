@@ -15,7 +15,7 @@ struct LibraryView: View {
         VStack(spacing: 0) {
             SegmentChips(selection: $model.segment)
             if model.segment == .favorites {
-                Picker("Favorites", selection: $model.favoriteKind) {
+                Picker(L10n.text("Favorites"), selection: $model.favoriteKind) {
                     ForEach(LibraryModel.FavoriteKind.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -78,7 +78,7 @@ struct LibraryView: View {
                     }
                     .foregroundStyle(Theme.accent)
                 }
-                .accessibilityLabel("Sort: \(model.sort(for: kind).title)")
+                .accessibilityLabel(L10n.text("Sort: \(model.sort(for: kind).title)"))
                 .accessibilityIdentifier("library.sort")
                 Spacer()
             }

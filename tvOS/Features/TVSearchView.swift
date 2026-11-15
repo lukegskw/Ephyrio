@@ -10,36 +10,36 @@ struct TVSearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 36) {
                 if model.phase == .idle {
-                    Text("Find songs, albums, artists and playlists.").font(.title2).padding(.horizontal, 70)
+                    Text(L10n.text("Find songs, albums, artists and playlists.")).font(.title2).padding(.horizontal, 70)
                     if !model.recents.isEmpty {
                         HStack {
-                            Text("Recent searches").font(.title2.bold())
+                            Text(L10n.text("Recent searches")).font(.title2.bold())
                             Spacer()
-                            Button("Clear") { model.clearRecents() }
+                            Button(L10n.text("Clear")) { model.clearRecents() }
                         }.padding(.horizontal, 70)
                         ForEach(model.recents, id: \.self) { term in
                             Button(term) { model.useRecent(term) }.padding(.horizontal, 70)
                         }
                     }
                 } else {
-                    if model.phase == .searching { ProgressView("Searching…").padding(.horizontal, 70) }
+                    if model.phase == .searching { ProgressView(L10n.text("Searching…")).padding(.horizontal, 70) }
                     if model.phase == .failed || model.results.failedKinds > 0 {
                         HStack(spacing: 40) {
-                            Text(model.phase == .failed ? "Couldn't search your music." : "Some results couldn't load.")
-                            Button("Retry") { model.retry() }
+                            Text(model.phase == .failed ? L10n.text("Couldn't search your music.") : L10n.text("Some results couldn't load."))
+                            Button(L10n.text("Retry")) { model.retry() }
                         }.padding(.horizontal, 70)
                     }
                     if model.phase == .results && model.results.isEmpty {
                         ContentUnavailableView.search(text: model.query)
                     }
-                    TVShelf(title: "Songs", entries: model.results.tracks.map(LibraryEntry.track), request: rememberAndPlay)
-                    TVShelf(title: "Albums", entries: model.results.albums.map(LibraryEntry.album), request: rememberAndPlay)
-                    TVShelf(title: "Artists", entries: model.results.artists.map(LibraryEntry.artist), request: rememberAndPlay)
-                    TVShelf(title: "Playlists", entries: model.results.playlists.map(LibraryEntry.playlist), request: rememberAndPlay)
+                    TVShelf(title: L10n.text("Songs"), entries: model.results.tracks.map(LibraryEntry.track), request: rememberAndPlay)
+                    TVShelf(title: L10n.text("Albums"), entries: model.results.albums.map(LibraryEntry.album), request: rememberAndPlay)
+                    TVShelf(title: L10n.text("Artists"), entries: model.results.artists.map(LibraryEntry.artist), request: rememberAndPlay)
+                    TVShelf(title: L10n.text("Playlists"), entries: model.results.playlists.map(LibraryEntry.playlist), request: rememberAndPlay)
                 }
             }.padding(.vertical, 40)
         }
-        .searchable(text: Binding(get: { model.query }, set: { model.setQuery($0) }), prompt: "Search music")
+        .searchable(text: Binding(get: { model.query }, set: { model.setQuery($0) }), prompt: L10n.text("Search music"))
         .onSubmit(of: .search) { model.submit() }
         .onDisappear {
             if !model.results.isEmpty { model.rememberCurrentQuery() }

@@ -70,7 +70,7 @@ final class CarPlayNowPlayingController: NSObject, CPNowPlayingTemplateObserver 
     func start() {
         guard !active else { return }
         active = true
-        template.upNextTitle = "Up Next"
+        template.upNextTitle = L10n.text("Up Next")
         template.isUpNextButtonEnabled = true
         template.add(self)
         observePlayer()
@@ -168,8 +168,8 @@ final class CarPlayNowPlayingController: NSObject, CPNowPlayingTemplateObserver 
         artworkTasks.removeAll()
         let queue = player.queueItems
         let rows = CarPlayUpNext.rows(queue: queue, currentIndex: player.currentIndex, limit: maximumItems)
-        let list = CPListTemplate(title: "Up Next", sections: [])
-        list.emptyViewTitleVariants = ["Nothing is queued after this song"]
+        let list = CPListTemplate(title: L10n.text("Up Next"), sections: [])
+        list.emptyViewTitleVariants = [L10n.text("Nothing is queued after this song")]
         let lifetime = generation
         let items = rows.map { row -> CPListItem in
             let item = CPListItem(text: row.title, detailText: row.subtitle, image: CarPlayArtwork.placeholder(),

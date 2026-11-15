@@ -24,14 +24,14 @@ struct TVNowPlayingView: View {
                             Text(track.artistName).font(.title2).foregroundStyle(Theme.muted)
                             if let album = track.album { Text(album.name).foregroundStyle(Theme.muted) }
                             HStack(spacing: 26) {
-                                transport("Shuffle", symbol: "shuffle", active: player.isShuffled) { player.setShuffle(!player.isShuffled) }
-                                transport("Previous", symbol: "backward.fill") { player.previous() }
-                                transport(player.isPlaying ? "Pause" : "Play", symbol: player.isPlaying ? "pause.fill" : "play.fill") {
+                                transport(L10n.text("Shuffle"), symbol: "shuffle", active: player.isShuffled) { player.setShuffle(!player.isShuffled) }
+                                transport(L10n.text("Previous"), symbol: "backward.fill") { player.previous() }
+                                transport(player.isPlaying ? L10n.text("Pause") : L10n.text("Play"), symbol: player.isPlaying ? "pause.fill" : "play.fill") {
                                     player.togglePlayPause()
                                 }.focused($focus, equals: .play).accessibilityIdentifier("tv.player.playPause")
-                                transport("Next", symbol: "forward.fill") { player.next() }
+                                transport(L10n.text("Next"), symbol: "forward.fill") { player.next() }
                                     .disabled(player.queueState.indexAfterCurrent(automatic: false) == nil)
-                                transport("Repeat \(player.repeatMode.rawValue)", symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
+                                transport(L10n.text("Repeat: \(L10n.key(player.repeatMode.rawValue.capitalized))"), symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
                                           active: player.repeatMode != .off) { player.setRepeat(player.repeatMode.cycled) }
                             }
                             Button { } label: {
@@ -56,8 +56,8 @@ struct TVNowPlayingView: View {
                             // tvOS's default capsule button clips a multi-line timeline label.
                             .buttonStyle(.plain)
                             .focused($focus, equals: .timeline)
-                            .accessibilityLabel("Playback position, " + clock(player.elapsed))
-                            .accessibilityHint("Left or right to seek 10 seconds")
+                            .accessibilityLabel(L10n.text("Playback position: \(clock(player.elapsed))"))
+                            .accessibilityHint(L10n.text("Left or right to seek 10 seconds"))
                             .accessibilityIdentifier("tv.player.position")
                             .onMoveCommand { direction in
                                 switch direction {
@@ -69,9 +69,9 @@ struct TVNowPlayingView: View {
                                 }
                             }
                             HStack(spacing: 30) {
-                                Button("Queue (\(player.queueItems.count))", systemImage: "list.bullet") { showsQueue = true }
+                                Button(L10n.text("Queue (\(player.queueItems.count))"), systemImage: "list.bullet") { showsQueue = true }
                                     .focused($focus, equals: .queue).accessibilityIdentifier("tv.player.queue")
-                                Button(track.isFavorite ? "Unfavorite" : "Favorite", systemImage: track.isFavorite ? "heart.fill" : "heart") {
+                                Button(track.isFavorite ? L10n.text("Unfavorite") : L10n.text("Favorite"), systemImage: track.isFavorite ? "heart.fill" : "heart") {
                                     favoritePending = true
                                     Task {
                                         defer { favoritePending = false }
@@ -80,22 +80,22 @@ struct TVNowPlayingView: View {
                                 }.disabled(favoritePending).tint(track.isFavorite ? Theme.gold : Theme.text)
                             }
                             if player.isBuffering {
-                                Text("Buffering…").font(.caption).foregroundStyle(Theme.muted)
+                                Text(L10n.text("Buffering…")).font(.caption).foregroundStyle(Theme.muted)
                             }
-                            if let error = player.error { Text(UserFacingError.message(error)).font(.caption).foregroundStyle(Theme.gold) }
+                            if let error = player.error { Text(L10n.key(UserFacingError.message(error))).font(.caption).foregroundStyle(Theme.gold) }
                         }.frame(maxWidth: 950, alignment: .leading)
                     }.padding(.horizontal, 90).padding(.vertical, 30)
                 }
             } else {
-                ContentUnavailableView("Nothing playing", systemImage: "music.note",
-                                       description: Text("Choose music from Home, Library or Search."))
+                ContentUnavailableView(L10n.text("Nothing playing"), systemImage: "music.note",
+                                       description: Text(L10n.text("Choose music from Home, Library or Search.")))
             }
         }
         .sheet(isPresented: $showsQueue) { TVQueueView(player: player) }
         .task(id: player.currentTrack?.id) {
             if let id = player.currentTrack?.id { await context.refreshFavorite(id) }
         }
-        .alert("Couldn't update favorite. Check your connection and retry.", isPresented: $favoriteFailed) { Button("OK", role: .cancel) {} }
+        .alert(L10n.text("Couldn't update favorite. Check your connection and retry."), isPresented: $favoriteFailed) { Button(L10n.text("OK"), role: .cancel) {} }
     }
 
     private var progress: Double {
@@ -111,7 +111,7 @@ struct TVNowPlayingView: View {
         Button(action: action) { Image(systemName: symbol).font(.title2).padding(14) }
             .tint(active ? Theme.accent : Theme.text)
             .accessibilityLabel(title)
-            .accessibilityValue(active ? "On" : "Off")
+            .accessibilityValue(active ? L10n.text("On") : L10n.text("Off"))
     }
 }
 
@@ -139,8 +139,8 @@ private struct TVQueueView: View {
                         }
                     }.accessibilityIdentifier("tv.queue.\(entry.track.id)")
                 }
-            }.navigationTitle("Queue (\(player.queueItems.count))")
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            }.navigationTitle(L10n.text("Queue (\(player.queueItems.count))"))
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("Done")) { dismiss() } } }
         }.onExitCommand { dismiss() }
     }
 }

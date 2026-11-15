@@ -1,4 +1,5 @@
 import CarPlay
+import Observation
 
 /// The system owns the CarPlay window. Present only CarPlay templates, never the phone's SwiftUI launch overlay.
 @MainActor
@@ -11,11 +12,20 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
     private var playlists: CarPlayLibraryController?
     private var search: CarPlaySearchController?
     private var nowPlaying: CarPlayNowPlayingController?
+    private var languageGeneration = 0
 
     func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
         didConnect interfaceController: CPInterfaceController
     ) {
+        self.interfaceController = interfaceController
+        languageGeneration += 1
+        installTemplates(on: interfaceController)
+        observeLanguage(generation: languageGeneration)
+    }
+
+    private func installTemplates(on interfaceController: CPInterfaceController) {
+        let selectedTab = tabBar?.selectedTemplate?.userInfo as? String
         sessionConfiguration?.delegate = nil
         tabBar?.delegate = nil
         home?.stop()
@@ -27,6 +37,9 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         // CarPlay requires a root template before this callback returns. The system manages each tab's navigation.
         let root = CarPlayTemplates.root()
         tabBar = root as? CPTabBarTemplate
+        if let selectedTab, let selected = tabBar?.templates.first(where: { ($0.userInfo as? String) == selectedTab }) {
+            tabBar?.select(selected)
+        }
         tabBar?.delegate = self
         interfaceController.setRootTemplate(root, animated: false, completion: nil)
         let configuration = CPSessionConfiguration(delegate: self)
@@ -78,7 +91,20 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         nowPlaying?.stop()
         nowPlaying = nil
         self.interfaceController = nil
+        languageGeneration += 1
         // Disconnecting the display must not stop audio or empty the shared player's queue on the phone.
+    }
+
+    private func observeLanguage(generation: Int) {
+        _ = withObservationTracking {
+            AppLanguageSettings.shared.resolvedLanguage
+        } onChange: { @Sendable [weak self] in
+            Task { @MainActor in
+                guard let self, self.languageGeneration == generation, let controller = self.interfaceController else { return }
+                self.installTemplates(on: controller)
+                self.observeLanguage(generation: generation)
+            }
+        }
     }
 
     func sessionConfiguration(_ sessionConfiguration: CPSessionConfiguration,

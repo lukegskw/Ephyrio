@@ -68,7 +68,7 @@ struct TrackRow: View {
     }
 
     private var accessibilityStatus: String {
-        [isCurrent ? (isPlaying ? "Now playing" : "Paused") : nil, track.isFavorite ? "Favorite" : nil]
+        [isCurrent ? (isPlaying ? L10n.text("Now playing") : L10n.text("Paused")) : nil, track.isFavorite ? L10n.text("Favorite") : nil]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

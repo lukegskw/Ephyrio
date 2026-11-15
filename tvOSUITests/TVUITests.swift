@@ -25,7 +25,7 @@ import XCTest
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-tv", "--tv-tab", tab]
         if let query { app.launchArguments += ["--tv-query", query] }
-        app.launch()
+        app.launchEnglishFixture()
         return app
     }
 

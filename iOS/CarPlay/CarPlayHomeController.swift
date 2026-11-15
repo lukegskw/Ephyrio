@@ -71,7 +71,7 @@ final class CarPlayHomeController {
                     }, play: { request, session, isCurrent in
                         try await environment.play(request, for: session, isCurrent: isCurrent)
                     }, playbackError: { [weak interfaceController] message in
-                        let action = CPAlertAction(title: "OK", style: .default) { @Sendable [weak interfaceController] _ in
+                        let action = CPAlertAction(title: L10n.text("OK"), style: .default) { @Sendable [weak interfaceController] _ in
                             Task { @MainActor in interfaceController?.dismissTemplate(animated: true, completion: nil) }
                         }
                         interfaceController?.presentTemplate(CPAlertTemplate(titleVariants: [message], actions: [action]),
@@ -152,8 +152,8 @@ final class CarPlayHomeController {
         artworkTasks.removeAll()
         guard let session = observedSession else {
             template.updateSections([])
-            template.emptyViewTitleVariants = [sessionExpired() ? "Your sign-in expired" : "Sign in to Ephyrio"]
-            template.emptyViewSubtitleVariants = [sessionExpired() ? "Open Ephyrio on your iPhone to sign in again." : "Open Ephyrio on your iPhone to connect your server."]
+            template.emptyViewTitleVariants = [sessionExpired() ? L10n.text("Your sign-in expired") : L10n.text("Sign in to Ephyrio")]
+            template.emptyViewSubtitleVariants = [sessionExpired() ? L10n.text("Open Ephyrio on your iPhone to sign in again.") : L10n.text("Open Ephyrio on your iPhone to connect your server.")]
             template.trailingNavigationBarButtons = []
             if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
             return
@@ -162,11 +162,11 @@ final class CarPlayHomeController {
         offlinePage = 0
         let failed = !failures.isDisjoint(with: Set(HomeSection.allCases))
         let loading = refreshing || (snapshot == nil && !failed)
-        template.emptyViewTitleVariants = [loading ? "Loading Home…" : failed ? "Couldn't load Home" : "Your music will appear here"]
-        template.emptyViewSubtitleVariants = [failed ? "Check your connection and choose Retry." :
-            loading ? "" : "Play music or add favorites in Jellyfin to fill your Home."]
+        template.emptyViewTitleVariants = [loading ? L10n.text("Loading Home…") : failed ? L10n.text("Couldn't load Home") : L10n.text("Your music will appear here")]
+        template.emptyViewSubtitleVariants = [failed ? L10n.text("Check your connection and choose Retry.") :
+            loading ? "" : L10n.text("Play music or add favorites in Jellyfin to fill your Home.")]
         if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = loading }
-        let button = CPBarButton(title: failed ? "Retry" : "Refresh") { @Sendable [weak self] _ in
+        let button = CPBarButton(title: failed ? L10n.text("Retry") : L10n.text("Refresh")) { @Sendable [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
         button.isEnabled = !loading
@@ -197,7 +197,7 @@ final class CarPlayHomeController {
             }
             return row
         }
-        if start > 0 { rows.append(pageRow("Previous page", delta: -1)) }
+        if start > 0 { rows.append(pageRow(L10n.text("Previous page"), delta: -1)) }
         for index in start..<min(start + pageSize, tracks.count) {
             let track = tracks[index]
             let row = CPListItem(text: track.title, detailText: track.artistName)
@@ -212,28 +212,28 @@ final class CarPlayHomeController {
                         }
                         guard self.isCurrent(session, lifetime: lifetime) else { return }
                         if played { self.nowPlaying() }
-                    } catch is CancellationError {} catch { self.playbackError("Couldn't play downloaded music.") }
+                    } catch is CancellationError {} catch { self.playbackError(L10n.text("Couldn't play downloaded music.")) }
                 }
             }
             rows.append(row)
         }
-        if start + pageSize < tracks.count { rows.append(pageRow("Next page", delta: 1)) }
+        if start + pageSize < tracks.count { rows.append(pageRow(L10n.text("Next page"), delta: 1)) }
         template.trailingNavigationBarButtons = []
-        template.emptyViewTitleVariants = ["You're offline"]
-        template.emptyViewSubtitleVariants = ["Download music on your iPhone to listen here without a connection."]
+        template.emptyViewTitleVariants = [L10n.text("You're offline")]
+        template.emptyViewSubtitleVariants = [L10n.text("Download music on your iPhone to listen here without a connection.")]
         if #available(iOS 18.4, *) { template.showsSpinnerWhileEmpty = false }
-        template.updateSections(rows.isEmpty ? [] : [CPListSection(items: Array(rows.prefix(budget)), header: "Downloaded music", sectionIndexTitle: nil)])
+        template.updateSections(rows.isEmpty ? [] : [CPListSection(items: Array(rows.prefix(budget)), header: L10n.text("Downloaded music"), sectionIndexTitle: nil)])
     }
 
     private func makeRow(_ shelf: CarPlayHomeShelf, session: UserSession) -> CPListImageRowItem {
         let title: String
         switch shelf.kind {
-        case .recentlyPlayed: title = "Recently Played"
-        case .recentlyAdded: title = "Recently Added"
-        case .favorites: title = "Favorites"
-        case .artists: title = "Your Artists"
-        case .mixes: title = "Made for You"
-        case .randomAlbums: title = "Explore Your Albums"
+        case .recentlyPlayed: title = L10n.text("Recently Played")
+        case .recentlyAdded: title = L10n.text("Recently Added")
+        case .favorites: title = L10n.text("Favorites")
+        case .artists: title = L10n.text("Your Artists")
+        case .mixes: title = L10n.text("Made for You")
+        case .randomAlbums: title = L10n.text("Explore Your Albums")
         }
         let placeholder = Self.placeholder()
         let row: CPListImageRowItem
@@ -264,12 +264,12 @@ final class CarPlayHomeController {
                             self?.isCurrent(session, lifetime: lifetime) == true && !Task.isCancelled
                         }
                         guard let self, self.isCurrent(session, lifetime: lifetime), !Task.isCancelled else { return }
-                        if played { self.nowPlaying() } else { self.playbackError("No songs available for this selection.") }
+                        if played { self.nowPlaying() } else { self.playbackError(L10n.text("No songs available for this selection.")) }
                     } catch is CancellationError {
                         // A newer selection, account change or disconnected display owns the player now.
                     } catch {
                         guard let self, self.isCurrent(session, lifetime: lifetime), !Task.isCancelled else { return }
-                        self.playbackError("Couldn't play this selection. Check your connection and try again.")
+                        self.playbackError(L10n.text("Couldn't play this selection. Check your connection and try again."))
                     }
                 }
             }

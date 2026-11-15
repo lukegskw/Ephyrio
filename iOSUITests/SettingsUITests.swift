@@ -43,7 +43,7 @@ final class SettingsUITests: XCTestCase {
         app.buttons["Clear cached data"].tap()
         XCTAssertTrue(app.staticTexts["settings.status"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["settings.status"].label, "Cache cleared")
-        XCTAssertTrue(waitForValue(size, "Zero KB"), "saw \(size.value as? String ?? "nil")")
+        XCTAssertTrue(waitForValue(size, "Zero kB"), "saw \(size.value as? String ?? "nil")")
     }
 
     func testSigningOutAsksFirstAndLeavesTheApp() {
@@ -79,7 +79,7 @@ final class SettingsUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-shell", "--start-tab", "library"]
-        app.launch()
+        app.launchEnglishFixture()
         openSettingsSheet(in: app)
         return app
     }

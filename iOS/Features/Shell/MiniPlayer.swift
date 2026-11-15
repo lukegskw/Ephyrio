@@ -24,7 +24,7 @@ struct MiniPlayer: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Theme.text)
                             .accessibilityIdentifier("miniPlayer.title")
-                        Text(player.error == nil ? track.artistName : "Playback unavailable. Tap play to retry.")
+                        Text(player.error == nil ? track.artistName : L10n.text("Playback unavailable. Tap play to retry."))
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
                     }
@@ -43,14 +43,14 @@ struct MiniPlayer: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                     }
-                    .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+                    .accessibilityLabel(player.isPlaying ? L10n.text("Pause") : L10n.text("Play"))
                     .accessibilityIdentifier("miniPlayer.playPause")
                     Button { player.next() } label: {
                         Image(systemName: "forward.end.fill")
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel("Next track")
+                    .accessibilityLabel(L10n.text("Next track"))
                     .accessibilityIdentifier("miniPlayer.next")
                     .disabled(player.queueState.indexAfterCurrent(automatic: false) == nil)
                 }
@@ -63,8 +63,8 @@ struct MiniPlayer: View {
                 ProgressView(value: progress)
                     .tint(Theme.accent)
                     .padding(.horizontal, 12)
-                    .accessibilityLabel("Playback progress")
-                    .accessibilityValue("\(clock(player.elapsed)) of \(clock(player.duration))")
+                    .accessibilityLabel(L10n.text("Playback progress"))
+                    .accessibilityValue(L10n.text("\(clock(player.elapsed)) of \(clock(player.duration))"))
                     .padding(.bottom, 2)
             }
             .background(Theme.ink3, in: RoundedRectangle(cornerRadius: 14))
@@ -87,8 +87,8 @@ struct MiniPlayer: View {
                     }
             )
             .accessibilityElement(children: .contain)
-            .accessibilityAction(named: "Open Now Playing", onOpen)
-            .accessibilityAction(named: "Stop and close player") { onDismiss() }
+            .accessibilityAction(named: L10n.text("Open Now Playing"), onOpen)
+            .accessibilityAction(named: L10n.text("Stop and close player")) { onDismiss() }
             .accessibilityIdentifier("miniPlayer")
         }
     }
