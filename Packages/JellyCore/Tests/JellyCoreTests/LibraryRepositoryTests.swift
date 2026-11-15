@@ -32,7 +32,66 @@ private actor CacheFetchGate {
     func fetch() async -> [Track] { await withCheckedContinuation { continuation = $0 } }
     func finish() { continuation?.resume(returning: [Track(id: "late", title: "Late", artistName: "Artist")]); continuation = nil }
 }
+private actor FavoriteConnection {
+    var online = true
+    func set(_ value: Bool) { online = value }
+}
+private actor FavoritePageSource {
+    var rows: [LibraryEntry]
+    var calls = 0
+    init(_ rows: [LibraryEntry]) { self.rows = rows }
+    func clear() { rows = [] }
+    func page() -> LibraryPage { calls += 1; return LibraryPage(items: rows, startIndex: 0, totalCount: rows.count) }
+}
+private actor PageRefreshPolicies {
+    var values: [Bool] = []
+    func record(_ value: Bool) { values.append(value) }
+}
 @Suite struct LibraryRepositoryTests {
+    @MainActor @Test func explicitListRefreshReplacesASuccessfulEmptyPageAndPropagatesTheRefreshPolicy() async {
+        let policies = PageRefreshPolicies()
+        let model = LibraryModel(loadPage: { _, start, _ in
+            let force = LibraryCachePolicy.refresh
+            await policies.record(force)
+            return LibraryPage(items: force ? [.track(Track(id: "new", title: "New", artistName: "Artist"))] : [],
+                               startIndex: start, totalCount: force ? 1 : 0)
+        }, loadOffset: { _, _ in 0 })
+        let content = LibraryContent(kind: .tracks), old = model.list(for: LibraryContent(kind: .tracks))
+        old.loadIfNeeded()
+        let deadline = ContinuousClock.now + .seconds(3)
+        while old.phase != .loaded, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(old.isEmpty)
+        model.refresh(content)
+        let fresh = model.list(for: content); fresh.loadIfNeeded()
+        while fresh.phase != .loaded, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(fresh !== old && fresh.totalCount == 1 && fresh.item(at: 0)?.track?.id == "new")
+        #expect(await policies.values == [false, true])
+    }
+    @Test func favoritePagesUseTheServerInsteadOfAnOlderCatalogAndStillWorkOffline() async throws {
+        let old: [(LibraryKind, LibraryEntry)] = [
+            (.tracks, .track(Track(id: "song", title: "Song", artistName: "Artist"))),
+            (.albums, .album(Album(id: "album", title: "Album", artistName: "Artist"))),
+            (.artists, .artist(Artist(id: "artist", name: "Artist")))
+        ]
+        for (kind, entry) in old {
+            let connection = FavoriteConnection(), store = Task { try LibraryCacheStore.open(inMemory: true) }
+            let repository = LibraryRepository(scope: "favorites", store: store, connected: { await connection.online })
+            try await store.value.apply(scope: "favorites", kind: kind, entries: [LibrarySyncEntry(entry: entry)], full: true,
+                                        stamp: LibrarySyncStamp(date: .now, fullDate: .now, incrementalUnsupported: false))
+            let source = FavoritePageSource([entry.settingFavorite(true)])
+            let content = LibraryContent(kind: kind, favoritesOnly: true)
+            let first = try await repository.page(content, start: 0, limit: 100) { await source.page() }
+            #expect(first.totalCount == 1 && first.items.first??.rawID == entry.rawID)
+            #expect(await source.calls == 1)
+            await connection.set(false)
+            let offline = try await repository.page(content, start: 0, limit: 100) { Issue.record("Offline must use the saved favorite page"); return await source.page() }
+            #expect(offline.totalCount == 1)
+            await connection.set(true); await source.clear()
+            let changed = try await repository.page(content, start: 0, limit: 100) { await source.page() }
+            #expect(changed.totalCount == 0)
+            #expect(await source.calls == 2)
+        }
+    }
     @Test func cachedSortsPreserveAccentedNamesTiesDirectionsAndFavoriteFiltering() async throws {
         let store = Task { try LibraryCacheStore.open(inMemory: true) }
         let repo = LibraryRepository(scope: "sorts", store: store, connected: { false })

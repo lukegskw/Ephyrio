@@ -39,6 +39,9 @@ final class AppEnvironment {
     private var search: SearchModel?
     private(set) var isSigningOut = false
     private var playbackRequestGeneration = 0
+    private var favoriteWrites: [String: Int] = [:]
+    private var favoritePending: [String: Int] = [:]
+    private var favoriteReads: [String: Int] = [:]
     /// Siri snapshots this before resolving a name, so a newer phone/car selection wins during that search too.
     var playbackRequestRevision: Int { playbackRequestGeneration }
 
@@ -101,7 +104,10 @@ final class AppEnvironment {
         _ = libraryClient(for: session)
         guard let repository else { return }
         if let syncTask { await syncTask.value; if !full { return } }
-        if !full, let date = librarySync.lastSynced, Date().timeIntervalSince(date) < 300 { return }
+        if !full, let date = librarySync.lastSynced, Date().timeIntervalSince(date) < 300 {
+            if let id = player.currentTrack?.id { await refreshFavorite(id: id, for: session) }
+            return
+        }
         let raw = LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
         librarySync.isSyncing = true; librarySync.error = nil
         let task = Task { @MainActor [weak self] in
@@ -119,7 +125,10 @@ final class AppEnvironment {
         }
         syncTask = task
         await task.value
-        if repositorySession == session { librarySync.isSyncing = false; syncTask = nil }
+        if repositorySession == session {
+            librarySync.isSyncing = false; syncTask = nil
+            if let id = player.currentTrack?.id { await refreshFavorite(id: id, for: session) }
+        }
     }
 
     /// The server answered 401 to `session`'s token. If it is still the signed-in account, end the sign-in the way a
@@ -189,10 +198,15 @@ final class AppEnvironment {
     /// Favorites or unfavorites an item (song, album, artist) for the signed-in account. The queue changes only once the
     /// server accepted it. Returns whether it did.
     func setFavorite(id: String, wanted: Bool) async -> Bool {
-        guard let session = auth.session else { return false }
+        guard let session = auth.session, !isSigningOut else { return false }
+        let key = AccountScope.key(session) + ":" + id
+        favoriteWrites[key, default: 0] += 1
+        let revision = favoriteWrites[key]
+        favoritePending[key, default: 0] += 1
+        defer { favoritePending[key, default: 1] -= 1 }
         do {
             try await libraryClient(for: session).setFavorite(trackID: id, isFavorite: wanted)
-            guard auth.session == session, !isSigningOut else { return false }
+            guard auth.session == session, !isSigningOut, favoriteWrites[key] == revision else { return false }
             player.setFavorite(wanted, forTrackID: id)        // a no-op for anything that is not a queued song
             if let home {
                 if let track = player.queue.first(where: { $0.id == id }) { home.recordFavorite(.track(track), isFavorite: wanted) }
@@ -202,6 +216,24 @@ final class AppEnvironment {
         } catch {
             return false
         }
+    }
+
+    /// TV/CarPlay may display a track restored from an older queue. Do not treat its stored heart as current server data.
+    func refreshFavorite(id: String, for session: UserSession) async {
+        let key = AccountScope.key(session) + ":" + id
+        guard auth.session == session, !isSigningOut, network.isConnected, player.currentTrack?.id == id,
+              favoritePending[key, default: 0] == 0 else { return }
+        favoriteReads[key, default: 0] += 1
+        let read = favoriteReads[key], revision = favoriteWrites[key, default: 0], playback = player.playSessionID
+        do {
+            let state = try await libraryClient(for: session).favoriteState(itemID: id)
+            guard !Task.isCancelled, auth.session == session, !isSigningOut, player.currentTrack?.id == id,
+                  player.playSessionID == playback, favoriteWrites[key, default: 0] == revision, favoriteReads[key] == read,
+                  favoritePending[key, default: 0] == 0, player.currentTrack?.isFavorite != state else { return }
+            player.setFavorite(state, forTrackID: id)
+            if let track = player.currentTrack { home?.recordFavorite(.track(track), isFavorite: state) }
+            await repository?.recordFavorite(id: id, wanted: state)
+        } catch { /* Keep existing metadata offline; explicit writes still report failure. */ }
     }
 
     /// Settings > Clear cache: covers (memory and disk) and the saved Home feed.

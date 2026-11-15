@@ -50,6 +50,7 @@ public final class LibraryModel {
     @ObservationIgnored private var order: [LibraryContent] = []
     @ObservationIgnored private var offsets: [LibraryContent: [Character: Int]] = [:]
     @ObservationIgnored private var isActive = true
+    @ObservationIgnored private var fresh = Set<LibraryContent>()
 
     public init(pageSize: Int = 100, capacity: Int = 8, loadPage: @escaping PageLoader, loadOffset: @escaping OffsetLoader) {
         self.pageSize = pageSize
@@ -90,7 +91,10 @@ public final class LibraryModel {
             return existing
         }
         let load = loadPage
-        let list = PagedList(pageSize: pageSize) { start, limit in try await load(content, start, limit) }
+        let refresh = fresh.remove(content) != nil
+        let list = PagedList(pageSize: pageSize) { start, limit in
+            try await LibraryCachePolicy.$refresh.withValue(refresh) { try await load(content, start, limit) }
+        }
         if !isActive { list.invalidate() }
         lists[content] = list
         order.append(content)
@@ -107,6 +111,14 @@ public final class LibraryModel {
     public var listCapacity: Int { capacity }
 
     public var currentList: PagedList { list(for: content) }
+
+    /// Explicit refresh replaces successful/empty pages as well as failed ones and bypasses warm metadata.
+    public func refresh(_ content: LibraryContent) {
+        guard isActive else { return }
+        lists.removeValue(forKey: content)?.invalidate()
+        order.removeAll { $0 == content }; offsets[content] = nil
+        fresh.insert(content); revision &+= 1
+    }
 
     /// After a server write, active views get new pages while unrelated lists keep their place.
     public func reloadLists(of kind: LibraryKind) {
@@ -136,5 +148,6 @@ public final class LibraryModel {
         lists = [:]
         order = []
         offsets = [:]
+        fresh = []
     }
 }

@@ -92,6 +92,9 @@ struct TVNowPlayingView: View {
             }
         }
         .sheet(isPresented: $showsQueue) { TVQueueView(player: player) }
+        .task(id: player.currentTrack?.id) {
+            if let id = player.currentTrack?.id { await context.refreshFavorite(id) }
+        }
         .alert("Couldn't update favorite. Check your connection and retry.", isPresented: $favoriteFailed) { Button("OK", role: .cancel) {} }
     }
 

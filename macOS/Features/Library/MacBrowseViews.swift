@@ -101,11 +101,13 @@ struct MacFavoritesView: View {
         MacLibraryView(content: LibraryContent(kind: kind, favoritesOnly: true), title: "Favorites", workspace: workspace)
             .id(kind)
             .toolbar {
-                Picker("Favorites", selection: $kind) {
-                    Text("Songs").tag(LibraryKind.tracks)
-                    Text("Albums").tag(LibraryKind.albums)
-                    Text("Artists").tag(LibraryKind.artists)
-                }.pickerStyle(.segmented).frame(width: 250)
+                ToolbarItem(placement: .principal) {
+                    Picker("Favorites", selection: $kind) {
+                        Text("Songs").tag(LibraryKind.tracks)
+                        Text("Albums").tag(LibraryKind.albums)
+                        Text("Artists").tag(LibraryKind.artists)
+                    }.pickerStyle(.segmented).frame(width: 230)
+                }
             }
     }
 }
@@ -115,10 +117,12 @@ struct MacLibraryView: View {
     let title: String
     let workspace: MacWorkspace
     @State private var jumpError = false
+    @State private var refreshOnEntry: Bool
     init(content: LibraryContent, title: String, workspace: MacWorkspace) {
         var initial = content
         initial.sort = workspace.sorts[content.kind] ?? content.sort
         _content = State(initialValue: initial)
+        _refreshOnEntry = State(initialValue: content.favoritesOnly)
         self.title = title
         self.workspace = workspace
     }
@@ -168,9 +172,13 @@ struct MacLibraryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(title)
-        .task(id: ObjectIdentifier(list)) { list.loadIfNeeded() }
+        .task(id: ObjectIdentifier(list)) {
+            if refreshOnEntry { refreshOnEntry = false; workspace.context.library.refresh(content) }
+            else { list.loadIfNeeded() }
+        }
         .onChange(of: content.sort) { _, sort in workspace.sorts[content.kind] = sort }
         .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
             if !sortFields.isEmpty {
                 Menu("Sort", systemImage: "arrow.up.arrow.down") {
                     ForEach(sortFields, id: \.self) { field in
@@ -180,8 +188,14 @@ struct MacLibraryView: View {
                     Toggle("Descending", isOn: $content.sort.descending)
                 }
             }
-            Text("\(list.totalCount) items").foregroundStyle(.secondary).font(.caption).accessibilityIdentifier("mac.library.count")
-            Button("Retry failed pages", systemImage: "arrow.clockwise") { list.retry() }
+            HStack(spacing: 8) {
+                Text(list.totalCount == 1 ? "1 item" : "\(list.totalCount) items").foregroundStyle(.secondary).font(.caption).monospacedDigit()
+                    .fixedSize().accessibilityIdentifier("mac.library.count")
+                Button("Refresh", systemImage: "arrow.clockwise") { workspace.context.library.refresh(content) }
+                    .labelStyle(.iconOnly).help("Refresh this list")
+                    .accessibilityIdentifier("mac.library.refresh")
+            }.fixedSize().padding(.horizontal, 4)
+            }
         }
         .alert("Couldn't jump to that letter. Try again.", isPresented: $jumpError) { Button("OK") {} }
     }

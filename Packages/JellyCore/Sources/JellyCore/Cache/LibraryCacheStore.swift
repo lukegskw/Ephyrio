@@ -110,7 +110,7 @@ struct LibrarySyncStamp: Codable, Sendable { var date: Date; var fullDate: Date;
                     row.payload = try JSONEncoder().encode(LibrarySyncEntry(entry: old.entry.settingFavorite(wanted), sortName: old.sortName, created: old.created))
                 }
             }
-            try delete(scope: scope, category: "query"); try modelContext.save()
+            try delete(scope: scope, category: "query"); try delete(scope: scope, category: "page"); try modelContext.save()
         } catch { modelContext.rollback(); throw error }
     }
     func invalidateCatalog(scope: String, kind: LibraryKind) throws {

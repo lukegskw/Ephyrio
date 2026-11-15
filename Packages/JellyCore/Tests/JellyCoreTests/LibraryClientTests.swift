@@ -74,6 +74,23 @@ private func fixture(_ name: String) throws -> Data {
 }
 
 @Suite struct FavoriteTests {
+    @Test func favoriteReadbackMustMatchEvenWhenTheWriteEchoClaimsSuccess() async {
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "fav-readback.test") { request in
+            recorder.record(request)
+            return (httpResponse(request.url), Data((request.httpMethod == "GET" ? #"{"IsFavorite":false}"# : #"{"IsFavorite":true}"#).utf8))
+        }
+        await #expect(throws: LibraryError.invalidResponse) { try await library("fav-readback.test").setFavorite(trackID: "song", isFavorite: true) }
+        #expect(recorder.recorded.map(\.method) == ["POST", "GET"])
+    }
+    @Test func aSuccessStatusWithoutTheRequestedFavoriteStateMustNotBePublishedAsSuccess() async {
+        MockURLProtocol.register(host: "fav-not-saved.test") { request in
+            (httpResponse(request.url), Data(#"{"IsFavorite":false}"#.utf8))
+        }
+        await #expect(throws: LibraryError.invalidResponse) {
+            try await library("fav-not-saved.test").setFavorite(trackID: "song", isFavorite: true)
+        }
+    }
     private func library(_ host: String) -> LibraryClient {
         LibraryClient(session: session(host), client: client, urlSession: MockURLProtocol.makeSession())
     }
@@ -82,7 +99,8 @@ private func fixture(_ name: String) throws -> Data {
         let recorder = FullRequestRecorder()
         MockURLProtocol.register(host: "fav-ok.test") { request in
             recorder.record(request)
-            return (httpResponse(request.url), Data("{}".utf8))
+            let lastWrite = recorder.recorded.last { $0.method != "GET" }
+            return (httpResponse(request.url), Data((lastWrite?.method == "POST" ? #"{"IsFavorite":true}"# : #"{"IsFavorite":false}"#).utf8))
         }
         let library = library("fav-ok.test")
 
@@ -90,14 +108,15 @@ private func fixture(_ name: String) throws -> Data {
         try await library.setFavorite(trackID: "abc", isFavorite: false)
 
         let sent = recorder.recorded
-        #expect(sent.map(\.method) == ["POST", "DELETE"])
-        #expect(sent.allSatisfy { $0.url?.absoluteString == "https://fav-ok.test/jellyfin/UserFavoriteItems/abc?userId=user-1" })
+        #expect(sent.map(\.method) == ["POST", "GET", "DELETE", "GET"])
+        #expect(sent.filter { $0.method != "GET" }.allSatisfy { $0.url?.absoluteString == "https://fav-ok.test/jellyfin/UserFavoriteItems/abc?userId=user-1" })
+        #expect(sent.filter { $0.method == "GET" }.allSatisfy { $0.url?.absoluteString == "https://fav-ok.test/jellyfin/UserItems/abc/UserData?userId=user-1" })
         #expect(sent.allSatisfy { $0.headers["Authorization"] == client.authorizationHeader(token: "tok") })
     }
 
     @Test func aSlashInTheIdCannotChangeThePath() async throws {
         let recorder = FullRequestRecorder()
-        MockURLProtocol.register(host: "fav-slash.test") { request in recorder.record(request); return (httpResponse(request.url), Data()) }
+        MockURLProtocol.register(host: "fav-slash.test") { request in recorder.record(request); return (httpResponse(request.url), Data(#"{"IsFavorite":true}"#.utf8)) }
         try await library("fav-slash.test").setFavorite(trackID: "a/b", isFavorite: true)
         #expect(recorder.recorded.first?.url?.absoluteString.contains("/UserFavoriteItems/a%2Fb?") == true)
     }

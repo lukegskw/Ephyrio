@@ -18,6 +18,8 @@ import UIKit
     var popped = 0
     var visible = false
     var favoriteCalls: [(String, Bool)] = []
+    var favoriteReads: [String] = []
+    var readFavorite: (@MainActor (String) async -> Void)?
     var signedIn = true
     let template = CPNowPlayingTemplate.shared
 
@@ -34,7 +36,8 @@ import UIKit
                 return true
             },
             artwork: { _, _, _ in nil },
-            push: { self.pushed.append($0) }, pop: { self.popped += 1 }, isVisible: { self.visible })
+            push: { self.pushed.append($0) }, pop: { self.popped += 1 }, isVisible: { self.visible },
+            refreshFavorite: { id in self.favoriteReads.append(id); await self.readFavorite?(id) })
     }
 
     func titles(of list: CPListTemplate) -> [String] {
@@ -44,6 +47,18 @@ import UIKit
 
 /// The Now Playing template is one shared object of the process, so these run one after another.
 @MainActor @Suite(.serialized) struct CarPlayNowPlayingControllerTests {
+    @Test func aRestoredHeartIsRefreshedOnConnectionAndTrackChangesWithoutARefreshLoop() async throws {
+        let fixture = NowPlayingFixture()
+        fixture.readFavorite = { id in fixture.player.setFavorite(true, forTrackID: id) }
+        let controller = try fixture.controller(); controller.start()
+        defer { controller.stop() }
+        let first = try #require(fixture.player.currentTrack?.id)
+        #expect(await nowEventually { fixture.favoriteReads == [first] && fixture.template.nowPlayingButtons.last?.isSelected == true })
+        fixture.player.next()
+        let next = try #require(fixture.player.currentTrack?.id)
+        #expect(await nowEventually { fixture.favoriteReads == [first, next] })
+        #expect(fixture.favoriteCalls.isEmpty)
+    }
     @Test func startingSetsUpTheUpNextButtonAndThreeButtonsAndStoppingRemovesThem() throws {
         let fixture = try NowPlayingFixture()
         let controller = try fixture.controller()

@@ -508,7 +508,29 @@ public struct LibraryClient: Sendable {
         guard !trackID.isEmpty,
               let url = requester.url(path: "/UserFavoriteItems/\(URLEncoding.component(trackID))", query: [("userId", requester.session.userID)])
         else { throw LibraryError.invalidResponse }
-        try await requester.send(requester.request(url: url, method: isFavorite ? "POST" : "DELETE"))
+        struct State: Decodable {
+            let isFavorite: Bool
+            enum CodingKeys: String, CodingKey { case isFavorite = "IsFavorite" }
+        }
+        let reply = try await requester.send(requester.request(url: url, method: isFavorite ? "POST" : "DELETE"))
+        if !reply.isEmpty {
+            guard let state = try? JSONDecoder().decode(State.self, from: reply), state.isFavorite == isFavorite else { throw LibraryError.invalidResponse }
+        }
+        guard try await favoriteState(itemID: trackID) == isFavorite else { throw LibraryError.invalidResponse }
         await repository?.recordFavorite(id: trackID, wanted: isFavorite)
+    }
+
+    /// Account state is read directly, including when the track came from a previously saved queue.
+    public func favoriteState(itemID: String) async throws -> Bool {
+        guard !itemID.isEmpty, let url = requester.url(path: "/UserItems/\(URLEncoding.component(itemID))/UserData", query: [("userId", requester.session.userID)]) else { throw LibraryError.invalidResponse }
+        var request = requester.request(url: url, method: "GET")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        struct State: Decodable {
+            let isFavorite: Bool
+            enum CodingKeys: String, CodingKey { case isFavorite = "IsFavorite" }
+        }
+        let data = try await requester.send(request)
+        guard let state = try? JSONDecoder().decode(State.self, from: data) else { throw LibraryError.invalidResponse }
+        return state.isFavorite
     }
 }

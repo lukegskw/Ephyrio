@@ -18,6 +18,7 @@ import JellyCore
     let signOut: @MainActor () async -> Void
     var librarySync: LibrarySyncStatus? = nil
     var synchronize: (@MainActor () async -> Void)? = nil
+    var refreshFavorite: @MainActor (String) async -> Void = { _ in }
 
     static func live(session: UserSession) -> TVContext {
         let environment = AppEnvironment.shared
@@ -26,9 +27,13 @@ import JellyCore
                          details: environment.detailsProvider(for: session), streaming: environment.streaming,
                          userName: session.userName, serverName: session.serverURL.host() ?? "Jellyfin",
                          play: { try await environment.play($0, for: session) },
-                         favorite: { await environment.setFavorite(id: $0, wanted: $1) },
+                         favorite: {
+                             guard environment.auth.session == session else { return false }
+                             return await environment.setFavorite(id: $0, wanted: $1)
+                         },
                          clearCaches: { await environment.clearCaches() }, signOut: { await environment.signOut() }, librarySync: environment.librarySync,
-                         synchronize: { await environment.synchronizeLibrary(full: true) })
+                         synchronize: { await environment.synchronizeLibrary(full: true) },
+                         refreshFavorite: { await environment.refreshFavorite(id: $0, for: session) })
     }
 }
 

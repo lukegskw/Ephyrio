@@ -45,6 +45,8 @@ public actor LibraryRepository {
                     await save(fresh, key: key, cache: cache)
                     return fresh
                 } catch {
+                    try check()
+                    guard generation == revision else { throw CancellationError() }
                     guard RetryPolicy.isTransient(error) else { throw error }
                     // Keep cached content usable after an unreachable server, but never hide rejected credentials.
                     return value
@@ -73,9 +75,18 @@ public actor LibraryRepository {
     }
     public func page(_ content: LibraryContent, start: Int, limit: Int, fetch: @escaping @Sendable () async throws -> LibraryPage) async throws -> LibraryPage {
         try check()
+        let key = "page." + (try Self.key(content)) + ".\(start).\(limit)"
+        // Favorites are account state that can change on another device, independently of metadata scans.
+        if content.favoritesOnly || LibraryCachePolicy.refresh {
+            do {
+                return try await LibraryCachePolicy.$refresh.withValue(true) { try await value(key: key, fetch: fetch) }
+            } catch {
+                guard RetryPolicy.isTransient(error), let cached = try await catalogPage(content, start: start, limit: limit) else { throw error }
+                return cached
+            }
+        }
         // Complete catalogs avoid a request for every page and support offline sorting/filtering.
         if let cached = try? await catalogPage(content, start: start, limit: limit) { return cached }
-        let key = "page." + (try Self.key(content)) + ".\(start).\(limit)"
         return try await value(key: key, fetch: fetch)
     }
     public func catalogPage(_ content: LibraryContent, start: Int, limit: Int) async throws -> LibraryPage? {

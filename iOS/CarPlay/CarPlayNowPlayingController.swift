@@ -13,6 +13,7 @@ final class CarPlayNowPlayingController: NSObject, CPNowPlayingTemplateObserver 
     private let player: PlayerEngine
     private let session: @MainActor () -> UserSession?
     private let setFavorite: @MainActor (String, Bool) async -> Bool
+    private let refreshFavorite: @MainActor (String) async -> Void
     private let artwork: @MainActor (UserSession, ImageRef, Int) async -> UIImage?
     private let push: @MainActor (CPTemplate) -> Void
     private let pop: @MainActor () -> Void
@@ -23,6 +24,8 @@ final class CarPlayNowPlayingController: NSObject, CPNowPlayingTemplateObserver 
     private var generation = 0
     private var artworkTasks: [Task<Void, Never>] = []
     private var favoriteTask: Task<Void, Never>?
+    private var favoriteMetadataTask: Task<Void, Never>?
+    private var favoriteTrackID: String?
 
     init(template: CPNowPlayingTemplate = .shared, player: PlayerEngine, scale: CGFloat = 1,
          maximumItems: Int = CPListTemplate.maximumItemCount,
@@ -30,11 +33,13 @@ final class CarPlayNowPlayingController: NSObject, CPNowPlayingTemplateObserver 
          setFavorite: @escaping @MainActor (String, Bool) async -> Bool,
          artwork: @escaping @MainActor (UserSession, ImageRef, Int) async -> UIImage?,
          push: @escaping @MainActor (CPTemplate) -> Void, pop: @escaping @MainActor () -> Void,
-         isVisible: @escaping @MainActor () -> Bool) {
+         isVisible: @escaping @MainActor () -> Bool,
+         refreshFavorite: @escaping @MainActor (String) async -> Void = { _ in }) {
         self.template = template
         self.player = player
         self.session = session
         self.setFavorite = setFavorite
+        self.refreshFavorite = refreshFavorite
         self.artwork = artwork
         self.push = push
         self.pop = pop
@@ -54,7 +59,10 @@ final class CarPlayNowPlayingController: NSObject, CPNowPlayingTemplateObserver 
                     },
                     push: { [weak interfaceController] in interfaceController?.pushTemplate($0, animated: true, completion: nil) },
                     pop: { [weak interfaceController] in interfaceController?.popTemplate(animated: true, completion: nil) },
-                    isVisible: { [weak interfaceController] in interfaceController?.topTemplate === CPNowPlayingTemplate.shared })
+                    isVisible: { [weak interfaceController] in interfaceController?.topTemplate === CPNowPlayingTemplate.shared },
+                    refreshFavorite: { id in
+                        if let session = environment.auth.session { await environment.refreshFavorite(id: id, for: session) }
+                    })
     }
 
     // MARK: Lifetime
@@ -78,11 +86,14 @@ final class CarPlayNowPlayingController: NSObject, CPNowPlayingTemplateObserver 
         artworkTasks.removeAll()
         favoriteTask?.cancel()
         favoriteTask = nil
+        favoriteMetadataTask?.cancel(); favoriteMetadataTask = nil; favoriteTrackID = nil
     }
 
     /// Shows Now Playing when music starts from the car (and not again if it is already showing).
     func present() {
-        guard active, !isVisible() else { return }
+        guard active else { return }
+        refreshFavoriteMetadata(track: player.currentTrack, force: true)
+        guard !isVisible() else { return }
         push(template)
     }
 
@@ -101,7 +112,16 @@ final class CarPlayNowPlayingController: NSObject, CPNowPlayingTemplateObserver 
         }
     }
 
+    private func refreshFavoriteMetadata(track: Track?, force: Bool = false) {
+        if force || favoriteTrackID != track?.id {
+            favoriteTrackID = track?.id
+            favoriteMetadataTask?.cancel()
+            if let id = track?.id { favoriteMetadataTask = Task { [refreshFavorite] in await refreshFavorite(id) } }
+        }
+    }
+
     private func applyButtons(shuffled: Bool, repeatMode: RepeatMode, track: Track?) {
+        refreshFavoriteMetadata(track: track)
         let shuffle = CPNowPlayingImageButton(image: Self.symbol("shuffle")) { @Sendable [weak self] _ in
             Task { @MainActor in self?.toggleShuffle() }
         }
