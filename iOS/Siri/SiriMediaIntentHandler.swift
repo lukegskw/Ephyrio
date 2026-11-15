@@ -18,11 +18,12 @@ final class SiriMediaIntentHandler: NSObject, INPlayMediaIntentHandling {
 
         nonisolated init(_ intent: INPlayMediaIntent) {
             let item = intent.mediaItems?.first ?? intent.mediaContainer
-            identifier = item?.identifier ?? intent.mediaSearch?.mediaIdentifier
-            name = intent.mediaSearch?.mediaName ?? item?.title ?? intent.mediaSearch?.artistName
-            artist = intent.mediaSearch?.artistName ?? item?.artist
-            album = intent.mediaSearch?.albumName
             let type = intent.mediaSearch?.mediaType ?? item?.type ?? .unknown
+            identifier = Self.text(item?.identifier, intent.mediaSearch?.mediaIdentifier)
+            name = Self.text(intent.mediaSearch?.mediaName, item?.title,
+                             type == .album ? intent.mediaSearch?.albumName : nil, intent.mediaSearch?.artistName)
+            artist = Self.text(intent.mediaSearch?.artistName, item?.artist)
+            album = Self.text(intent.mediaSearch?.albumName)
             switch type { case .song: kind = .song; case .album: kind = .album; case .artist: kind = .artist
             case .playlist: kind = .playlist; default: kind = nil }
             supported = [.song, .album, .artist, .playlist, .unknown, .music].contains(type)
@@ -36,6 +37,9 @@ final class SiriMediaIntentHandler: NSObject, INPlayMediaIntentHandling {
             shuffle = intent.playShuffled
             switch intent.playbackRepeatMode { case .all: repeatMode = .all; case .one: repeatMode = .one
             case .none: repeatMode = .off; default: repeatMode = nil }
+        }
+        nonisolated private static func text(_ values: String?...) -> String? {
+            values.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
         }
     }
     struct Resolved: Sendable { let identifier: String; let selection: SiriMediaSelection }
@@ -62,7 +66,7 @@ final class SiriMediaIntentHandler: NSObject, INPlayMediaIntentHandling {
     static func live() -> SiriMediaIntentHandler {
         let environment = AppEnvironment.shared
         return Self(session: { environment.auth.session }, playbackRevision: { environment.playbackRequestRevision }, search: { session, term in
-            try await environment.libraryClient(for: session).search(term, limit: 20)
+            try await environment.libraryClient(for: session).withoutCache().search(term, limit: 50)
         }, play: { request, session, revision, current in
             try await environment.play(request, for: session, expectedRevision: revision, isCurrent: current)
         }, resume: {
@@ -79,8 +83,13 @@ final class SiriMediaIntentHandler: NSObject, INPlayMediaIntentHandling {
         guard let expected = session() else { resolved.removeAll(); return .login }
         guard request.supported else { return .unsupported }
         if let identifier = request.identifier {
-            guard let (account, selection) = resolved[identifier], account == expected else { return .unavailable }
-            return .choices([Resolved(identifier: identifier, selection: selection)])
+            if let (account, selection) = resolved[identifier] {
+                guard account == expected else { return .unavailable }
+                return .choices([Resolved(identifier: identifier, selection: selection)])
+            }
+            // Siri may supply an identifier from its catalog. It is not one of our resolved handles; search the
+            // supplied name instead. Unknown JellyBeat handles remain rejected, including across account changes.
+            if identifier.hasPrefix("jellybeat:") { return .unavailable }
         }
         guard let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return .needsValue }
         do {
@@ -88,11 +97,11 @@ final class SiriMediaIntentHandler: NSObject, INPlayMediaIntentHandling {
             guard !Task.isCancelled, session() == expected else { return .login }
             let choices = SiriMediaSelection.matches(in: results, name: name, kind: request.kind,
                                                      artist: request.kind == .artist ? nil : request.artist,
-                                                     album: request.kind == .album ? nil : request.album)
+                                                     album: request.kind == .album || request.kind == .artist ? nil : request.album)
             // Keep only bounded, account-scoped opaque handles. Never put tokens or server URLs into Siri identifiers.
             if resolved.count > 64 { resolved.removeAll() }
             return .choices(choices.map { selection in
-                let id = UUID().uuidString
+                let id = "jellybeat:" + UUID().uuidString
                 resolved[id] = (expected, selection)
                 return Resolved(identifier: id, selection: selection)
             })

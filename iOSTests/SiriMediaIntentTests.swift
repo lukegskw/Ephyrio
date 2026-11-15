@@ -48,6 +48,28 @@ import Testing
 }
 
 @MainActor @Suite struct SiriMediaIntentTests {
+    @Test func artistLookupAcceptsSirIsExternalIdentifierAndAnEmptyDisplayName() async {
+        let fixture = SiriFixture()
+        fixture.results = SearchResults(artists: [Artist(id: "alice", name: "Alice In Chains")])
+        let search = INMediaSearch(mediaType: .artist, sortOrder: .unknown, mediaName: " ", artistName: "Alice In Chains", albumName: nil,
+                                   genreNames: nil, moodNames: nil, releaseDate: nil, reference: .unknown, mediaIdentifier: "external-catalog-artist")
+        let intent = INPlayMediaIntent(mediaItems: nil, mediaContainer: nil, playShuffled: nil, playbackRepeatMode: .unknown,
+                                     resumePlayback: nil, playbackQueueLocation: .now, playbackSpeed: nil, mediaSearch: search)
+        #expect(await fixture.handler.perform(.init(intent)) == .success)
+        #expect(fixture.queries == ["Alice In Chains"])
+        guard case .artist(let artist) = fixture.requests.first else { Issue.record("must dispatch the requested artist"); return }
+        #expect(artist.id == "alice")
+    }
+    @Test func artistMetadataDoesNotApplyASongAlbumConstraintAndForeignIDsStillSearchByName() async {
+        let fixture = SiriFixture()
+        fixture.results = SearchResults(artists: [Artist(id: "alice", name: "Alice In Chains")])
+        let search = INMediaSearch(mediaType: .artist, sortOrder: .unknown, mediaName: "Alice In Chains", artistName: "Alice In Chains", albumName: "Alice In Chains",
+                                   genreNames: nil, moodNames: nil, releaseDate: nil, reference: .unknown, mediaIdentifier: "foreign-artist-id")
+        let intent = INPlayMediaIntent(mediaItems: nil, mediaContainer: nil, playShuffled: nil, playbackRepeatMode: .unknown,
+                                     resumePlayback: nil, playbackQueueLocation: .now, playbackSpeed: nil, mediaSearch: search)
+        #expect(await fixture.handler.perform(.init(intent)) == .success)
+        #expect(fixture.requests.count == 1)
+    }
     @Test(arguments: [INMediaItemType.artist, .music, .unknown])
     func ownersNamedArtistRequestDispatchesToTheSharedArtistPlayer(type: INMediaItemType) async {
         let fixture = SiriFixture()

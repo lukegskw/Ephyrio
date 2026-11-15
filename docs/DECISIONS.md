@@ -1139,3 +1139,13 @@ The app must not delete tokens to suppress this prompt or grant all executables 
 [Keychain access guidance](https://support.apple.com/guide/keychain-access/if-a-trusted-app-asks-for-keychain-access-kyca1331/mac)
 explains why a changed app can require authorization again. Reauthorization and repeated real-app launches remain an
 owner check; a silent preview does not exercise their Keychain item.
+
+### Siri catalog identifiers and artist metadata (2026-11-15)
+
+Siri may provide its own media identifier along with a searchable name; it is not a JellyBeat resolved handle.
+Previously any unknown identifier rejected the request before a name search. Namespace new opaque handles with
+`jellybeat:`; retain account checks for known handles and reject missing app handles, while foreign catalog IDs use
+the supplied name. Ignore blank display names in favor of artist/album metadata, and do not apply song album filters
+to an artist request. Voice search bypasses cached query misses/partial results. Two hosted Alice In Chains fixtures
+failed with five assertions before the fix; all 114 hosted cases pass afterwards. The actual received Siri payload
+was not captured, so this fixes concrete consistent defects without claiming physical voice acceptance.
