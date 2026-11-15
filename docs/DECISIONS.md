@@ -1149,3 +1149,12 @@ the supplied name. Ignore blank display names in favor of artist/album metadata,
 to an artist request. Voice search bypasses cached query misses/partial results. Two hosted Alice In Chains fixtures
 failed with five assertions before the fix; all 114 hosted cases pass afterwards. The actual received Siri payload
 was not captured, so this fixes concrete consistent defects without claiming physical voice acceptance.
+
+### TV Settings focus follow-up (2026-11-15)
+
+Give Settings controls an explicit dark foreground while focused, retaining the neutral native focus background.
+The earlier preview omitted library sync and therefore missed the unreadable Sync row. It now includes that section;
+focused-row screenshots reproduce the old white-on-white state and verify the corrected label. Keep native tabs,
+but use their public UIKit controller/focus APIs to reveal them when moving Up from the first Settings control or
+pressing Back. Six native remote tests pass. The new last-row-to-tabs case also passed before the explicit fallback
+on this simulator, so the physical scrolling trap is not claimed reproduced or accepted; the owner must retest it.

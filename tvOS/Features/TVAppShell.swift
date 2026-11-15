@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import JellyCore
 
 /// The TV consumes the same account services and one engine as every other surface.
@@ -96,6 +97,9 @@ private struct TVSettingsView: View {
     @State private var confirmsSignOut = false
     @State private var confirmsClear = false
     @State private var status = ""
+    @State private var tabAccess = TVTabAccess()
+    @FocusState private var focused: Control?
+    private enum Control: Hashable { case quality, sync, cache, recents, signOut }
     var body: some View {
         Form {
             Section("Account") {
@@ -111,6 +115,9 @@ private struct TVSettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("tv.settings.quality")
+                .focused($focused, equals: .quality)
+                .foregroundStyle(focused == .quality ? Theme.ink : Theme.text)
+                .onMoveCommand { if $0 == .up { tabAccess.revealTabs() } }
                 Text("Changes apply to the next song.").foregroundStyle(Theme.muted)
             }
             if let sync = context.librarySync, let synchronize = context.synchronize {
@@ -118,15 +125,27 @@ private struct TVSettingsView: View {
                     if sync.isSyncing { ProgressView("Syncing library…") }
                     if let error = sync.error { Text(error) }
                     Button("Sync library now") { Task { await synchronize() } }.disabled(sync.isSyncing)
+                        .accessibilityIdentifier("tv.settings.sync")
+                        .focused($focused, equals: .sync)
+                        .foregroundStyle(focused == .sync ? Theme.ink : Theme.text)
                 }
             }
             Section("Storage") {
                 Button("Clear cached covers and library") { confirmsClear = true }
+                    .focused($focused, equals: .cache)
+                    .foregroundStyle(focused == .cache ? Theme.ink : Theme.text)
                 Button("Clear recent searches") { context.search.clearRecents(); status = "Recent searches cleared" }
+                    .focused($focused, equals: .recents)
+                    .foregroundStyle(focused == .recents ? Theme.ink : Theme.text)
                 if !status.isEmpty { Text(status) }
             }
             Button("Sign out", role: .destructive) { confirmsSignOut = true }
+                .accessibilityIdentifier("tv.settings.signout")
+                .focused($focused, equals: .signOut)
+                .foregroundStyle(focused == .signOut ? Theme.ink : .red)
         }
+        .background(TVTabBridge(access: tabAccess).frame(width: 0, height: 0))
+        .onExitCommand { tabAccess.revealTabs() }
         .confirmationDialog("Clear cached data?", isPresented: $confirmsClear, titleVisibility: .visible) {
             Button("Clear cache", role: .destructive) { Task { await context.clearCaches(); status = "Cache cleared" } }
         }
@@ -134,4 +153,25 @@ private struct TVSettingsView: View {
             Button("Sign out now", role: .destructive) { Task { await context.signOut() } }
         } message: { Text("Playback stops and the queue is cleared on this Apple TV.") }
     }
+}
+
+/// Keep the native tab controller; explicitly reveal its focus environment when leaving a long Settings form.
+@MainActor private final class TVTabAccess {
+    weak var controller: UIViewController?
+    func revealTabs() {
+        guard let tabs = controller?.tabBarController else { return }
+        tabs.setTabBarHidden(false, animated: false)
+        tabs.view.layoutIfNeeded()
+        let system = UIFocusSystem(for: tabs.tabBar)
+        system?.requestFocusUpdate(to: tabs.tabBar)
+        system?.updateFocusIfNeeded()
+    }
+}
+
+private struct TVTabBridge: UIViewControllerRepresentable {
+    let access: TVTabAccess
+    func makeUIViewController(context: Context) -> UIViewController {
+        let controller = UIViewController(); access.controller = controller; return controller
+    }
+    func updateUIViewController(_ controller: UIViewController, context: Context) { access.controller = controller }
 }

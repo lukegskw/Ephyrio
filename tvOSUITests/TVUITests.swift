@@ -1,6 +1,23 @@
 import XCTest
 
 @MainActor final class TVUITests: XCTestCase {
+    func testSettingsCanReturnToTabsAfterNavigatingToTheLastRow() {
+        let app = launch(tab: "settings")
+        let sync = app.buttons["tv.settings.sync"]
+        XCTAssertTrue(sync.waitForExistence(timeout: 5))
+        focus(sync, in: app)
+        let focusedRow = XCTAttachment(screenshot: app.screenshot())
+        focusedRow.name = "Sync row focused — text contrast"
+        focusedRow.lifetime = .keepAlways
+        add(focusedRow)
+        focus(app.buttons["tv.settings.signout"], in: app)
+        let settingsTab = app.tabBars.buttons["Settings"]
+        for _ in 0..<20 {
+            if settingsTab.hasFocus { break }
+            remote.press(.up)
+        }
+        XCTAssertTrue(settingsTab.hasFocus, app.debugDescription)
+    }
     private let remote = XCUIRemote.shared
     override func setUp() { continueAfterFailure = false }
 

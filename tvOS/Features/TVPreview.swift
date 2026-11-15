@@ -76,7 +76,7 @@ import JellyCore
         }, favorite: { [weak self] id, wanted in self?.player.setFavorite(wanted, forTrackID: id); return true },
                   clearCaches: { [home] in await home.clearAndReload() }, signOut: { [weak self] in
             self?.player.stop(); self?.home.invalidate(); self?.library.invalidate(); self?.search.invalidate(); self?.signedIn = false
-        })
+        }, librarySync: LibrarySyncStatus(), synchronize: {})
     }
 }
 
