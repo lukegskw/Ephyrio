@@ -1158,3 +1158,44 @@ focused-row screenshots reproduce the old white-on-white state and verify the co
 but use their public UIKit controller/focus APIs to reveal them when moving Up from the first Settings control or
 pressing Back. Six native remote tests pass. The new last-row-to-tabs case also passed before the explicit fallback
 on this simulator, so the physical scrolling trap is not claimed reproduced or accepted; the owner must retest it.
+
+
+### Favorites freshness and confirmed server state (2026-11-15)
+
+A complete metadata catalog can contain older favorite flags even when a fresh favorites endpoint has different
+results. Favorites pages now prefer authoritative online reads, retain saved pages offline, and fall back to the
+catalog when the network is unavailable. Explicit Refresh also bypasses a successful empty page; the Mac Favorites
+screen refreshes on entry. Accepted mutations invalidate both query and page caches. Tests reproduce stale-empty
+favorites for songs, albums and artists, external removals, offline reuse and explicit refresh. Disabling refresh
+propagation fails its regression test. Ordinary library browsing keeps its fast complete-catalog path.
+
+Favorite writes must agree with the returned user-data flag and a fresh account-scoped UserData read before changing
+local state. A 2xx status alone does not publish success. TV/CarPlay revalidate the current track's heart on entry or
+track change, and shared foreground/reconnect synchronization does likewise. These reads are guarded by account,
+play-session, cancellation and mutation/read revisions so an older read cannot undo an accepted write. Offline read
+failures retain existing metadata; explicit mutation failures remain visible. Manual verification in the already
+authenticated Mac app confirmed actual server favorites and an accepted song favorite through write/readback. A reload of the
+independently open Jellyfin web favorites page also showed that song, verifying persistence across clients.
+This does not prove the cause of the owner's earlier TV/CarPlay write discrepancy; physical cross-device retesting
+remains required. Jellyfin web supports song favorites as well as albums/artists; the UI must not explain away a
+missing song as an unsupported favorite type.
+
+Mac list toolbars give the category picker and trailing count/Refresh controls explicit placements and fixed readable
+sizes. Refresh replaces the list even when its last successful response was empty. Native UI inspection after a normal quit/relaunch confirmed
+real song/album/artist favorites and the formerly clipped count at the inspected 1270-pixel window width. The exact
+native minimum was not reached by the pointer resize and remains an owner layout check.
+
+### Downloads rendering cost during active transfers (2026-11-15)
+
+The Downloads body repeatedly searched all records and performed synchronous file-attribute reads per row and
+collection on every progress callback. Rendering now consumes an observed availability snapshot with constant-time
+ID membership. Restoration and explicit revalidation check files off the main actor; completion/removal update the
+snapshot structurally. Playback still checks the actual file before use, and public readyTracks continues to reject
+missing files immediately. A stale availability scan cannot discard a newly completed file. An externally removed
+file can remain visually available until the next view revalidation, but it cannot be used as a valid local source.
+
+The URLSession delegate coalesces progress to at most five updates per second per attempt before enqueuing events
+for the main actor. Completion, errors and background-event acknowledgement are never throttled. Deterministic
+flood/boundary tests and restore/missing-file/account-isolation checks pass; disabling the throttle fails two
+assertions. This removes the observed hot-path work; smoothness during actual network downloads still needs the
+owner's iPhone retest and is not inferred from a silent preview.
