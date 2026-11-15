@@ -1,7 +1,37 @@
 # Owner test checklist
 
-Updated 2026-11-14. Earlier phone, real-car browsing, TV presentation and Mac shell/icon checks remain accepted.
+Updated 2026-11-15. Earlier phone, real-car browsing, TV presentation and Mac shell/icon checks remain accepted.
 Mac P8.2–P8.6 are implemented. Native Mac gestures/VoiceOver and real-server acceptance remain owner checks.
+
+## 0. Retest the corrections from 2026-11-15
+
+The owner accepts P6.3, P6.4 and P6.5. P6.1/P6.2 and the remaining Mac keyboard/drag checks were blocked by the
+reported failures. The corrected signed iPhone build was installed over the existing app, preserving its data.
+
+1. **Mac Keychain:** build/run JellyBeat-macOS. It now uses Apple Development signing. Existing items can still ask
+   for authorization when moving from the old ad-hoc build: use the login-Keychain password (normally your Mac login
+   password) and **Always Allow**, not your Jellyfin password. Quit/reopen, then rebuild/reopen to check that access
+   remains authorized. Keep the existing app data and Keychain items.
+2. **Mac favorites:** add and remove a song, album and artist while Home is open, and from details/Now Playing. Home's
+   Favorites shelf must reconcile immediately after the server accepts the change. Also check the filtered Favorites
+   list and another window. A rejected write must not change the local favorite state.
+3. **Mac related artwork:** from a song menu choose Go to Album and Go to Artist. Their own covers should load along
+   with the correct title/content, and navigation must leave the current playback queue intact.
+4. **Mac window/player:** start actual streaming, close the window with its red close button or Command-W and leave
+   it closed briefly. Audio should continue; test Dock/Control Center pause/next, then reopen through the Dock or
+   Command-F. The same queue must remain responsive. Quit normally: music stops; reopen with a paused restored queue.
+   Also check relaunch after force-quit. The previous recursive focus crash must not return. Resume §3/§4 afterwards.
+5. **Downloads:** unlock the updated iPhone, open Downloads and Retry one of the existing failed songs. No clearing or
+   re-download setup is required. It should become available offline instead of showing the old storage message.
+   Then retry a failed album/playlist and continue P6.1/P6.2 below, including Airplane Mode and physical CarPlay.
+
+For Siri without the car, first say **“Tocar Anthrax no JellyBeat” directly to the physical iPhone**. Distinguish the
+CarPlay window of an iOS Simulator (Apple does not support Siri acceptance there) from **CarPlay Simulator connected
+to a real iPhone**. In Xcode 27's Device Hub, select the USB-connected iPhone and choose **Device > CarPlay Simulator**;
+see Apple's [current guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf), page 9, and
+[iOS Simulator limitations](https://developer.apple.com/documentation/carplay/using-the-carplay-simulator).
+The agent's physical connection remained at Connecting while the phone was locked; Mac-microphone routing was not
+validated and no microphone permission or audio setting was changed. Physical CarPlay voice acceptance remains open.
 
 ## 1. Siri — retest the music-provider registration fix
 
@@ -10,7 +40,7 @@ INSupportedMediaCategories music declaration. It now declares INMediaCategoryMus
 A compiled-app test reproduces the omission and passes after the fix. Tests also verify the Objective-C resolve,
 confirm and handle selectors that Siri calls. Authorization by itself could not replace this registration.
 
-The earlier Siri-fix build was installed on the owner's iPhone; Phase 6 still needs the update described in §5.
+The corrected Phase 6 follow-up build is installed on the owner's iPhone; §0 covers the latest retests.
 Open the updated app once and keep the existing signed-in account. Siri was
 already enabled by the owner; no permission reset or app deletion is required. The reported command was “Tocar Anthrax”;
 first retest “Tocar Anthrax no JellyBeat” to name the provider explicitly. Hosted tests cover the parsed request as an
@@ -63,7 +93,8 @@ Phase 6 is now implemented; see §5. Phase 7 and dynamic TV Top Shelf remain def
 
 ## 5. Phase 6 — offline, cache, recovery and accessibility
 
-Phase 6 is implemented; the owner explicitly postponed these acceptance tests. Run them later against your server.
+Phase 6 is implemented. The owner accepts P6.3/P6.4/P6.5; their steps remain below as reference. P6.1/P6.2 resume
+after the download correction in §0. Run the remaining tests later against your server.
 Update the iPhone with **JellyBeat-iOS-Startup**, the Mac with **JellyBeat-macOS**, and Apple TV with **JellyBeat-tvOS**.
 Install over the existing apps to preserve sign-in. The silent preview and automated fixtures do not test your server.
 Audio downloads are available on iPhone and its connected CarPlay; Mac and TV receive metadata caching and recovery.
