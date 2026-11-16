@@ -56,26 +56,53 @@ not generate reports or attach data. Apple TV provides QR codes. See [SUPPORT.md
 The owner requested a separate demo compose on the Ugreen NAS with Portainer/Tailscale. It is prepared in the
 Portainer repository; see [demo/README.md](demo/README.md). The owner now reports it publicly deployed; external
 public-info requests succeed and setup is now complete. The agent configured the isolated Music library using the
-owner-created administrator. An original twelve-track catalog ZIP is ready; NAS copying, a limited reviewer account
-and authenticated playback remain pending. All 120 native captures are now exported; editorial acceptance, distribution validation and
+owner-created administrator. An original twelve-track catalog ZIP is ready. All 21 media files on the mounted NAS share now match the
+originals by SHA-256. The owner has temporarily taken the demo server offline; reviewer/account scan and authenticated
+public playback remain pending after reactivation. All 120 native captures are now exported; editorial acceptance, distribution validation and
 TestFlight remain release gates. See [HANDOFF.md](HANDOFF.md).
 
-## Archive evidence
+## Current signing diagnosis (2026-11-16)
 
-The local machine initially had one Apple Development identity and no Apple Distribution identity. New-ID development
-signing verifies Siri/CarPlay. Actual Release archives, their embedded manifests/localizations/notices and export
-outcomes must be checked before claiming a distribution-ready build. Final results are recorded in PLAN.md.
+The owner's Apple Developer account **is present** in Xcode Settings → Apple Accounts. The graphical session shows
+team **Q2U989KS97**, administrator access and Certificates, Identifiers & Profiles. Organizer authenticates and
+performs server-side App Store Connect validation. The earlier instruction to add/connect an account was too broad.
 
-All three Release archives now pass local metadata/resource checks, including universal Mac slices. Actual App Store
-export failed on all three with No Accounts/missing distribution identities and profiles. See VERIFICATION.md and
-the ignored build/releases/verification.json. No App Store/TestFlight upload occurred.
+Fresh command-line exports still exit 70 with `No Accounts`, no local iOS Distribution identity and no matching
+App Store profile. The command-line session does not enumerate the account even while the graphical session works.
+Both paths use `/Applications/Xcode.app` (27.2, 27B52) and the same macOS user. No missing-token/authentication error
+was found; do not invent an expired password, missing 2FA or missing developer membership as the cause.
 
-Fresh archives incorporating the capture-preparation source are in `build/releases/current/`. Their identity,
-version, six locales, privacy/notices and binary architectures were verified. Capture switches and StoreCovers are
-absent from Release. A new iOS export attempt also exits 70 with No Accounts. No further TV/Mac export retry is useful
-until the same account blocker is resolved. The last Mac-only DEBUG presenter adjustment does not enter Release.
+The local signing identities are Apple Development and Developer ID Application. No local Apple/Mac App/Mac
+Installer Distribution identity/private-key pair was found. This is **not** a reason to block the working Organizer
+flow: [cloud-managed signing](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/)
+can provide distribution signing without a local Apple Distribution identity. Mac validation succeeded through
+Organizer without requiring the owner to create a local certificate. No account was removed, Keychain reset,
+certificate revoked or password changed. Use Organizer for this release; command-line export remains unverified.
 
-On November 16 all three archives were rebuilt in `build/releases/2026-11-16/` after completing the newly extracted
-Mac type-description translation. Their identity/version, locales, manifests/notices and architectures pass inspection;
-all six Mac type-description values match the compiled catalog. Fresh archives were not exported; last known export
-failure is No Accounts. The native capture blocker is resolved, while real-audio test intermittency remains recorded.
+## Release archives and Apple validation
+
+All archives are version **1.0 (1)** with bundle **com.gigliodev.ephyrio** and App Store ID **6835109205**. Their
+six resource localizations, privacy manifest, encryption flag, notices and architectures were inspected. The Mac
+archive is universal (arm64/x86_64). Capture switches and StoreCovers are absent from Release.
+
+The first **graphical** iOS validation failed with Apple error **90474**, missing `UISupportedInterfaceOrientations`
+for iPad multitasking. This is a bundle configuration defect, separate from command-line signing. `project.yml`
+now declares portrait, upside-down portrait and both landscape orientations; `xcodegen generate` regenerated the
+tracked plist/project. The new actual Release archive contains all four values. The earlier 08:03 iOS archive
+without those values must not be uploaded. Apple's [orientation key documentation](https://developer.apple.com/documentation/bundleresources/information-property-list/uisupportedinterfaceorientations)
+describes the declaration.
+
+| Platform | Archive to use | Latest Organizer validation |
+|---|---|---|
+| iOS / iPadOS / CarPlay | `build/releases/app-store/Ephyrio-iOS.xcarchive` | **Passed** after correcting iPad orientations: “Your app successfully passed all validation checks.” |
+| macOS | `build/releases/2026-11-16/Ephyrio-macOS.xcarchive` | **Passed**: “Your app successfully passed all validation checks.” |
+| tvOS | `build/releases/2026-11-16/Ephyrio-tvOS.xcarchive` | **Passed**: “Your app successfully passed all validation checks.” |
+
+The downloaded iOS **distribution** provisioning profile was inspected: `get-task-allow` is false, there is no
+development device list, and both **Siri** and **CarPlay Audio** are enabled. Corresponding Mac/tvOS distribution
+profiles are also present. This verifies provisioning configuration, not physical Siri recognition or a processed
+TestFlight installation.
+
+Open these archives in Xcode to import them into Organizer. Validation is not an uploaded/processed TestFlight build
+or App Review approval. No App Store/TestFlight upload or review submission has occurred. Exact upload/form steps
+are in [HANDOFF.md](HANDOFF.md); test chronology and historical failed runs are in [VERIFICATION.md](VERIFICATION.md).

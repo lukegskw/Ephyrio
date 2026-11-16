@@ -6,37 +6,60 @@ materials from work that requires the owner or a functioning distribution sessio
 
 ## 1. Populate the demo server
 
-The owner deployed the separate server and created its initial administrator. Through the existing browser session,
-the agent added **Ephyrio Demo**, disabled external metadata/image providers for the fictional catalog and completed
-the wizard. External public-info requests return HTTP 200 and confirm setup is complete. No password/account was
-created, changed or saved by this task. The Users page last checked on November 15 showed only one administrative account; a separate limited
-reviewer still needs to be created by the owner or specifically authorized. The administrator is preserved.
+The owner deployed the separate server, created its administrator and copied the original catalog. Through the
+existing browser session, the agent configured **Ephyrio Demo** at **/data/music**, disabled external metadata/image
+providers for the fictional catalog and completed the wizard. On November 16 the mounted NAS media directory was
+checked: all **21 media files**, including twelve recordings, match the local originals byte-for-byte by SHA-256.
+There is no need to copy the package again unless the NAS files change.
 
-Use `build/release-materials/Ephyrio-Demo-Catalog.zip` (approximately 38 MB): four albums, four fictional performers,
-twelve original instrumental tracks, album/artist artwork, tags and a playlist. The exact copying/library/account
-steps are in [media/README.md](media/README.md). No private music is required.
+The owner has temporarily taken the demo server offline and will reactivate it. HTTP 502 was observed on November
+16; do not investigate/reconfigure the Funnel while the server is intentionally unavailable. After reactivation:
 
-- Copy the **contents of media/** to NAS `<demo-media-path>/` through SMB/Ugreen file management.
-- The Music library at **/data/music** is already configured; scan it after copying the files.
-- Create a limited reviewer account; permit music playback/transcoding/downloads, favorites and playlist editing.
-- As the reviewer, create Coastal evenings and favorite a song, album and artist. Expect 4 albums/4 artists/12 tracks.
+- Scan the existing Music library and confirm 4 albums, 4 artists and 12 tracks.
+- Verify the separate **non-admin** reviewer account and its access to this library. The Users page last checked
+  on November 15 showed only the administrator; the current account list cannot be checked while offline.
+- Permit playback/transcoding/downloads, favorites and playlist editing; keep administration/deletion disabled.
+- As the reviewer, create Coastal evenings and favorite a song, album and artist.
 - Verify HTTPS access from cellular with VPN disabled, including playback, artwork, search and a download.
 
-The NAS media share was not mounted on this Mac, and no NAS storage credentials were supplied. Jellyfin's web client
-does not provide ordinary audio uploads. The agent has **not** copied/scanned this package; confirm any later owner
-copy before repeating those steps.
+The exact account/library steps are in [media/README.md](media/README.md). The demo ZIP is at
+`build/release-materials/Ephyrio-Demo-Catalog.zip`. No password/account was created, changed or saved by this task.
 The real URL and credentials remain outside repository files; supply them only in private App Review fields.
 
-## 2. Restore distribution access
+## 2. Validate and upload using Xcode Organizer
 
-Open Xcode → Settings → Accounts and verify the Apple Developer account and team **Q2U989KS97**. Complete any
-requested sign-in/2FA or agreements yourself. Do not paste credentials/codes into repository files or chat.
+**The owner's Apple Developer account is present and usable in Xcode.** On November 16 Settings → Apple Accounts
+showed the correct team **Q2U989KS97**, administrator role and Certificates, Identifiers & Profiles access.
+The graphical Organizer successfully authenticated with Apple and reached server-side binary validation.
+Do not add another account or reset Keychain on the basis of the command-line `No Accounts` error.
 
-Fresh actual Release archives exist in `build/releases/2026-11-16/`. Earlier export-only retries on all platforms failed with
-**No Accounts** and missing distribution signing identities/profiles. Mac also needs its distribution installer
-signature. Cached Apple Development signing is sufficient for local development but does not prove App Store access.
-After the account works, retry export/Organizer validation, inspect distribution Siri/CarPlay entitlements, upload,
-and check Apple's processing results. See [DISTRIBUTION.md](DISTRIBUTION.md) and [VERIFICATION.md](VERIFICATION.md).
+`xcodebuild -exportArchive` still fails with No Accounts/missing local distribution identities and profiles. The
+local identities are Apple Development and Developer ID Application; neither proves App Store distribution signing.
+This command-line limitation is separate from the working graphical session. Organizer can use Apple's managed
+signing; do not require a new local distribution certificate unless its actual distribution flow requests one.
+See [Apple's cloud-managed signing documentation](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/).
+
+The first graphical iOS validation found **90474: missing UISupportedInterfaceOrientations**, a real bundle issue.
+The four orientations required for iPad multitasking are now declared in `project.yml`, and the project/plist were
+regenerated. The corrected archive is `build/releases/app-store/Ephyrio-iOS.xcarchive`; do not upload the earlier
+08:03 archive from `build/releases/2026-11-16/`. All three platforms now **pass Apple's Organizer validation**. The corrected iOS archive is dated **18:05**, with
+Validated status at **18:11**; the earlier **08:03** entry remains failed. Mac/tvOS archives are dated 08:05/08:04.
+The complete archive table is in [DISTRIBUTION.md](DISTRIBUTION.md).
+
+The demo may stay offline while preparing store fields and uploading builds. Reactivate it before backend tests
+and review submission. No Apple account/certificate action is currently required for the working Organizer path.
+
+For each platform:
+
+1. Open its `.xcarchive` in Xcode (File → Open), then Window → Organizer → Archives.
+2. Check bundle **com.gigliodev.ephyrio**, version **1.0 (1)** and the correct platform/team.
+3. Use **Validate App → Validate** with the recommended App Store Connect settings. Resolve any actual diagnostic
+   before uploading; archive/build success alone is not validation.
+4. Use **Distribute App → App Store Connect** and review signing/capabilities and destination before the final upload.
+5. After upload, wait for processing in App Store Connect → Ephyrio → TestFlight. Verify that Apple reports no
+   processing error. A successful validation does not itself upload a TestFlight build.
+
+See [DISTRIBUTION.md](DISTRIBUTION.md) for the archive table and [VERIFICATION.md](VERIFICATION.md) for test evidence.
 
 ## 3. Review the concrete materials
 
@@ -62,13 +85,12 @@ in six languages, with the complete native sidebar and controls. Mac exports ret
 decoded JPEG window captures are converted to opaque RGB PNGs without resizing/redrawing the UI. The original app
 was returned to normal onboarding with System language selected. No security/sandbox setting changed.
 
-The prior iOS app run was 180/181, with an animation-test snapshot race corrected and its four-test suite passing.
-On November 16 Core Mac passed a complete 534-test run and isolated real iOS audio passed 4/4. A later full iOS run
-exposed a test polling/continuation race; non-spinning bounded polling and required gate prerequisites retain the
-same three-second deadline and exact assertions. A complete 543-test run then passed, and a deliberate load-bypass
-mutation was rejected. Subsequent full runs on both platforms still showed intermittent real-audio failures,
-including a bounded run preventing idle sleep. The audio gate remains open; no production player change, skipped
-failure or timeout increase is used to claim green. Details are in [VERIFICATION.md](VERIFICATION.md).
+Earlier capture-preparation test failures and their corrections remain documented in [VERIFICATION.md](VERIFICATION.md).
+The active-session follow-up passes the **complete Core Mac 534-case** and **complete Core iOS 543-case** runs,
+including real audio, with nine opt-in server skips on each platform. No production player source, audio deadline or
+assertion was changed. Silent direct AVQueuePlayer checks also work on USB/default and built-in output routes.
+The cause of earlier intermittent HAL35 failures is not established; no host/device repair is claimed. The final complete iOS app/hosted/UI regression also passes **181/181** with zero failures/skips, confirmed from
+xcresult. Actual TestFlight-device checks remain necessary, as for any distribution build.
 
 App preview videos are optional and have not been produced; the recommended first submission uses screenshots.
 The storyboard/specification remains in [STORE-ASSETS.md](STORE-ASSETS.md). No static slideshow is presented as an
@@ -76,9 +98,42 @@ actual app preview. Social graphics contain no App Store badge or availability c
 
 ## 4. Complete the owner-only store information
 
-In the existing Ephyrio record, add/check **iOS, macOS and tvOS 1.0**. CarPlay is included in iOS, not a fourth record.
-Use the Music category and Free pricing. Enter the exported locale fields and the approved Support/Privacy URLs.
-Choose manual release so each platform can be checked after approval.
+The existing Ephyrio record already shows **iOS, macOS and tvOS 1.0**, each Preparing for Submission (verified on
+November 16). CarPlay belongs to iOS. The Mac page currently has no screenshots, description, keywords or selected
+build; its copyright/review contact/login/notes are empty. The Support URL is already filled. These fields were
+inspected, not submitted or changed by this task.
+
+Complete the forms in this order:
+
+1. **General → App Information:** check name/subtitle for every locale, Music category, content rights and age rating.
+2. **App Store → App Privacy:** enter the approved policy URL and complete the questionnaire against the actual app.
+3. **Monetization → Pricing and Availability:** choose Free and the owner's intended territories; finish any required
+   business/trader/account information in the account's Business section.
+4. Open each **1.0** platform page. Add English (US), Portuguese (Brazil), Spanish (Spain), German, French and Italian
+   through the locale selector. Copy the files in `build/release-materials/metadata/<platform>/<locale>/` into the
+   matching promotion/description/keywords fields; name/subtitle belong to App Information. Do not paste every file
+   into the platform description. Leave Marketing URL blank unless the owner has a real marketing page.
+5. Upload the five matching PNGs from `build/release-materials/screenshots/<family>/<locale>/`. iOS has separate
+   iPhone and iPad slots; macOS uses Mac, tvOS uses TV. Keep the exported order. The gallery/manifest identifies each
+   scene and locale. Social promotional graphics are separate assets, not screenshot-slot replacements.
+6. Fill copyright and private App Review contact/login/notes. Use the review-notes template and only the limited
+   review account; never the NAS administrator. Apple must be able to reach the demo without Tailscale/VPN setup.
+7. Select the processed **1.0 (1)** build for that platform and resolve Apple's actual required-field messages.
+8. Choose **Manually release this version** if following the recommended controlled first release. On the inspected
+   Mac page Apple's default was automatic; this task has not changed that selection.
+
+The exported screenshot sizes match [Apple's current specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/):
+
+| Folder family | Pixels | Store slot |
+|---|---|---|
+| iPhone | 1206 × 2622 | iPhone with Dynamic Island, medium display |
+| iPad | 2064 × 2752 | iPad 13-inch |
+| Mac | 1280 × 800 | Mac |
+| TV | 1920 × 1080 | Apple TV |
+
+Support: https://lukegskw.github.io/vouchpass-frontend/support
+
+Privacy: https://lukegskw.github.io/vouchpass-frontend/privacy-ephyrio
 
 The owner must confirm the legal copyright name, private review contact, TestFlight feedback contact, territories,
 content-rights declaration, age-rating answers, App Privacy answers and applicable trader/account information.

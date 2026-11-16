@@ -119,7 +119,7 @@ and eighteen localized platform text sets. Open screenshots/index.html and promo
 Languages: English, Portuguese (Brazil), Spanish, German, French and Italian.
 
 {mac_status} Optional preview videos are not included.
-The app has not been uploaded or submitted. Distribution export still requires the owner's Xcode account.
+The app has not been uploaded or submitted. Use Xcode Organizer for distribution; see the current validation results.
 See docs/release/HANDOFF.md for NAS setup, signing, owner declarations and TestFlight checks.
 Original demo audio is delivered separately as Ephyrio-Demo-Catalog.zip.
 No private endpoint, authentication credential or signing artifact belongs in this package.

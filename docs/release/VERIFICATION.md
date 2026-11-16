@@ -152,3 +152,57 @@ At the final post-build UI check, CUA again returned `cgWindowNotFound`, while t
 running without fixture arguments. The normal onboarding window had been observed immediately after restoring it
 earlier in this session. All thirty native captures were already completed and validated; later window availability
 is not claimed to be permanently repaired, and no application/window failure cause was established.
+
+
+## Account/Organizer and active-session diagnosis (2026-11-16)
+
+The owner correctly reports an account in Xcode. Direct native inspection confirms the correct team/admin role and
+certificate permissions. A fresh CLI iOS export still fails with No Accounts/missing local signing identity/profile;
+the same Xcode 27.2/user has a working graphical account. No missing-Xcode-Token diagnostic was observed. Organizer
+then authenticates and reaches Apple's validator, so “no account exists” is not the diagnosis.
+
+The first graphical iOS validation fails **90474: missing supported orientations for iPad multitasking**. All four
+orientations are now added to the source `project.yml`, and XcodeGen regenerated `iOS/Info.plist`. A fresh actual
+Release archive at `build/releases/app-store/Ephyrio-iOS.xcarchive` succeeds and contains the exact four values.
+The earlier 08:03 iOS archive is superseded. Mac Organizer validation passes all Apple checks without creating a
+local distribution certificate. Other final validation results are tracked in DISTRIBUTION.md.
+
+A bounded standalone **silent** AVQueuePlayer diagnostic bypassed PlayerEngine and used the same local WAV format.
+CoreAudio reported the USB default output and built-in speakers alive at 48 kHz. Both the system-default route and
+an explicit per-player built-in route advanced beyond 0.7 s in about one second, with item ready, playing rate and
+no item error. The system output device was not changed. This rejects a persistent failure of either route in the
+current session; it does not prove the cause of earlier HAL35 failures.
+
+The following complete runs then passed in the active session, sequentially, with the original audio assertions,
+timeouts and production player sources unchanged:
+
+- macOS Core: **534 framework tests**, nine opt-in live skips; both actual-playback cases pass, first audio 0.656 s.
+- iOS Core: **543 framework tests**, nine opt-in live skips; real-audio suite 4/4, first audio 2.781 s.
+
+Prior failed runs remain recorded above. No production audio fix is claimed and the earlier host intermittency's
+root cause is not established. These are current complete green runs, not zero-test recoveries or excluded suites.
+Native account/window access also worked during this check without changing OS security/power/audio preferences.
+
+The mounted NAS demo media now has all 21 source files with matching SHA-256 digests (12 recordings). No copy or
+overwrite was necessary. HTTP 502 was observed, then the owner explicitly confirmed the demo server is intentionally
+offline and instructed work to continue without it. Current reviewer permissions, scan and authenticated external
+playback/download remain unverified until reactivation; no account was changed.
+
+App Store Connect was read through the existing browser session: all three platform versions 1.0 exist, Preparing
+for Submission. The Mac page has no media/description/keywords/build/copyright/private review data yet; its Support
+URL is already entered. The default release selection is automatic. No store fields or release setting were changed.
+
+Final Organizer results: **iOS, macOS and tvOS all pass Apple's validation**. The corrected iOS archive is dated
+18:05 (Validated at 18:11); the superseded 08:03 iOS archive remains failed and must not be uploaded. Actual iOS
+App Store distribution provisioning has get-task-allow false/no development devices and Siri + CarPlay Audio true.
+Local strict signatures/resources/locales pass for all three chosen archives; the ignored
+`build/releases/app-store/verification.json` records their relative paths and separate not-uploaded status. No
+TestFlight upload, processing result, review submission or public release is claimed.
+
+After the orientation fix, the complete iOS app/hosted/UI regression passes **181/181, zero failed or skipped**,
+confirmed from xcresult summary (not just the build tool's success banner). This supersedes the earlier 180/181
+capture follow-up without erasing its recorded animation-test diagnosis.
+
+Final macOS and tvOS simulator builds also pass after XcodeGen regenerated the orientation declaration. Localization
+validation passes all 444 translated entries; all 120 RGB screenshots and all 23 demo-package checksums pass. The
+store kit is regenerated with the corrected publication/signing guide and validated localized metadata.

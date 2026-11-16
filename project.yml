@@ -41,6 +41,11 @@ targets:
         NSSiriUsageDescription: Use Siri to play songs, albums, artists and playlists from your Jellyfin library.
         UIBackgroundModes:
           - audio
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

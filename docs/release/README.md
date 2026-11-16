@@ -94,6 +94,10 @@ owner actions. The Ephyrio privacy policy is approved and published. No app uplo
   [Apple requires a trader-status assessment](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/);
   do not infer a legal status from the app being free.
 
-P9.1 localization and public links are implemented. P9.2 distribution export needs Xcode account access; the owner
-deployed the separate NAS demo and its original catalog package is ready. The remaining work is tracked in PLAN.md; functional acceptance
-of the previous phases remains closed.
+P9.1 localization and public links are implemented, and all 120 native screenshots/12 promotional exports are ready.
+The correct Apple Developer account works through Xcode Organizer; the command-line No Accounts error is a separate
+limitation. Graphical iOS validation exposed a missing-orientation bundle defect, now corrected and rearchived. Mac
+Apple validation passes; see [DISTRIBUTION.md](DISTRIBUTION.md) for the current platform table. The NAS catalog files
+are copied and checksum-verified; the owner has temporarily taken the demo offline. The exact publication sequence,
+archive paths, store fields and remaining owner decisions are in [HANDOFF.md](HANDOFF.md). Previous functional
+acceptance remains closed; this release still needs distribution processing/TestFlight and owner declarations.
