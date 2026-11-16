@@ -139,8 +139,9 @@ Opening the Mac build in Xcode extracted an empty `Ephyrio music selection` Info
 type description. It now has six translations. The validator reports missing English source data instead of raising
 KeyError for an empty extraction; the observed invalid entry is rejected in a temporary resource-tree mutation.
 All 444 translatable entries pass. Mac build/hosted tests pass **25/25**, and the six compiled type-description
-values were checked. The pre-existing Xcode catalog reformat is retained separately in the working tree; the
-committed catalog change adds only the completed type-description entry.
+values were checked. The pre-existing Xcode catalog reformat was initially retained separately. At the owner's
+subsequent request it was verified to have identical parsed content, normalized to Xcode-style JSON and committed.
+All 444 translatable entries still validate; no runtime behavior changed.
 
 All three updated Release archives in `build/releases/2026-11-16/` succeeded and pass identity/version/Store ID,
 six-localization, privacy/notices and architecture checks (universal Mac). Capture data/flags are absent. The six

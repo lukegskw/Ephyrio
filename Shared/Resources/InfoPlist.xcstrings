@@ -1,136 +1,136 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "CFBundleDisplayName": {
-      "extractionState": "manual",
-      "shouldTranslate": false
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
     },
-    "CFBundleName": {
-      "extractionState": "manual",
-      "shouldTranslate": false
+    "CFBundleName" : {
+      "extractionState" : "manual",
+      "shouldTranslate" : false
     },
-    "Ephyrio music selection": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ephyrio music selection"
+    "Ephyrio music selection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ephyrio-Musikauswahl"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seleção de músicas do Ephyrio"
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ephyrio music selection"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selección musical de Ephyrio"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selección musical de Ephyrio"
           }
         },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ephyrio-Musikauswahl"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélection musicale Ephyrio"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sélection musicale Ephyrio"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selezione musicale Ephyrio"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selezione musicale Ephyrio"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleção de músicas do Ephyrio"
           }
         }
       }
     },
-    "NSLocalNetworkUsageDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ephyrio verbindet sich mit deinem Jellyfin-Server, der sich in deinem Heimnetzwerk befinden kann."
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ephyrio verbindet sich mit deinem Jellyfin-Server, der sich in deinem Heimnetzwerk befinden kann."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ephyrio connects to your Jellyfin server, which may be on your home network."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ephyrio connects to your Jellyfin server, which may be on your home network."
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ephyrio se conecta a tu servidor Jellyfin, que puede estar en tu red doméstica."
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ephyrio se conecta a tu servidor Jellyfin, que puede estar en tu red doméstica."
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ephyrio se connecte à votre serveur Jellyfin, qui peut se trouver sur votre réseau local."
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ephyrio se connecte à votre serveur Jellyfin, qui peut se trouver sur votre réseau local."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ephyrio si connette al tuo server Jellyfin, che può trovarsi sulla rete domestica."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ephyrio si connette al tuo server Jellyfin, che può trovarsi sulla rete domestica."
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Ephyrio conecta ao seu servidor Jellyfin, que pode estar na sua rede doméstica."
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Ephyrio conecta ao seu servidor Jellyfin, que pode estar na sua rede doméstica."
           }
         }
       }
     },
-    "NSSiriUsageDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verwende Siri, um Titel, Alben, Interpreten und Playlists aus deiner Jellyfin-Mediathek wiederzugeben."
+    "NSSiriUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende Siri, um Titel, Alben, Interpreten und Playlists aus deiner Jellyfin-Mediathek wiederzugeben."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use Siri to play songs, albums, artists and playlists from your Jellyfin library."
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use Siri to play songs, albums, artists and playlists from your Jellyfin library."
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa Siri para reproducir canciones, álbumes, artistas y playlists de tu biblioteca de Jellyfin."
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa Siri para reproducir canciones, álbumes, artistas y playlists de tu biblioteca de Jellyfin."
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utilisez Siri pour lire des morceaux, albums, artistes et playlists de votre bibliothèque Jellyfin."
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez Siri pour lire des morceaux, albums, artistes et playlists de votre bibliothèque Jellyfin."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa Siri per riprodurre brani, album, artisti e playlist della tua libreria Jellyfin."
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa Siri per riprodurre brani, album, artisti e playlist della tua libreria Jellyfin."
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use a Siri para reproduzir músicas, álbuns, artistas e playlists da sua biblioteca do Jellyfin."
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a Siri para reproduzir músicas, álbuns, artistas e playlists da sua biblioteca do Jellyfin."
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

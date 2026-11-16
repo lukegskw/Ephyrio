@@ -538,7 +538,10 @@ verification gap; these passing runs do not erase the failures. Full details are
 The opened Mac build also caused Xcode to extract the previously implicit drag-type description as an empty
 InfoPlist catalog entry. Completed its six translations, made missing-English validation diagnostic rather than
 crashing, and rejected the empty-entry mutation. Mac build/hosted tests pass 25/25 and compiled values match all
-six languages. The existing Xcode catalog reformat remains a separate working-tree change.
+six languages. At the owner's subsequent request, the remaining InfoPlist catalog formatting was reviewed and
+normalized to Xcode-style JSON. Its parsed content exactly matches the prior commit, with no duplicate keys;
+all 444 translatable entries still validate in six languages. The formatting is committed without a runtime change;
+builds/audio tests were not repeated for this formatting-only follow-up.
 
 All three Release archives were refreshed and inspected in build/releases/2026-11-16 after the catalog correction.
 The final CUA read again reported no window even though the normal app process was running; the previously observed
