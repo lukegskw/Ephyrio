@@ -110,13 +110,15 @@ def graphics(output, screenshots):
 def package(output):
  manifest=json.loads((output/'screenshots/manifest.json').read_text())
  count=len(manifest['files'])
+ mac_complete=sum(r['path'].startswith('Mac/') for r in manifest['files'])==30
+ mac_status='All thirty Mac screenshots are included as real native window captures.' if mac_complete else 'Mac screenshots are pending a working desktop/sandbox session.'
  readme=f'''Ephyrio 1.0 — store preparation draft
 
 Includes {count} verified RGB native screenshots, twelve promotional PNGs with editable SVGs,
 and eighteen localized platform text sets. Open screenshots/index.html and promotional/index.html.
 Languages: English, Portuguese (Brazil), Spanish, German, French and Italian.
 
-Mac screenshots are pending a working desktop/sandbox session. Optional preview videos are not included.
+{mac_status} Optional preview videos are not included.
 The app has not been uploaded or submitted. Distribution export still requires the owner's Xcode account.
 See docs/release/HANDOFF.md for NAS setup, signing, owner declarations and TestFlight checks.
 Original demo audio is delivered separately as Ephyrio-Demo-Catalog.zip.

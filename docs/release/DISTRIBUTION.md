@@ -57,7 +57,7 @@ The owner requested a separate demo compose on the Ugreen NAS with Portainer/Tai
 Portainer repository; see [demo/README.md](demo/README.md). The owner now reports it publicly deployed; external
 public-info requests succeed and setup is now complete. The agent configured the isolated Music library using the
 owner-created administrator. An original twelve-track catalog ZIP is ready; NAS copying, a limited reviewer account
-and authenticated playback remain pending. Final Mac captures, distribution validation and
+and authenticated playback remain pending. All 120 native captures are now exported; editorial acceptance, distribution validation and
 TestFlight remain release gates. See [HANDOFF.md](HANDOFF.md).
 
 ## Archive evidence
@@ -74,3 +74,8 @@ Fresh archives incorporating the capture-preparation source are in `build/releas
 version, six locales, privacy/notices and binary architectures were verified. Capture switches and StoreCovers are
 absent from Release. A new iOS export attempt also exits 70 with No Accounts. No further TV/Mac export retry is useful
 until the same account blocker is resolved. The last Mac-only DEBUG presenter adjustment does not enter Release.
+
+On November 16 all three archives were rebuilt in `build/releases/2026-11-16/` after completing the newly extracted
+Mac type-description translation. Their identity/version, locales, manifests/notices and architectures pass inspection;
+all six Mac type-description values match the compiled catalog. Fresh archives were not exported; last known export
+failure is No Accounts. The native capture blocker is resolved, while real-audio test intermittency remains recorded.

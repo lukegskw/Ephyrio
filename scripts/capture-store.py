@@ -12,7 +12,7 @@ SCENES = {
     'TV':['home','library','search','player','queue'],
     'Mac':['home','albums','search','artists','queue'],
 }
-SIZES = {'iPhone':(1206,2622), 'iPad':(2064,2752), 'TV':(1920,1080), 'Mac':(2560,1600)}
+SIZES = {'iPhone':(1206,2622), 'iPad':(2064,2752), 'TV':(1920,1080), 'Mac':(1280,800)}
 
 def run(args, **kwargs):
     return subprocess.run(args, check=True, timeout=kwargs.pop('timeout',90), capture_output=True, **kwargs)
@@ -20,6 +20,20 @@ def run(args, **kwargs):
 def rgb(source, target):
     target.parent.mkdir(parents=True,exist_ok=True)
     run(['ffmpeg','-y','-i',str(source),'-vf','format=rgb24','-frames:v','1','-update','1',str(target)])
+
+def import_mac(source, output):
+    # CUA supplies native window bytes, which may be JPEG even when a caller used a .png filename.
+    for locale in LANGUAGES:
+        for index,scene in enumerate(SCENES['Mac'],1):
+            name=f'{index:02d}-{scene}'
+            inputs=[p for ext in ['.png','.jpg','.jpeg'] if (p:=source/locale/(name+ext)).exists()]
+            if len(inputs)!=1:raise ValueError(f'Expected one native capture for {locale}/{name}')
+            dimensions=run(['magick','identify','-format','%w %h',str(inputs[0])],text=True).stdout
+            if dimensions!='1280 800':raise ValueError(f'Incorrect native window size: {inputs[0]}: {dimensions}')
+            target=output/'Mac'/locale/(name+'.png');target.parent.mkdir(parents=True,exist_ok=True)
+            run(['magick',str(inputs[0]),'-background','#0d100e','-alpha','remove','-alpha','off',
+                 '-depth','8','-define','png:color-type=2',str(target)])
+    print('Imported 30 native CUA window captures without resizing or changing the UI.',flush=True)
 
 def present_mac(products, output, identity, locale, scene):
     # Presentation of this project's own silent developer fixture. Native screenshots are taken only through CUA.
@@ -93,20 +107,24 @@ def main():
     p.add_argument('--products',type=Path,help='Xcode Build/Products directory')
     p.add_argument('--devices',type=Path,default=ROOT/'build/release-materials/capture-devices.json')
     p.add_argument('--output',type=Path,default=OUTPUT)
-    p.add_argument('--families',nargs='+',choices=SCENES,default=['iPhone','iPad','TV'])
+    p.add_argument('--families',nargs='+',choices=SCENES,help='Defaults to all families for verification, simulator families for capture')
     p.add_argument('--mac-sign-identity',default='Apple Development',help='Existing development identity for the disposable capture copy')
     p.add_argument('--present-mac',action='store_true',help='Present one Mac scene for a native CUA window capture')
+    p.add_argument('--import-mac',type=Path,help='Import thirty already-captured CUA windows as opaque native-size PNGs')
     p.add_argument('--locale',choices=LANGUAGES,default='en-US')
     p.add_argument('--scene',choices=SCENES['Mac'],default='home')
     p.add_argument('--verify',action='store_true');a=p.parse_args()
-    if a.verify:validate(a.output,a.families);return
+    if a.import_mac:
+        import_mac(a.import_mac,a.output);validate(a.output,list(SCENES));return
+    if a.verify:validate(a.output,a.families or list(SCENES));return
     if not a.products:p.error('--products is required for capturing')
     if a.present_mac:
         present_mac(a.products,a.output,a.mac_sign_identity,a.locale,a.scene);return
     ocr=ROOT/'build/release-materials/recognize-capture'
     run(['swiftc',str(ROOT/'scripts/recognize-capture.swift'),'-o',str(ocr)])
     devices=json.loads(a.devices.read_text())
-    for family in a.families:
+    families=a.families or ['iPhone','iPad','TV']
+    for family in families:
         if family=='Mac':
             raise SystemExit('Mac scenes use --present-mac and native CUA capture; see STORE-ASSETS.md.')
         else:
@@ -127,6 +145,6 @@ def main():
                 capture_simulator(udid,family,scene,language,target)
                 print(family,locale,scene,flush=True)
         if family!='Mac':run(['xcrun','simctl','terminate',udid,'com.gigliodev.ephyrio'])
-    validate(a.output,a.families)
+    validate(a.output,families)
 
 if __name__=='__main__':main()

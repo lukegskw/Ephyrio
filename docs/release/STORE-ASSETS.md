@@ -1,8 +1,8 @@
 # Store assets and video brief
 
-Status: **90 real native screenshots** validated for iPhone/iPad/Apple TV (five scenes × six locales), plus twelve
-localized promotional PNGs and their editable SVG sources. Mac's thirty captures are pending host access; optional
-videos have not been produced. These are owner-review drafts, not uploaded/accepted App Store assets.
+Status (2026-11-16): **120 real native screenshots** validated for iPhone/iPad/Mac/Apple TV (five scenes × six locales),
+plus twelve localized promotional PNGs and their editable SVG sources. Optional videos have not been produced.
+These are owner-review drafts, not uploaded/accepted App Store assets.
 
 Local galleries: `build/release-materials/screenshots/index.html` and `build/release-materials/promotional/index.html`.
 The generated `Ephyrio-Store-Kit-Draft.zip` packages the exports, metadata and this documentation. The separate
@@ -27,12 +27,12 @@ from the accepted sets, checked 2026-11-15:
 |---|---|---|
 | iPhone, Dynamic Island medium | 1206 × 2622, portrait | 5 |
 | iPad, 13-inch | 2064 × 2752, portrait | 5 |
-| Mac | 2560 × 1600, landscape 16:10 | 5 |
+| Mac | 1280 × 800, native landscape 16:10 | 5 |
 | Apple TV | 1920 × 1080, landscape | 5 |
 
 Source: [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
 Recheck the accepted sets before upload. Six languages with five scenes across four families produces **120 planned
-exports**; ninety are complete and thirty Mac files remain. CarPlay is described in the iOS store copy; no separate
+exports**, now complete. CarPlay is described in the iOS store copy; no separate
 CarPlay screenshot export is claimed. It
 does not have a separate app record. Recheck special iPhone Duo requirements if release moves to April 2027 or later.
 
@@ -40,11 +40,11 @@ does not have a separate app record. Recheck special iPhone Duo requirements if 
 
 | Order | iPhone/iPad | Mac | Apple TV |
 |---|---|---|---|
-| 1 | Home | Home + persistent player (pending) | Home shelves |
-| 2 | Search results | Albums (pending) | Library categories |
-| 3 | Now Playing | Search (pending) | Search results |
-| 4 | Editable queue | Artists (pending) | Now Playing + timeline |
-| 5 | Completed Downloads | Queue inspector (pending) | Queue popover |
+| 1 | Home | Home + persistent player | Home shelves |
+| 2 | Search results | Albums | Library categories |
+| 3 | Now Playing | Search | Search results |
+| 4 | Editable queue | Artists | Now Playing + timeline |
+| 5 | Completed Downloads | Queue inspector | Queue popover |
 
 Downloads are an iPhone feature. Do not imply offline audio downloads on Mac/TV. Show Siri only as actually shipped
 and accepted; never advertise Phase 7 lyrics, equalizer, crossfade, widgets or multi-server as part of this release.
@@ -94,18 +94,28 @@ python3 scripts/create-release-materials.py --graphics --package
 ```
 
 The run initially caught duplicate TV scenes: the system app switcher was stable while the app was opening. OCR
-now requires actual app content, with a bounded foreground activation, before accepting a shot. All ninety final
+now requires actual app content, with a bounded foreground activation, before accepting a shot. All 120 final
 captures pass dimensions/RGB/no-alpha/unique-scene checks. A deliberately incorrect dimension was rejected.
 All six languages' contact sheets and full-resolution representatives were visually inspected; editorial acceptance
 still belongs to the owner. The iPad system status-bar date can follow the device language while the app override differs.
 
-Mac attempts initially stalled in `_libsecinit_appsandbox`. Three subsequent AppKit cache snapshots lacked the
-native sidebar and were rejected/deleted; the exporter was removed. Later CUA inspections still returned no window.
-No OS security permission or sandbox entitlement was changed. Task preview processes/copies were cleaned up and
-the original app registered again. No Mac screenshot is accepted or included in the package.
+Mac attempts on November 15 initially stalled in `_libsecinit_appsandbox`. AppKit cache snapshots lacked the native
+sidebar and were rejected/deleted; the exporter was removed. On November 16 the owner opened Ephyrio, native window
+access worked, and all thirty Mac captures were obtained through CUA with the complete sidebar/controls visible.
+The app was returned to normal onboarding with System language selected. No security permission or sandbox setting
+was changed, and no real library metadata/credentials entered the store captures.
 
-After the owner restores normal preview launch, use
+To reproduce the Mac presentation, use
 `capture-store.py --present-mac --locale en-US --scene home --products /path/to/Xcode/Build/Products` to present one
-silent native scene. Capture the real window through CUA, repeat for the five scenes/six locales, and export RGB
-2560×1600 files without altering the UI. Use `--verify --families iPhone iPad TV Mac` only once all thirty Mac files
-exist and have been visually checked. The presenter builds; final native-window output is still unverified.
+silent native scene. Capture the real window through CUA and navigate Home/Albums/Search/Artists/Queue. Repeat for
+the six app-language overrides. Retain the native 1280×800 size. CUA can supply JPEG bytes even when a caller named
+the raw file .png; the importer checks decoded dimensions and exports opaque RGB PNGs without resizing the UI:
+
+```sh
+python3 scripts/capture-store.py --import-mac build/release-materials/mac-native
+python3 scripts/capture-store.py --verify
+```
+
+Default verification includes all four families. Raw captures, final PNGs, checksums and the all-locale Mac contact
+sheet are retained in the ignored release-materials directory. Full-resolution representatives and the complete
+contact sheet were inspected; final editorial/marketing approval remains with the owner.

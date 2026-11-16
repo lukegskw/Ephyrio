@@ -78,8 +78,9 @@ See [App Review Guidelines 3.1.2](https://developer.apple.com/app-store/review/g
 - [Ephyrio preliminary availability check](NAME-CHECK.md).
 - [Localized store-copy drafts](METADATA.draft.json): editable source text, not an upload payload. Subtitle/promotion/description lengths and UTF-8 keyword budgets have been checked against [Apple’s metadata fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
 
-Localized native screenshots and twelve promotional graphics are now being exported from actual DEBUG views with
-the original demo catalog. They require artifact/owner review; Mac capture is blocked in host sandbox initialization.
+All 120 localized native screenshots and twelve promotional graphics are exported from actual DEBUG views with
+the original demo catalog. They require owner/editorial review. The thirty Mac captures were completed on November 16
+after the owner opened the app; native window access is working.
 Optional videos have not been produced. See [the publication handoff](HANDOFF.md) for concrete paths and remaining
 owner actions. The Ephyrio privacy policy is approved and published. No app upload, submission or release is claimed.
 

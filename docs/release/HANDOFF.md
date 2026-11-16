@@ -9,7 +9,7 @@ materials from work that requires the owner or a functioning distribution sessio
 The owner deployed the separate server and created its initial administrator. Through the existing browser session,
 the agent added **Ephyrio Demo**, disabled external metadata/image providers for the fictional catalog and completed
 the wizard. External public-info requests return HTTP 200 and confirm setup is complete. No password/account was
-created, changed or saved by this task. The Users page shows only one administrative account; a separate limited
+created, changed or saved by this task. The Users page last checked on November 15 showed only one administrative account; a separate limited
 reviewer still needs to be created by the owner or specifically authorized. The administrator is preserved.
 
 Use `build/release-materials/Ephyrio-Demo-Catalog.zip` (approximately 38 MB): four albums, four fictional performers,
@@ -22,8 +22,9 @@ steps are in [media/README.md](media/README.md). No private music is required.
 - As the reviewer, create Coastal evenings and favorite a song, album and artist. Expect 4 albums/4 artists/12 tracks.
 - Verify HTTPS access from cellular with VPN disabled, including playback, artwork, search and a download.
 
-The NAS media share is not mounted on this Mac, and no NAS storage credentials were supplied. Jellyfin's web client
-does not provide ordinary audio uploads. Therefore the package has **not** been copied or scanned on the server.
+The NAS media share was not mounted on this Mac, and no NAS storage credentials were supplied. Jellyfin's web client
+does not provide ordinary audio uploads. The agent has **not** copied/scanned this package; confirm any later owner
+copy before repeating those steps.
 The real URL and credentials remain outside repository files; supply them only in private App Review fields.
 
 ## 2. Restore distribution access
@@ -31,7 +32,7 @@ The real URL and credentials remain outside repository files; supply them only i
 Open Xcode → Settings → Accounts and verify the Apple Developer account and team **Q2U989KS97**. Complete any
 requested sign-in/2FA or agreements yourself. Do not paste credentials/codes into repository files or chat.
 
-Fresh actual Release archives exist in `build/releases/current/`. Earlier export-only retries on all platforms failed with
+Fresh actual Release archives exist in `build/releases/2026-11-16/`. Earlier export-only retries on all platforms failed with
 **No Accounts** and missing distribution signing identities/profiles. Mac also needs its distribution installer
 signature. Cached Apple Development signing is sufficient for local development but does not prove App Store access.
 After the account works, retry export/Organizer validation, inspect distribution Siri/CarPlay entitlements, upload,
@@ -55,17 +56,19 @@ and the original demo recordings/artwork before publication. These exports use t
 silent local fictional data; they are not an authenticated-backend test or a Release demo login. The capture-only
 switches are compiled out of Release. Feature claims exclude Phase 7 subscriptions, lyrics, crossfade and equalizer.
 
-Mac's thirty captures remain pending. Initial attempts stalled before app initialization in macOS sandbox setup;
-later native-window inspection still found no window. Three AppKit cache snapshots omitted the native sidebar and
-were rejected/deleted; that exporter was removed. Final Mac images must use actual native window captures through
-CUA. Leave the Mac unlocked and launch the development preview from Xcode; resolve any actual OS prompt yourself.
-No sandbox/security setting was weakened. The prepared DEBUG scene presenter builds, but no Mac screenshot is accepted.
+All **120 native screenshots** are now included. On November 16 the owner opened Ephyrio, normal window access
+worked, and the thirty Mac captures were completed through CUA. They show Home, Albums, Search, Artists and Queue
+in six languages, with the complete native sidebar and controls. Mac exports retain the original 1280×800 size;
+decoded JPEG window captures are converted to opaque RGB PNGs without resizing/redrawing the UI. The original app
+was returned to normal onboarding with System language selected. No security/sandbox setting changed.
 
-The full follow-up iOS run was 180/181, with one animation-test snapshot race corrected and its four-test suite now
-passing. Core real-audio checks on Mac and iOS Simulator failed; the simulator logs HAL/AudioQueue start error 35.
-An isolated AVPlayer probe also failed to advance. This suggests a host audio problem but does not establish a cause.
-Assertions were not weakened and no production player change/skip was introduced. A fresh normal simulator startup
-finishes its animation at 2,414 ms with no recorded frame gap above 100 ms. See [VERIFICATION.md](VERIFICATION.md).
+The prior iOS app run was 180/181, with an animation-test snapshot race corrected and its four-test suite passing.
+On November 16 Core Mac passed a complete 534-test run and isolated real iOS audio passed 4/4. A later full iOS run
+exposed a test polling/continuation race; non-spinning bounded polling and required gate prerequisites retain the
+same three-second deadline and exact assertions. A complete 543-test run then passed, and a deliberate load-bypass
+mutation was rejected. Subsequent full runs on both platforms still showed intermittent real-audio failures,
+including a bounded run preventing idle sleep. The audio gate remains open; no production player change, skipped
+failure or timeout increase is used to claim green. Details are in [VERIFICATION.md](VERIFICATION.md).
 
 App preview videos are optional and have not been produced; the recommended first submission uses screenshots.
 The storyboard/specification remains in [STORE-ASSETS.md](STORE-ASSETS.md). No static slideshow is presented as an
