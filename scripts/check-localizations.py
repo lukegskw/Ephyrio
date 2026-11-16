@@ -40,7 +40,11 @@ def check():
             if set(localized) != LANGUAGES:
                 errors.append(f"{path.name}: {key!r}: incomplete language coverage")
             # InfoPlist keys are identifiers; the English value supplies their format contract.
-            source = key if path.stem == "Localizable" else next(units(localized["en"]))["value"]
+            english = list(units(localized.get("en", {})))
+            if path.stem != "Localizable" and not english:
+                errors.append(f"{path.name}: {key!r}: missing English source value")
+                continue
+            source = key if path.stem == "Localizable" else english[0]["value"]
             expected = Counter(FORMAT.findall(source))
             for language, value in localized.items():
                 plural = value.get("variations", {}).get("plural")
