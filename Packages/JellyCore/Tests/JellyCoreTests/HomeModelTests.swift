@@ -36,7 +36,8 @@ private final class MemoryHomeStore: HomeSnapshotStore, @unchecked Sendable {
 
 @MainActor private func eventually(_ predicate: () -> Bool) async -> Bool {
     let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-    while !predicate(), ContinuousClock.now < deadline { await Task.yield() }
+    // A yield-only loop can immediately reacquire the main actor and starve the refresh/timer it awaits.
+    while !predicate(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(15)) }
     return predicate()
 }
 
@@ -54,18 +55,18 @@ private final class MemoryHomeStore: HomeSnapshotStore, @unchecked Sendable {
         #expect(model.snapshot == nil)
     }
 
-    @Test func anOlderRefreshCannotUndoFavoritesButTheNextRefreshAcceptsExternalChanges() async {
+    @Test func anOlderRefreshCannotUndoFavoritesButTheNextRefreshAcceptsExternalChanges() async throws {
         let gate = HomeGate(), store = MemoryHomeStore(sampleHome())
         let model = HomeModel(store: store, now: { homeNow }) { await gate.load() }
         let refresh = Task { await model.refresh() }
-        #expect(await eventually { gate.pending.count == 1 })
+        try #require(await eventually { gate.pending.count == 1 })
         _ = model.recordFavorite(id: "favorite", isFavorite: false)
         let artist = Artist(id: "new", name: "New artist")
         model.recordFavorite(.artist(artist), isFavorite: true)
         gate.finish(0, HomeLoadResult(snapshot: sampleHome("Old response"))); await refresh.value
         #expect(model.snapshot?.favorites == [.artist(Artist(id: "new", name: "New artist", isFavorite: true))])
         let next = Task { await model.refresh() }
-        #expect(await eventually { gate.pending.count == 2 })
+        try #require(await eventually { gate.pending.count == 2 })
         gate.finish(1, HomeLoadResult(snapshot: HomeSnapshot(favorites: []))); await next.value
         #expect(model.snapshot?.favorites.isEmpty == true)
     }
