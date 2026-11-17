@@ -1,10 +1,11 @@
 # Store assets and video brief
 
-Status (2026-11-16): **120 real native screenshots** validated for iPhone/iPad/Mac/Apple TV (five scenes × six locales),
-plus twelve localized promotional PNGs and their editable SVG sources. Optional videos have not been produced.
+Status (2026-11-17): **120 real native screenshots** validated for iPhone/iPad/Mac/Apple TV (five scenes × six locales),
+plus twelve localized social graphics and three App Store creative assets, all with editable SVG sources. Optional videos have not been produced.
 These are owner-review drafts, not uploaded/accepted App Store assets.
 
-Local galleries: `build/release-materials/screenshots/index.html` and `build/release-materials/promotional/index.html`.
+Local galleries: `build/release-materials/screenshots/index.html`, `build/release-materials/promotional/index.html`
+and `build/release-materials/creative/index.html`.
 The generated `Ephyrio-Store-Kit-Draft.zip` packages the exports, metadata and this documentation. The separate
 `Ephyrio-Demo-Catalog.zip` contains the original audio. Start with [HANDOFF.md](HANDOFF.md).
 
@@ -53,6 +54,27 @@ Six localized 16:9 and 1:1 social graphics are exported from the existing vector
 capture. They use the original demo covers. These promotional files are separate from App Store screenshot slots.
 Use official Apple badges only under their applicable usage rules. No badge or "available now" claim before release.
 
+## Product-page header and search results
+
+Three original vector compositions now use the Ephyrio jellyfish/headphones, graphite/green/gold palette, flowing
+lines and an outlined brand name. They have no language-specific copy, so the same files serve all six store locales.
+The existing logo is reused; no new AI-generated branding or invented app UI is involved.
+
+| Placement | PNG filename | Canvas | Apple art safe area (x, y, width, height) |
+|---|---|---|---|
+| Product-page header | `creative/header.png` | 3840 × 1646 | 1097, 493, 1646, 661 |
+| Search results | `creative/search-results.png` | 3840 × 2560 | 836, 765, 2168, 1030 |
+| Universal alternative for both | `creative/universal.png` | 5244 × 2950 | 1921, 660, 1402, 962 |
+
+Source: [Apple creative specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications/).
+The export tool checks source annotations, actual rendered essential-artwork bounds, dimensions, RGB/no alpha and
+source/output hashes. Full compositions and safe-area crops were inspected. Open the gallery to compare them; files
+under `creative/review/` are inspection crops, not uploads. Use either the dedicated header/search pair or the
+universal alternative. Owner review of Apple's actual device/orientation previews remains required before submission.
+
+Editable self-contained SVGs are tracked in `docs/design/store/creative/`; letters are outlined so these exports do
+not depend on a locally installed typeface. Regenerate with `python3 scripts/create-store-creative.py`.
+
 ## Optional app previews
 
 Videos are optional. Apple's upload requirements include **15–30 seconds**, up to **500 MB**, and landscape for Mac/TV.
@@ -81,6 +103,16 @@ the raw capture is from the app and that final compositions do not conceal mater
 
 ## Reproduce and remaining limits
 
+The current store kit can now be reconstructed **without rerunning the app**:
+
+```sh
+python3 scripts/rebuild-release-materials.py
+```
+
+The original 120 native screenshot PNGs and their checksum manifest are preserved in `docs/design/store/captures/`.
+Full dependency/source/optional demo-audio instructions are in [REGENERATING.md](REGENERATING.md). The workflow below
+is for capturing a later UI revision, not a prerequisite for restoring the current kit.
+
 `scripts/capture-store.py` installs Debug builds on the task-owned simulators listed in the ignored
 `build/release-materials/capture-devices.json`. It copies original cover/audio fixtures into their cache, chooses the
 real view/language, polls for pixel stability, checks visible text with offline Vision OCR, and exports RGB PNGs.
@@ -90,6 +122,7 @@ come from the actual original audio, rather than the three-byte unit-test fixtur
 ```sh
 python3 scripts/capture-store.py --products /path/to/Xcode/Build/Products
 python3 scripts/capture-store.py --verify
+python3 scripts/create-store-creative.py
 python3 scripts/create-release-materials.py --graphics --package
 ```
 
@@ -116,6 +149,6 @@ python3 scripts/capture-store.py --import-mac build/release-materials/mac-native
 python3 scripts/capture-store.py --verify
 ```
 
-Default verification includes all four families. Raw captures, final PNGs, checksums and the all-locale Mac contact
-sheet are retained in the ignored release-materials directory. Full-resolution representatives and the complete
+Default verification includes all four families. Raw capture intermediates remain ignored; the final native PNG source snapshot/checksums are now versioned, while
+the recreated gallery/contact sheets remain in the ignored release-materials directory. Full-resolution representatives and the complete
 contact sheet were inspected; final editorial/marketing approval remains with the owner.

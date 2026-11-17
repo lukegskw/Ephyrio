@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Export editable store copy and original, accurately labelled promotional graphics."""
-import argparse, base64, hashlib, html, json, struct, subprocess, textwrap, zipfile
+import argparse, base64, hashlib, html, json, struct, subprocess, sys, textwrap, zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 COPY={
@@ -108,6 +108,7 @@ def graphics(output, screenshots):
  print('Rendered',len(cards),'promotional PNGs and editable SVGs.',flush=True)
 
 def package(output):
+ subprocess.run([sys.executable,str(ROOT/'scripts/create-store-creative.py'),'--output',str(output/'creative'),'--verify'],check=True)
  manifest=json.loads((output/'screenshots/manifest.json').read_text())
  count=len(manifest['files'])
  mac_complete=sum(r['path'].startswith('Mac/') for r in manifest['files'])==30
@@ -115,20 +116,25 @@ def package(output):
  readme=f'''Ephyrio 1.0 — store preparation draft
 
 Includes {count} verified RGB native screenshots, twelve promotional PNGs with editable SVGs,
-and eighteen localized platform text sets. Open screenshots/index.html and promotional/index.html.
+three App Store header/search/universal PNGs with editable SVGs, and eighteen localized platform text sets.
+Open screenshots/index.html, promotional/index.html and creative/index.html.
 Languages: English, Portuguese (Brazil), Spanish, German, French and Italian.
 
 {mac_status} Optional preview videos are not included.
-The app has not been uploaded or submitted. Use Xcode Organizer for distribution; see the current validation results.
+The owner reports all three builds in TestFlight on 2026-11-17. Public App Review/release is not confirmed.
 See docs/release/HANDOFF.md for NAS setup, signing, owner declarations and TestFlight checks.
+Rebuild this kit from tracked sources with python3 scripts/rebuild-release-materials.py.
+See docs/release/REGENERATING.md for dependencies and optional demo-audio generation.
 Original demo audio is delivered separately as Ephyrio-Demo-Catalog.zip.
 No private endpoint, authentication credential or signing artifact belongs in this package.
 '''
  put(output/'STORE-KIT-README.txt',readme)
  entries=[(output/'STORE-KIT-README.txt',Path('README.txt'))]
- for folder in ['metadata','screenshots','promotional']:
-  entries += [(p,p.relative_to(output)) for p in sorted((output/folder).rglob('*')) if p.is_file()]
- entries += [(p,p.relative_to(ROOT)) for p in sorted((ROOT/'docs/release').rglob('*')) if p.is_file()]
+ for folder in ['metadata','screenshots','promotional','creative']:
+  entries += [(p,p.relative_to(output)) for p in sorted((output/folder).rglob('*'))
+              if p.is_file() and not any(part.startswith('.') for part in p.relative_to(output).parts)]
+ entries += [(p,p.relative_to(ROOT)) for p in sorted((ROOT/'docs/release').rglob('*'))
+             if p.is_file() and not any(part.startswith('.') for part in p.relative_to(ROOT).parts)]
  archive=output/'Ephyrio-Store-Kit-Draft.zip'
  sums=''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+target.as_posix()+'\n' for p,target in entries)
  with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:

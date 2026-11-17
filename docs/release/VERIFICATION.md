@@ -206,3 +206,31 @@ capture follow-up without erasing its recorded animation-test diagnosis.
 Final macOS and tvOS simulator builds also pass after XcodeGen regenerated the orientation declaration. Localization
 validation passes all 444 translated entries; all 120 RGB screenshots and all 23 demo-package checksums pass. The
 store kit is regenerated with the corrected publication/signing guide and validated localized metadata.
+
+
+## Store creative assets and reconstruction (2026-11-17)
+
+The owner reports all three builds available in TestFlight and is completing store metadata. The clean-use Mac
+check was reported OK; no Keychain/authentication implementation was changed during this follow-up.
+
+Three original editable SVG compositions now render the header (3840×1646), search results (3840×2560) and universal
+(5244×2950) PNGs. They reuse the Ephyrio mark, an outlined brand name and original vector background. The same files
+serve all six locales. Actual rendered essential-artwork pixels, not only metadata annotations, are checked against
+Apple's safe areas. Dimensions/8-bit opaque RGB, source/output SHA-256 and full compositions/safe-area crops pass.
+A temporary SVG moving the subject outside the safe area is rejected; original versioned sources remain unchanged.
+Owner approval of the actual App Store Connect device/orientation previews remains pending.
+
+The 120 original native screenshot PNGs are now preserved with their original SHA-256/provenance manifest in
+`docs/design/store/captures/` (61.5 MiB). This closes the earlier gap where Mac reconstruction required recapturing
+interactive windows. A temporary corrupted screenshot source is rejected before export. No signing files, private
+server/account data, authenticated images, audio exports or app binaries are added to Git.
+
+The one-command rebuild was executed into the initially nonexistent
+`build/release-materials-rebuild-2026-11-17/`, with `--with-demo`: 120 original screenshot bytes restored exactly,
+galleries/contact sheets, three creative assets, twelve social graphics, eighteen locale/platform text sets and the
+store ZIP all regenerate. All store ZIP file checksums pass. Twelve original recordings/four albums and the separate
+demo ZIP were resynthesized; ffprobe duration/title checks and all 23 package checksums pass. No NAS deployment occurs.
+See REGENERATING.md for dependencies, source locations and encoder/ZIP reproducibility limits.
+
+Only design sources, export tooling and documentation changed. No app binaries, runtime behavior or startup drawing
+changed; the prior functional regression remains applicable and was not rerun for this marketing-only task.

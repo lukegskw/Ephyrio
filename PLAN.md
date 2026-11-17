@@ -23,7 +23,7 @@
 
 ---
 
-## 0.1 Current state (updated 2026-11-16)
+## 0.1 Current state (updated 2026-11-17)
 
 **Latest owner decision:** all implemented functional corrections are accepted. The owner created **Ephyrio** in
 App Store Connect with bundle **com.gigliodev.ephyrio** and Apple ID **6835109205**, and explicitly requests the new
@@ -31,7 +31,10 @@ identity throughout the project. Rename and six-language localization are implem
 verified; the owner's Apple Developer account works through Xcode Organizer even though CLI export reports
 No Accounts. Graphical validation identified missing iPad orientations; the source plist is corrected and a new iOS
 Release archive is built. All three platforms now pass Apple validation. An original twelve-track demo
-ZIP, 120 localized native screenshots, twelve promotional graphics and eighteen platform copy sets are prepared.
+ZIP, 120 localized native screenshots, twelve promotional graphics, three header/search/universal creative assets and
+eighteen platform copy sets are prepared. Original screenshot PNGs/SVG design sources are versioned; the kit can be
+rebuilt offline with scripts/rebuild-release-materials.py. The owner reports all three builds uploaded and available
+in TestFlight on November 17; store metadata entry is underway. Public review submission/release is not confirmed.
 The demo wizard/Music library are configured, and all 21 media files now match on the mounted NAS by SHA-256.
 The owner intentionally took the demo server offline; current reviewer/public playback checks wait for reactivation.
 Current complete Core Mac/iOS runs pass including real audio, although the earlier intermittent HAL35 cause is not
@@ -58,8 +61,8 @@ intact, without an automatic credential/download migration. The new development 
 | 8 macOS | P8.1–P8.6 accepted, including the latest sidebar Favorites/toolbar corrections (2026-11-15). |
 
 **What to do next.**
-1. All three archives now pass Apple Organizer validation. Follow docs/release/HANDOFF.md for distribution upload,
-   processing and TestFlight. The graphical account/team works; do not request another account or treat the CLI-only
+1. All three archives pass Apple Organizer validation, and the owner reports all three builds available in TestFlight.
+   Continue store forms/materials and installed-build checks in docs/release/HANDOFF.md. The graphical account/team works; do not request another account or treat the CLI-only
    No Accounts error as proof the owner is signed out. Exact archive paths/results are in DISTRIBUTION.md.
 2. Owner checks the actual TestFlight Ephyrio identity, language selection/layouts and physical Siri recognition.
    Old JellyBeat installation/data stays intact. Previously accepted functionality remains accepted.
@@ -69,7 +72,7 @@ intact, without an automatic credential/download migration. The new development 
 4. Owner reviews all 120 native screenshots, twelve promotional graphics and six-language copy. Videos are optional
    and not included. Latest complete Core runs pass; prior HAL35 failures and the unestablished cause stay documented.
 5. Complete App Store Connect fields and owner copyright/private contact/trader/territory/privacy/rating declarations.
-   All three platform versions already exist. Nothing is uploaded/submitted yet. Support/privacy pages are ready.
+   All three platform versions/builds exist in TestFlight per the owner; public review submission/release is not confirmed. Support/privacy pages are ready.
 6. First release free; Phase 7 subscriptions and optional TV Top Shelf stay deferred. Preserve the accepted player.
 
 ### Launch timing (P3.10, closed by the owner 2026-11-13)
@@ -520,10 +523,10 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P9.0 | [x] | 2026-11-15 | Release audit/guide, localization brief, creative/video plan, review notes and six-language store-copy drafts created in docs/release. JSON length/UTF-8 keyword limits and local links validated; no app code or store configuration changed. Name check is provisional; P9.1–P9.6 remain unimplemented. |
 | P9.0.1 | [~] | 2026-11-15 | Built and verified; waiting for the owner's new-installation checks. Implemented the Ephyrio identity, com.gigliodev.ephyrio and Apple ID 6835109205 across build targets, native UI, Siri IDs, storage namespaces, tests and current documentation. Development signing verifies Siri and CarPlay. iOS hosted 115/115, Mac hosted 21/21, TV build and Core Mac 534 cases pass. Full iOS 175/176 exposed only an obsolete version expectation; corrected Settings suite 5/5. Fresh startup 1.9 s with no >100 ms frame gaps. Full final runs follow localization. Owner checks of the separate new installation remain pending; old installations are intact. |
 | P9.1 | [~] | 2026-11-15 | Built and verified; waiting for the owner's language/layout acceptance. Implemented shared catalogs (447 final keys), six languages, system default/device-local override, typed interpolation/plurals, translated native CarPlay/menus/accessibility/errors, language-aware formatting and an external Support button/TV QR. Hosted iOS 119/119 and deliberate 15-issue English-bundle mutation verified; live Portuguese/relaunch/System UI flow passes. Full iOS first run 178/181: native Clear text/Reorder controls followed the newly supported Portuguese OS locale; explicit English XCTest launch settings fix the fixtures without weakening assertions. Focused affected suites pass. Fresh startup 1,901 ms, no >100 ms gaps; German onboarding/Mac layouts inspected. Final complete matrix passes; see docs/release/VERIFICATION.md. Owner physical/localization/editorial acceptance remains. |
-| P9.2 | [~] | 2026-11-16 | Built and verified archives, Apple validation and regression; waiting for actual distribution processing/TestFlight and the owner's new-ID acceptance. Owner account/team verified directly in Xcode; Organizer authentication works while CLI export still reports No Accounts. Graphical validation found error 90474 (missing iPad orientations), now fixed in project.yml/generated plist and rebuilt at build/releases/app-store/Ephyrio-iOS.xcarchive. All three Apple Organizer validations now pass, including the corrected 18:05 iOS archive. Distribution profile includes Siri/CarPlay. Final iOS app 181/181, Core Mac 534/iOS 543 including actual audio, and Mac/tvOS builds pass; prior intermittency preserved. Upload/processing/TestFlight remain outstanding. |
+| P9.2 | [~] | 2026-11-16 | Built and verified archives, Apple validation and regression; waiting for actual distribution processing/TestFlight and the owner's new-ID acceptance. Owner account/team verified directly in Xcode; Organizer authentication works while CLI export still reports No Accounts. Graphical validation found error 90474 (missing iPad orientations), now fixed in project.yml/generated plist and rebuilt at build/releases/app-store/Ephyrio-iOS.xcarchive. All three Apple Organizer validations now pass, including the corrected 18:05 iOS archive. Distribution profile includes Siri/CarPlay. Final iOS app 181/181, Core Mac 534/iOS 543 including actual audio, and Mac/tvOS builds pass; prior intermittency preserved. The owner reports all three builds uploaded/processed and available in TestFlight on November 17; actual installed-build checks/compliance acceptance remain. |
 | P9.3 | [~] | 2026-11-16 | Original package/setup verified; all 21 media files now match the mounted NAS demo folder by SHA-256. No copy/overwrite needed. Owner confirms server intentionally offline; waiting for reactivation, current limited-reviewer verification, scan and authenticated public playback/download. Initial administrator/library preserved; no account/password changed or saved. See docs/release/media/README.md. |
-| P9.4 | [~] | 2026-11-16 | Built and verified 120 native captures plus twelve promotional PNG/editable SVG exports; waiting for owner/editorial acceptance. Owner opened Ephyrio; native window access works and thirty Mac CUA captures show all five scenes in six locales. Native 1280×800 output, RGB/no alpha, unique scenes, decoded import dimensions, contact sheets and incorrect-size rejection verified. Mac raw JPEG bytes are converted without resizing/redrawing UI. Default verification includes all four families; kit regenerated. Normal app restored to System-language onboarding. No video or store upload claimed. |
-| P9.5 | [~] | 2026-11-15 | Prepared and validated eighteen localized platform text sets, credential-free review notes and TestFlight instructions; waiting for owner account/contact/legal declarations and distribution upload. Name/subtitle/promotion/description/keyword budgets pass; an over-budget mutation fails. All three 1.0 platform versions already exist (browser verified November 16). Mac media/copy/build/private review fields remain empty, Support is filled, automatic release is still the default. No store field, pricing, submission or TestFlight build was changed/uploaded. |
+| P9.4 | [~] | 2026-11-17 | Built and verified 120 native captures, twelve social graphics and three header/search/universal creative PNG/SVG exports; waiting for owner/editorial/App Store preview acceptance. Source screenshot PNGs/manifest and vector artwork are now tracked outside build; one-command offline reconstruction restores them and regenerates galleries/metadata/art/ZIP. Owner opened Ephyrio; native window access works and thirty Mac CUA captures show all five scenes in six locales. Native 1280×800 output, RGB/no alpha, unique scenes, decoded import dimensions, contact sheets and incorrect-size rejection verified. Mac raw JPEG bytes are converted without resizing/redrawing UI. Default verification includes all four families; kit regenerated. Normal app restored to System-language onboarding. No video or store upload claimed. |
+| P9.5 | [~] | 2026-11-15 | Prepared and validated eighteen localized platform text sets, credential-free review notes and TestFlight instructions; waiting for owner contact/legal declarations, store forms and installed TestFlight acceptance. Name/subtitle/promotion/description/keyword budgets pass; an over-budget mutation fails. All three 1.0 platform versions already exist (browser verified November 16). Mac media/copy/build/private review fields remain empty, Support is filled, automatic release is still the default. The owner subsequently reports all three uploaded builds in TestFlight on November 17 and is entering store metadata. No public submission/release reported. |
 | P9.6 | [ ] | — | Review submission, feedback and release. |
 
 November 16 verification follow-up: the owner's opened Mac window is accessible. Thirty native CUA Mac captures
@@ -857,3 +860,26 @@ HANDOFF.md now supplies the exact archive/upload, screenshot-slot, metadata/form
 Final regenerated Mac/tvOS simulator builds pass. The updated 299-file store kit includes the corrected owner guide;
 all 120 screenshot files, 23 demo-package checksums and 444 translated entries validate. The public server remains
 intentionally offline; no server/private account test or Apple upload is implied by these results.
+
+
+### P9.4 creative placements and versioned material sources (2026-11-17)
+
+The owner requests the missing App Store header/search artwork and asks how ignored release-materials are recovered.
+Created three self-contained vector compositions/opaque RGB exports: header 3840×1646, search 3840×2560, universal
+5244×2950. Original jellyfish identity, outlined Ephyrio name and language-independent visual design serve all six
+locales. Source annotations and actual rendered essential-artwork bounds respect Apple's safe areas; full-size art
+and safe-area crops were inspected. A misplaced-artwork mutation is rejected. Owner App Store preview/editorial
+approval remains open.
+
+Preserved all 120 original native capture PNGs/manifest in docs/design/store/captures (61.5 MiB) and editable creative
+SVGs outside ignored build/. Added scripts/rebuild-release-materials.py and REGENERATING.md for one-command offline
+kit reconstruction, with optional locally synthesized demo audio. An initially nonexistent output directory rebuilt
+all screenshots exactly, galleries/contact sheets, twelve social graphics, three creative assets, eighteen text sets,
+the complete store ZIP and twelve original audio recordings/demo ZIP. All source/ZIP/catalog checksums and formats
+pass; corrupted capture input is rejected. No UI recapture, Xcode/server credentials or image-generation call is
+needed to reconstruct the retained snapshot; later UI changes require reviewed new native sources.
+
+The owner reports all three uploaded builds now in TestFlight and is entering store metadata. Their clean-use Mac
+check was reported OK. No authentication/player/app source, startup drawing or OS setting changed; app regressions
+were not rerun for this design/tooling-only task. Build outputs/signing artifacts stay ignored; source images are
+intentionally tracked so deleting build no longer loses the approved native screenshot snapshot.

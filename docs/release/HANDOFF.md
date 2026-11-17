@@ -1,8 +1,9 @@
 # Publication handoff
 
 Ephyrio 1.0 (1), App Store Connect **6835109205**, bundle **com.gigliodev.ephyrio**. The first release is free.
-No TestFlight upload, review submission or public app release has happened. This checklist distinguishes prepared
-materials from work that requires the owner or a functioning distribution session.
+The owner reports all three platform builds uploaded and available in TestFlight on November 17. Store metadata
+entry is in progress; public App Review submission/release is not confirmed. Upload steps below remain reference
+for future builds. Continue with store materials/forms and actual TestFlight checks.
 
 ## 1. Populate the demo server
 
@@ -69,6 +70,8 @@ Generated deliverables are local/ignored, reproducible from the scripts:
 |---|---|
 | Real native screenshots and clickable gallery | `build/release-materials/screenshots/index.html` |
 | Twelve localized social graphics, PNG and editable SVG | `build/release-materials/promotional/index.html` |
+| Header/search/universal artwork, PNG and SVG | `build/release-materials/creative/index.html` |
+| One-command reconstruction from Git sources | [REGENERATING.md](REGENERATING.md) |
 | Eighteen localized platform text sets | `build/release-materials/metadata/<platform>/<locale>/` |
 | Review instructions without credentials | `build/release-materials/metadata/review-notes-template.txt` |
 | TestFlight test instructions | `build/release-materials/metadata/testflight-what-to-test.txt` |
@@ -116,6 +119,9 @@ Complete the forms in this order:
 5. Upload the five matching PNGs from `build/release-materials/screenshots/<family>/<locale>/`. iOS has separate
    iPhone and iPad slots; macOS uses Mac, tvOS uses TV. Keep the exported order. The gallery/manifest identifies each
    scene and locale. Social promotional graphics are separate assets, not screenshot-slot replacements.
+   In **Header and search results**, upload `creative/header.png` to Header and `creative/search-results.png` to
+   Search results. Alternatively use `creative/universal.png` for both. These language-independent files can be reused
+   in all six locales. Check Apple's device/orientation previews before submission; do not upload `creative/review/` crops.
 6. Fill copyright and private App Review contact/login/notes. Use the review-notes template and only the limited
    review account; never the NAS administrator. Apple must be able to reach the demo without Tailscale/VPN setup.
 7. Select the processed **1.0 (1)** build for that platform and resolve Apple's actual required-field messages.

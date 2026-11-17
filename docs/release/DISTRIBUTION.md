@@ -106,3 +106,9 @@ TestFlight installation.
 Open these archives in Xcode to import them into Organizer. Validation is not an uploaded/processed TestFlight build
 or App Review approval. No App Store/TestFlight upload or review submission has occurred. Exact upload/form steps
 are in [HANDOFF.md](HANDOFF.md); test chronology and historical failed runs are in [VERIFICATION.md](VERIFICATION.md).
+
+## Owner distribution update (2026-11-17)
+
+The owner reports all three builds uploaded and available in TestFlight, and is completing the App Store Connect
+metadata. This supersedes the historical not-uploaded status of the agent's November 16 validation session. No
+public App Review submission or release has been reported.

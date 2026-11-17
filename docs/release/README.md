@@ -1,6 +1,6 @@
 # Apple store release preparation
 
-Prepared 2026-11-15. The owner created Ephyrio in App Store Connect: bundle `com.gigliodev.ephyrio`, Apple ID **6835109205**. This is preparation, not a submitted release.
+Prepared 2026-11-15. The owner created Ephyrio in App Store Connect: bundle `com.gigliodev.ephyrio`, Apple ID **6835109205**. The owner reports all three builds available in TestFlight on 2026-11-17; public App Review submission/release is not confirmed.
 The owner accepts the previous functional corrections and confirms Apple Developer/App Store Connect access.
 The first version will be free; an optional subscription for future advanced features is a later project.
 
@@ -73,6 +73,7 @@ See [App Review Guidelines 3.1.2](https://developer.apple.com/app-store/review/g
 
 - [Localization scope and acceptance](LOCALIZATION.md).
 - [Screenshots, promotional art and video brief](STORE-ASSETS.md).
+- [Regenerate all store materials from versioned sources](REGENERATING.md).
 - [App Review and public-information preparation](APP-REVIEW.md).
 - [Support channels and bug-reporting proposal](SUPPORT.md).
 - [Ephyrio preliminary availability check](NAME-CHECK.md).
@@ -82,7 +83,7 @@ All 120 localized native screenshots and twelve promotional graphics are exporte
 the original demo catalog. They require owner/editorial review. The thirty Mac captures were completed on November 16
 after the owner opened the app; native window access is working.
 Optional videos have not been produced. See [the publication handoff](HANDOFF.md) for concrete paths and remaining
-owner actions. The Ephyrio privacy policy is approved and published. No app upload, submission or release is claimed.
+owner actions. The Ephyrio privacy policy is approved and published. The owner reports the builds in TestFlight; public App Review submission/release is not confirmed.
 
 ## Immediate owner decisions
 
@@ -101,3 +102,8 @@ Apple validation passes; see [DISTRIBUTION.md](DISTRIBUTION.md) for the current 
 are copied and checksum-verified; the owner has temporarily taken the demo offline. The exact publication sequence,
 archive paths, store fields and remaining owner decisions are in [HANDOFF.md](HANDOFF.md). Previous functional
 acceptance remains closed; this release still needs distribution processing/TestFlight and owner declarations.
+
+Three App Store header/search/universal creative PNGs and their editable SVG sources are now included. The original
+120 screenshot PNGs are tracked in docs/design/store/captures; generated build exports remain ignored. Rebuild the
+current kit with `python3 scripts/rebuild-release-materials.py` (add `--with-demo` for the synthesized catalog ZIP).
+See [REGENERATING.md](REGENERATING.md) for the source map and exact reproduction limits.
