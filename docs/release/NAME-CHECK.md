@@ -34,7 +34,13 @@ The biological inspiration is *ephyra*, the juvenile jellyfish stage; Ephyrio it
 [Smithsonian explanation](https://ocean.si.edu/ocean-life/invertebrates/jellyfish-born).
 Jellyfin's [branding policy](https://jellyfin.org/docs/general/contributing/branding/) discourages Jelly+word names
 and allows interoperability references in subtitles/descriptions. It does not explicitly prohibit JellyBeat.
-The existing bundle ID and CarPlay entitlement are unchanged while the owner decides.
+At the time of this preliminary check, the bundle ID and CarPlay entitlement were unchanged pending the owner's
+decision; the owner later chose Ephyrio and created its App Store Connect record (see the update below).
+
+**App Store review update (2026-11-21):** Apple rejected the macOS listing under Guideline 4.1(c) because its English
+(US) subtitle was `Your Jellyfin music player`. Regardless of Jellyfin's own allowance for interoperability
+references, the owner chose to remove the brand from every App Store subtitle. The selected localized copy is in
+[METADATA.draft.json](METADATA.draft.json); compatibility is explained in the descriptions instead.
 
 
 ## Owner decision after the preliminary check

@@ -1,9 +1,12 @@
 # Publication handoff
 
 Ephyrio 1.0 (1), App Store Connect **6835109205**, bundle **com.gigliodev.ephyrio**. The first release is free.
-The owner reports all three platform builds uploaded and available in TestFlight on November 17. Store metadata
-entry is in progress; public App Review submission/release is not confirmed. Upload steps below remain reference
-for future builds. Continue with store materials/forms and actual TestFlight checks.
+The owner reports all three builds in TestFlight. Current owner-reported review state: iOS 1.0 is ready for
+distribution; macOS 1.0 was rejected under Guideline 4.1(c) for the English (US) subtitle `Your Jellyfin music
+player`; the last shared App Store Connect view showed tvOS awaiting review. The owner selected replacement
+subtitles, now in [METADATA.draft.json](METADATA.draft.json). This repository update does not change App Store
+Connect. Update the metadata there and resubmit the rejected Mac version; verify the current tvOS state before
+responding to that review. No public release is confirmed.
 
 ## 1. Populate the demo server
 
@@ -13,8 +16,9 @@ providers for the fictional catalog and completed the wizard. On November 16 the
 checked: all **21 media files**, including twelve recordings, match the local originals byte-for-byte by SHA-256.
 There is no need to copy the package again unless the NAS files change.
 
-The owner has temporarily taken the demo server offline and will reactivate it. HTTP 502 was observed on November
-16; do not investigate/reconfigure the Funnel while the server is intentionally unavailable. After reactivation:
+The owner previously reported the demo server offline. A read-only request to its public endpoint returned HTTP 200
+on November 18, but credentials, library contents and playback were not verified. Recheck these before the next
+review submission. After confirming the server is available:
 
 - Scan the existing Music library and confirm 4 albums, 4 artists and 12 tracks.
 - Verify the separate **non-admin** reviewer account and its access to this library. The Users page last checked
@@ -101,14 +105,18 @@ actual app preview. Social graphics contain no App Store badge or availability c
 
 ## 4. Complete the owner-only store information
 
-The existing Ephyrio record already shows **iOS, macOS and tvOS 1.0**, each Preparing for Submission (verified on
-November 16). CarPlay belongs to iOS. The Mac page currently has no screenshots, description, keywords or selected
-build; its copyright/review contact/login/notes are empty. The Support URL is already filled. These fields were
-inspected, not submitted or changed by this task.
+The owner has submitted the platform versions for review. The latest reported iOS state is **Ready for Distribution**;
+macOS 1.0 is **Rejected** for Guideline 4.1(c); the last shared status view showed tvOS **Waiting for Review**.
+Check App Store Connect for current status. CarPlay belongs to iOS. For the Mac rejection, update the shared subtitle
+in every store locale using [METADATA.draft.json](METADATA.draft.json), then resubmit the Mac version. The selected
+English (US) text is `Music from your own server`. Keep review recordings/account notes in their platform review
+information; they are separate from public App Store product-page previews.
 
 Complete the forms in this order:
 
-1. **General → App Information:** check name/subtitle for every locale, Music category, content rights and age rating.
+1. **General → App Information:** set the owner-approved subtitle for every locale, then check Music category,
+   content rights and age rating. App Information is shared across platforms; see the current Mac rejection note in
+   [APP-REVIEW.md](APP-REVIEW.md).
 2. **App Store → App Privacy:** enter the approved policy URL and complete the questionnaire against the actual app.
 3. **Monetization → Pricing and Availability:** choose Free and the owner's intended territories; finish any required
    business/trader/account information in the account's Business section.

@@ -52,6 +52,10 @@ python3 scripts/rebuild-release-materials.py --output build/release-materials-cl
 | Capture fixtures | `Shared/Components/StoreCaptureMode.swift`, `SharedUITests/`, platform UI tests |
 | Native capture workflow | `scripts/capture-store.py`, `scripts/recognize-capture.swift`, [STORE-ASSETS.md](STORE-ASSETS.md) |
 
+Edit localized App Store names, subtitles, descriptions, promotion and keywords in `METADATA.draft.json`.
+Files under `build/release-materials/metadata/` are generated and ignored by Git; regenerate the kit after edits so
+the copy ready for App Store Connect matches the tracked source.
+
 The screenshot snapshot is intentionally versioned: rendering scripts alone could not recover those exact Mac
 window pixels after deleting `build/`. Raw CUA JPEG intermediates are no longer required to reconstruct the PNGs.
 Archives, provisioning profiles, private logs and credentials remain outside Git. The ZIP includes generated

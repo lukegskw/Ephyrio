@@ -1,6 +1,10 @@
 # Apple store release preparation
 
-Prepared 2026-11-15. The owner created Ephyrio in App Store Connect: bundle `com.gigliodev.ephyrio`, Apple ID **6835109205**. The owner reports all three builds available in TestFlight on 2026-11-17; public App Review submission/release is not confirmed.
+Prepared 2026-11-15; review status updated 2026-11-21. The owner created Ephyrio in App Store Connect: bundle
+`com.gigliodev.ephyrio`, Apple ID **6835109205**. The owner reports iOS 1.0 ready for distribution and macOS 1.0
+rejected under Guideline 4.1(c) for the former Jellyfin subtitle. The last shared App Store Connect view showed tvOS
+awaiting review; verify its current status before acting. The owner selected localized replacement subtitles; they
+are in [METADATA.draft.json](METADATA.draft.json). App Store Connect has not been changed by this documentation update.
 The owner accepts the previous functional corrections and confirms Apple Developer/App Store Connect access.
 The first version will be free; an optional subscription for future advanced features is a later project.
 
@@ -82,8 +86,10 @@ See [App Review Guidelines 3.1.2](https://developer.apple.com/app-store/review/g
 All 120 localized native screenshots and twelve promotional graphics are exported from actual DEBUG views with
 the original demo catalog. They require owner/editorial review. The thirty Mac captures were completed on November 16
 after the owner opened the app; native window access is working.
-Optional videos have not been produced. See [the publication handoff](HANDOFF.md) for concrete paths and remaining
-owner actions. The Ephyrio privacy policy is approved and published. The owner reports the builds in TestFlight; public App Review submission/release is not confirmed.
+Optional App Store product-page previews have not been produced; App Review demonstration videos are separate.
+See [the publication handoff](HANDOFF.md) for concrete paths and remaining owner actions. The Ephyrio privacy policy
+is approved and published. All three platform builds were reported in TestFlight; App Review decisions now differ
+by platform, and no public release is confirmed.
 
 ## Immediate owner decisions
 

@@ -3,16 +3,19 @@
 A native music player for a self-hosted [Jellyfin](https://jellyfin.org) server, for iPhone/iPad, CarPlay, Apple TV and Mac.
 Swift 6, SwiftUI, one shared Swift package (`Packages/JellyCore`).
 
-**Status:** preparing the first free App Store release, **1.0**. The owner accepts the implemented iPhone/iPad,
+**Status:** the first free App Store release, **1.0**, is in platform review. The owner accepts the implemented iPhone/iPad,
 CarPlay, Apple TV and Mac functionality, including Phase 6 downloads/cache/recovery and the latest corrections.
 The public identity is **Ephyrio**, bundle **com.gigliodev.ephyrio**, App Store Connect ID **6835109205**.
 The old JellyBeat installation is a separate app and remains intact; sign in again in the new app. Downloads stay
 inside the installation that created them. The new development profile has been verified for CarPlay Audio and Siri.
 
-Publication preparation is Phase 9. Six app languages, system/manual language selection, public support/privacy
-links, privacy manifests/notices and Release archives are implemented. App Store export is waiting for Xcode
-account/distribution signing; the NAS review catalog, final store media and TestFlight remain pending. Phase 7's future optional subscription features and dynamic TV Top Shelf are
-still deferred. See [the release guide](docs/release/README.md) and PLAN.md for current evidence and remaining work.
+The owner reports iOS 1.0 is ready for distribution; macOS 1.0 was rejected under Guideline 4.1(c) because its
+subtitle named Jellyfin; the last shared App Store Connect view showed tvOS awaiting review. The owner chose a new
+subtitle and localized versions, now recorded in the release source. App Store Connect still needs the metadata
+update and Mac resubmission; public release is not confirmed. All three platform builds were reported in TestFlight.
+Six app languages, system/manual language selection, support/privacy links, privacy resources and validated Release
+archives are prepared. Phase 7 subscriptions and dynamic TV Top Shelf remain deferred. See [the release guide](docs/release/README.md)
+and PLAN.md for current evidence and remaining work.
 
 ## Start
 

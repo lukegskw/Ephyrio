@@ -1,15 +1,17 @@
 {
-  "status": "Draft copy; app translation implemented, verification and native-language editorial review pending. Not an App Store Connect API payload.",
+  "status": "Draft copy; subtitles updated 2026-11-21 after the macOS App Review 4.1(c) finding. App translation is implemented; owner/native-language editorial review remains pending. Not an App Store Connect API payload.",
   "current_display_name": "Ephyrio",
   "candidate_display_name": null,
   "brand_decision": "Chosen by the owner; App Store Connect record created. Trademark/domain findings remain documented; no domain purchase claimed.",
+  "subtitle_decision": "The owner chose Music from your own server and the localized equivalents below. Keep the Jellyfin brand out of App Store subtitles following the macOS 4.1(c) review finding; compatibility is described in the product descriptions.",
+  "copy_updated": "2026-11-21",
   "launch_price": "Free",
   "future_subscription": "Planned for later; no subscription or Pro features advertised here",
   "category": "Music",
   "source_checked": "2026-11-15",
   "localizations": {
     "en-US": {
-      "subtitle": "Your Jellyfin music player",
+      "subtitle": "Music from your own server",
       "promotional_text": "Rediscover your own music with a native player for iPhone, iPad, Mac and Apple TV. Connect to your Jellyfin server and press play.",
       "keywords": "audio,albums,artists,playlists,selfhosted,streaming,queue,player",
       "description_common": "Bring your Jellyfin music library to a player made for your Apple devices. Browse albums and artists, find a song, revisit favorites and build your listening queue.\n\nConnect to your own server using your existing account. Your music and playlists stay on Jellyfin; the app helps you enjoy and organize them.\n\nRequires access to a compatible Jellyfin server and your own music library. Music and server hosting are not included. This is an independent client, not an official Jellyfin app.",
@@ -27,7 +29,7 @@
       ]
     },
     "pt-BR": {
-      "subtitle": "Sua música do Jellyfin",
+      "subtitle": "Música do seu servidor",
       "promotional_text": "Redescubra sua música em um player nativo para iPhone, iPad, Mac e Apple TV. Conecte seu servidor Jellyfin e comece a ouvir.",
       "keywords": "audio,albuns,artistas,playlists,servidor,streaming,fila,reprodutor",
       "description_common": "Leve sua biblioteca de música do Jellyfin para um player feito para seus dispositivos Apple. Explore álbuns e artistas, encontre uma música, volte aos favoritos e organize sua fila de reprodução.\n\nConecte seu próprio servidor usando a conta que você já tem. Suas músicas e playlists continuam no Jellyfin; o app ajuda você a ouvir e organizar sua coleção.\n\nRequer acesso a um servidor Jellyfin compatível e à sua própria biblioteca de música. Não inclui músicas nem hospedagem de servidor. É um cliente independente, sem vínculo oficial com o Jellyfin.",
@@ -45,7 +47,7 @@
       ]
     },
     "es-ES": {
-      "subtitle": "Tu música de Jellyfin",
+      "subtitle": "Música de tu propio servidor",
       "promotional_text": "Redescubre tu música con un reproductor nativo para iPhone, iPad, Mac y Apple TV. Conecta tu servidor Jellyfin y empieza a escuchar.",
       "keywords": "audio,albumes,artistas,listas,servidor,streaming,cola,reproductor",
       "description_common": "Disfruta de tu biblioteca musical de Jellyfin con un reproductor diseñado para tus dispositivos Apple. Explora álbumes y artistas, encuentra una canción, vuelve a tus favoritos y organiza tu cola de reproducción.\n\nConecta tu propio servidor con tu cuenta habitual. Tu música y tus listas permanecen en Jellyfin; la app te ayuda a escuchar y organizar tu colección.\n\nRequiere acceso a un servidor Jellyfin compatible y a tu propia biblioteca musical. No incluye música ni alojamiento de servidor. Es un cliente independiente, no una app oficial de Jellyfin.",
@@ -63,7 +65,7 @@
       ]
     },
     "de-DE": {
-      "subtitle": "Deine Musik aus Jellyfin",
+      "subtitle": "Musik vom eigenen Server",
       "promotional_text": "Entdecke deine Musik neu: mit einem nativen Player für iPhone, iPad, Mac und Apple TV. Verbinde deinen Jellyfin-Server und höre los.",
       "keywords": "audio,alben,interpreten,wiedergabelisten,server,streaming,warteschlange,player",
       "description_common": "Genieße deine Jellyfin-Musikbibliothek mit einem Player für deine Apple-Geräte. Entdecke Alben und Interpreten, finde einen Song, höre deine Favoriten und gestalte deine Wiedergabewarteschlange.\n\nVerbinde deinen eigenen Server mit deinem bestehenden Konto. Deine Musik und Wiedergabelisten bleiben auf Jellyfin; die App hilft dir beim Hören und Organisieren.\n\nErfordert Zugriff auf einen kompatiblen Jellyfin-Server und deine eigene Musikbibliothek. Musik und Serverhosting sind nicht enthalten. Dies ist ein unabhängiger Client, keine offizielle Jellyfin-App.",
@@ -81,7 +83,7 @@
       ]
     },
     "fr-FR": {
-      "subtitle": "Votre musique sur Jellyfin",
+      "subtitle": "Musique de votre serveur",
       "promotional_text": "Redécouvrez votre musique avec un lecteur natif pour iPhone, iPad, Mac et Apple TV. Connectez votre serveur Jellyfin et lancez la lecture.",
       "keywords": "audio,albums,artistes,playlists,serveur,streaming,file,lecteur",
       "description_common": "Profitez de votre bibliothèque musicale Jellyfin avec un lecteur conçu pour vos appareils Apple. Parcourez albums et artistes, trouvez un morceau, retrouvez vos favoris et composez votre file de lecture.\n\nConnectez votre propre serveur avec votre compte habituel. Votre musique et vos playlists restent sur Jellyfin ; l’app vous aide à écouter et à organiser votre collection.\n\nNécessite un accès à un serveur Jellyfin compatible et à votre propre bibliothèque musicale. Musique et hébergement du serveur non inclus. Il s’agit d’un client indépendant, pas d’une app officielle Jellyfin.",
@@ -99,7 +101,7 @@
       ]
     },
     "it": {
-      "subtitle": "La tua musica da Jellyfin",
+      "subtitle": "Musica dal tuo server",
       "promotional_text": "Riscopri la tua musica con un lettore nativo per iPhone, iPad, Mac e Apple TV. Collega il tuo server Jellyfin e inizia ad ascoltare.",
       "keywords": "audio,album,artisti,playlist,server,streaming,coda,lettore",
       "description_common": "Ascolta la tua libreria musicale Jellyfin con un lettore pensato per i tuoi dispositivi Apple. Esplora album e artisti, trova un brano, ritrova i preferiti e organizza la coda di riproduzione.\n\nCollega il tuo server con l’account che usi già. La musica e le playlist rimangono su Jellyfin; l’app ti aiuta ad ascoltare e organizzare la tua raccolta.\n\nRichiede l’accesso a un server Jellyfin compatibile e alla tua libreria musicale. Musica e hosting del server non inclusi. È un client indipendente, non un’app ufficiale Jellyfin.",

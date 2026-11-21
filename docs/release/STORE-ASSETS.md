@@ -1,7 +1,7 @@
 # Store assets and video brief
 
-Status (2026-11-17): **120 real native screenshots** validated for iPhone/iPad/Mac/Apple TV (five scenes × six locales),
-plus twelve localized social graphics and three App Store creative assets, all with editable SVG sources. Optional videos have not been produced.
+Status (updated 2026-11-21): **120 real native screenshots** validated for iPhone/iPad/Mac/Apple TV (five scenes × six locales),
+plus twelve localized social graphics and three App Store creative assets, all with editable SVG sources. Optional App Store product-page previews have not been produced; App Review demonstration videos are a separate deliverable.
 These are owner-review drafts, not uploaded/accepted App Store assets.
 
 Local galleries: `build/release-materials/screenshots/index.html`, `build/release-materials/promotional/index.html`

@@ -1,6 +1,6 @@
 # Review and public information preparation
 
-Status: draft checklist and notes. No credentials, public contact details or server addresses belong in this file.
+Status: working checklist, updated 2026-11-21 after App Review feedback. No credentials, public contact details or server addresses belong in this file.
 
 Customer support and in-app bug-reporting scope are specified in [SUPPORT.md](SUPPORT.md). App Review contact
 information is separate from the public support page and is entered in the private submission fields.
@@ -24,6 +24,23 @@ App Review fields. Sign in using the password flow; Quick Connect is also suppor
 Browse Home/Library, search an artist, open an album and play its songs. Favorites and playlist changes are stored on
 the chosen Jellyfin server. On iPhone, use a song/album/playlist menu to download music, then open Downloads for local
 playback. CarPlay is part of the iPhone build. Mac and TV provide metadata caching, not audio downloads.
+
+## Current review status and subtitle decision (2026-11-21)
+
+The owner reports iOS 1.0 is ready for distribution and macOS 1.0 was rejected under Guideline 4.1(c). The rejection
+identified the English (US) App Store subtitle `Your Jellyfin music player`. The latest App Store Connect screenshot
+shared before this update showed tvOS awaiting review; its current status must be checked in App Store Connect.
+
+The owner selected `Music from your own server` for English (US), with localized equivalents in
+[METADATA.draft.json](METADATA.draft.json). The same source is used for the six supported store locales. Check every
+localization in App Store Connect and remove `Jellyfin` from each subtitle. Factual compatibility wording remains in
+the longer descriptions. Apple documents app name and subtitle as shared App Information across platforms, so an iOS
+approval with the former text does not establish acceptance for the Mac listing; verify the current shared value
+before resubmitting.
+
+No App Store Connect metadata has been changed by this repository update. The owner must enter and save the new
+subtitle(s), then resubmit the rejected Mac version. Keep the Mac metadata rejection separate from any tvOS review
+response or physical-device video request.
 
 HTTP access supports independently hosted local Jellyfin servers whose address is chosen by the user. The supplied
 review endpoint uses HTTPS. Final ATS notes should name the actual reviewed behavior and reference ADR-007.

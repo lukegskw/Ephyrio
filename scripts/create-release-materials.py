@@ -4,12 +4,12 @@ import argparse, base64, hashlib, html, json, struct, subprocess, sys, textwrap,
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 COPY={
- 'en-US':('Your music, within reach','An independent Jellyfin music player.'),
- 'pt-BR':('Sua música sempre por perto','Um player independente para o Jellyfin.'),
- 'es-ES':('Tu música, siempre a mano','Un reproductor independiente para Jellyfin.'),
- 'de-DE':('Deine Musik, direkt zur Hand','Ein unabhängiger Musikplayer für Jellyfin.'),
- 'fr-FR':('Votre musique à portée de main','Un lecteur indépendant pour Jellyfin.'),
- 'it':('La tua musica a portata di mano','Un lettore indipendente per Jellyfin.'),
+ 'en-US':('Your music, within reach','Music from your own server.'),
+ 'pt-BR':('Sua música sempre por perto','Música do seu servidor.'),
+ 'es-ES':('Tu música, siempre a mano','Música de tu propio servidor.'),
+ 'de-DE':('Deine Musik, direkt zur Hand','Musik vom eigenen Server.'),
+ 'fr-FR':('Votre musique à portée de main','Musique de votre serveur.'),
+ 'it':('La tua musica a portata di mano','Musica dal tuo server.'),
 }
 
 def put(path,text):path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text+'\n')
@@ -120,8 +120,9 @@ three App Store header/search/universal PNGs with editable SVGs, and eighteen lo
 Open screenshots/index.html, promotional/index.html and creative/index.html.
 Languages: English, Portuguese (Brazil), Spanish, German, French and Italian.
 
-{mac_status} Optional preview videos are not included.
-The owner reports all three builds in TestFlight on 2026-11-17. Public App Review/release is not confirmed.
+{mac_status} Optional App Store product-page preview videos are not included; App Review demonstration videos are separate.
+Latest owner-reported review status: iOS 1.0 is ready for distribution; macOS 1.0 was rejected under 4.1(c)
+for the former subtitle. The last shared App Store Connect view showed tvOS awaiting review; check its current status.
 See docs/release/HANDOFF.md for NAS setup, signing, owner declarations and TestFlight checks.
 Rebuild this kit from tracked sources with python3 scripts/rebuild-release-materials.py.
 See docs/release/REGENERATING.md for dependencies and optional demo-audio generation.

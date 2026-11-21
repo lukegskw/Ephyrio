@@ -23,7 +23,7 @@
 
 ---
 
-## 0.1 Current state (updated 2026-11-17)
+## 0.1 Current state (updated 2026-11-21)
 
 **Latest owner decision:** all implemented functional corrections are accepted. The owner created **Ephyrio** in
 App Store Connect with bundle **com.gigliodev.ephyrio** and Apple ID **6835109205**, and explicitly requests the new
@@ -33,10 +33,14 @@ No Accounts. Graphical validation identified missing iPad orientations; the sour
 Release archive is built. All three platforms now pass Apple validation. An original twelve-track demo
 ZIP, 120 localized native screenshots, twelve promotional graphics, three header/search/universal creative assets and
 eighteen platform copy sets are prepared. Original screenshot PNGs/SVG design sources are versioned; the kit can be
-rebuilt offline with scripts/rebuild-release-materials.py. The owner reports all three builds uploaded and available
-in TestFlight on November 17; store metadata entry is underway. Public review submission/release is not confirmed.
+rebuilt offline with scripts/rebuild-release-materials.py. The owner reports all three builds in TestFlight. Current
+review status: iOS 1.0 ready for distribution; macOS 1.0 rejected under Guideline 4.1(c) because its English (US)
+subtitle named Jellyfin; the last shared App Store Connect view showed tvOS awaiting review. The owner selected new
+localized subtitles, now in docs/release/METADATA.draft.json; App Store Connect still needs the update and Mac
+resubmission. Public release is not confirmed.
 The demo wizard/Music library are configured, and all 21 media files now match on the mounted NAS by SHA-256.
-The owner intentionally took the demo server offline; current reviewer/public playback checks wait for reactivation.
+The owner had reported the demo server offline; a read-only endpoint request returned HTTP 200 on November 18, but
+credentials and playback were not checked. Recheck before the next review.
 Current complete Core Mac/iOS runs pass including real audio, although the earlier intermittent HAL35 cause is not
 established. See docs/release/HANDOFF.md, DISTRIBUTION.md and VERIFICATION.md. The first
 release is free. Changing the bundle creates a separate installation/container; the old JellyBeat app/data stays
@@ -66,13 +70,15 @@ intact, without an automatic credential/download migration. The new development 
    No Accounts error as proof the owner is signed out. Exact archive paths/results are in DISTRIBUTION.md.
 2. Owner checks the actual TestFlight Ephyrio identity, language selection/layouts and physical Siri recognition.
    Old JellyBeat installation/data stays intact. Previously accepted functionality remains accepted.
-3. The separate demo stack is intentionally offline per the owner. Its media files are copied/checksum-verified.
-   After owner reactivation, scan/verify the library, limited reviewer and public authenticated playback/download.
-   The current account list cannot be checked offline; do not blindly recreate or overwrite an owner-created user.
-4. Owner reviews all 120 native screenshots, twelve promotional graphics and six-language copy. Videos are optional
-   and not included. Latest complete Core runs pass; prior HAL35 failures and the unestablished cause stay documented.
-5. Complete App Store Connect fields and owner copyright/private contact/trader/territory/privacy/rating declarations.
-   All three platform versions/builds exist in TestFlight per the owner; public review submission/release is not confirmed. Support/privacy pages are ready.
+3. Verify the separate demo stack, library, limited reviewer and public authenticated playback/download before the
+   next review. A read-only endpoint request returned HTTP 200 on November 18 but did not verify credentials or media.
+   Do not blindly recreate or overwrite an owner-created user.
+4. Owner reviews all 120 native screenshots, twelve promotional graphics and six-language copy. App Review demo
+   recordings are separate from optional App Store product-page previews. Latest complete Core runs pass; prior
+   HAL35 failures and the unestablished cause stay documented.
+5. Update the localized subtitle in App Store Connect, resubmit the rejected Mac version, and check the current tvOS
+   review state. Complete any remaining owner copyright/private contact/trader/territory/privacy/rating declarations.
+   iOS is reported ready for distribution; no public release is confirmed. Support/privacy pages are ready.
 6. First release free; Phase 7 subscriptions and optional TV Top Shelf stay deferred. Preserve the accepted player.
 
 ### Launch timing (P3.10, closed by the owner 2026-11-13)
@@ -526,8 +532,8 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P9.2 | [~] | 2026-11-16 | Built and verified archives, Apple validation and regression; waiting for actual distribution processing/TestFlight and the owner's new-ID acceptance. Owner account/team verified directly in Xcode; Organizer authentication works while CLI export still reports No Accounts. Graphical validation found error 90474 (missing iPad orientations), now fixed in project.yml/generated plist and rebuilt at build/releases/app-store/Ephyrio-iOS.xcarchive. All three Apple Organizer validations now pass, including the corrected 18:05 iOS archive. Distribution profile includes Siri/CarPlay. Final iOS app 181/181, Core Mac 534/iOS 543 including actual audio, and Mac/tvOS builds pass; prior intermittency preserved. The owner reports all three builds uploaded/processed and available in TestFlight on November 17; actual installed-build checks/compliance acceptance remain. |
 | P9.3 | [~] | 2026-11-16 | Original package/setup verified; all 21 media files now match the mounted NAS demo folder by SHA-256. No copy/overwrite needed. Owner confirms server intentionally offline; waiting for reactivation, current limited-reviewer verification, scan and authenticated public playback/download. Initial administrator/library preserved; no account/password changed or saved. See docs/release/media/README.md. |
 | P9.4 | [~] | 2026-11-17 | Built and verified 120 native captures, twelve social graphics and three header/search/universal creative PNG/SVG exports; waiting for owner/editorial/App Store preview acceptance. Source screenshot PNGs/manifest and vector artwork are now tracked outside build; one-command offline reconstruction restores them and regenerates galleries/metadata/art/ZIP. Owner opened Ephyrio; native window access works and thirty Mac CUA captures show all five scenes in six locales. Native 1280×800 output, RGB/no alpha, unique scenes, decoded import dimensions, contact sheets and incorrect-size rejection verified. Mac raw JPEG bytes are converted without resizing/redrawing UI. Default verification includes all four families; kit regenerated. Normal app restored to System-language onboarding. No video or store upload claimed. |
-| P9.5 | [~] | 2026-11-15 | Prepared and validated eighteen localized platform text sets, credential-free review notes and TestFlight instructions; waiting for owner contact/legal declarations, store forms and installed TestFlight acceptance. Name/subtitle/promotion/description/keyword budgets pass; an over-budget mutation fails. All three 1.0 platform versions already exist (browser verified November 16). Mac media/copy/build/private review fields remain empty, Support is filled, automatic release is still the default. The owner subsequently reports all three uploaded builds in TestFlight on November 17 and is entering store metadata. No public submission/release reported. |
-| P9.6 | [ ] | — | Review submission, feedback and release. |
+| P9.5 | [~] | 2026-11-21 | The owner submitted platform versions and reports all three builds in TestFlight. iOS 1.0 is ready for distribution; macOS 1.0 was rejected under 4.1(c) because the English (US) subtitle used Jellyfin; the last shared App Store Connect view showed tvOS waiting for review. The owner selected neutral six-language subtitles; tracked source and generated release kit are updated. App Store Connect still needs the subtitle update and Mac resubmission. Confirm remaining owner declarations and current platform statuses. |
+| P9.6 | [~] | 2026-11-21 | App Review is in progress across platforms. The Mac rejection is a metadata issue; tvOS has separate review requests about background audio and a physical-device video. Update the appropriate platform review information, provide any requested accessible demo video, resubmit the Mac version and track the final decisions. Public release is not confirmed. |
 
 November 16 verification follow-up: the owner's opened Mac window is accessible. Thirty native CUA Mac captures
 complete the 120-image kit at 1280×800 native Mac size. Initial Core Mac 534 and isolated iOS real-audio 4/4 pass.
