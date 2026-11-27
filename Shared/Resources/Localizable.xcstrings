@@ -8153,43 +8153,43 @@
         }
       }
     },
-    "Library cache": {
+    "Library sync": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Library cache"
+            "value": "Library sync"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cache da biblioteca"
+            "value": "Sincronização da biblioteca"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Caché de la biblioteca"
+            "value": "Sincronización de la biblioteca"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mediathek-Cache"
+            "value": "Mediathek-Synchronisierung"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cache de la bibliothèque"
+            "value": "Synchronisation de la bibliothèque"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cache della libreria"
+            "value": "Sincronizzazione libreria"
           }
         }
       }

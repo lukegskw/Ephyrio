@@ -101,6 +101,10 @@ private struct TVPreviewStore: HomeSnapshotStore {
 
 struct TVPreviewView: View {
     @State private var data = TVPreviewData()
+    @State private var onboardingAuth: AuthService?
+    private var showsOnboarding: Bool {
+        ProcessInfo.processInfo.arguments.contains("--tv-onboarding")
+    }
     private var initialTab: TVTab {
         let args = ProcessInfo.processInfo.arguments
         if StoreCaptureMode.isActive {
@@ -116,11 +120,67 @@ struct TVPreviewView: View {
     }
     var body: some View {
         Group {
-            if data.signedIn {
+            if showsOnboarding {
+                let auth = onboardingAuth ?? Self.makeOnboardingAuth()
+                OnboardingView(auth: auth, addressStore: TVPreviewAddressStore(),
+                               discovery: ServerDiscovery(session: Self.onboardingSession))
+                    .onAppear { onboardingAuth = auth }
+            } else if data.signedIn {
                 TVAppShell(context: data.context, initialTab: initialTab)
                     .environment(\.artworkStore, ComponentPreviewData.artwork)
             } else { Text(L10n.text("Signed out")).font(.largeTitle).accessibilityIdentifier("tv.signedOut") }
         }.ephyrioTheme()
     }
+
+    private static let onboardingSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [TVPreviewAuthProtocol.self]
+        return URLSession(configuration: config)
+    }()
+
+    private static func makeOnboardingAuth() -> AuthService {
+        AuthService(store: TVPreviewSecretStore(),
+                    client: ClientInfo(deviceName: "Apple TV", deviceId: "tv-preview", version: "1.0"),
+                    urlSession: onboardingSession)
+    }
+}
+
+private final class TVPreviewSecretStore: SecretStore, @unchecked Sendable {
+    func data(for key: String) throws -> Data? { nil }
+    func set(_ data: Data, for key: String) throws {}
+    func remove(_ key: String) throws {}
+}
+
+private final class TVPreviewAddressStore: ServerAddressStore, @unchecked Sendable {
+    private var address: String? = "http://demo.local:8096"
+    func lastServerAddress() -> String? { address }
+    func saveLastServerAddress(_ address: String) { self.address = address }
+}
+
+private final class TVPreviewAuthProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url = request.url else { return }
+        let body: String
+        switch url.path {
+        case "/System/Info/Public":
+            body = #"{"ServerName":"Demo Server","Version":"10.10.0","Id":"demo-id"}"#
+        case "/QuickConnect/Enabled":
+            body = "true"
+        case "/QuickConnect/Initiate":
+            body = #"{"Authenticated":false,"Code":"480476","Secret":"preview-secret"}"#
+        case "/QuickConnect/Connect":
+            body = #"{"Authenticated":false}"#
+        default:
+            body = "{}"
+        }
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
 }
 #endif

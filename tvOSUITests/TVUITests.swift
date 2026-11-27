@@ -11,6 +11,10 @@ import XCTest
         focusedRow.lifetime = .keepAlways
         add(focusedRow)
         focus(app.buttons["tv.settings.signout"], in: app)
+        let aboutShot = XCTAttachment(screenshot: app.screenshot())
+        aboutShot.name = "Settings About and Sign out rows"
+        aboutShot.lifetime = .keepAlways
+        add(aboutShot)
         let settingsTab = app.tabBars.buttons["Settings"]
         for _ in 0..<20 {
             if settingsTab.hasFocus { break }
@@ -48,9 +52,11 @@ import XCTest
     }
 
     override func tearDown() {
-        let attachment = XCTAttachment(screenshot: XCUIApplication().screenshot())
+        let app = XCUIApplication()
+        let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.lifetime = .keepAlways
         add(attachment)
+        app.terminate()
         super.tearDown()
     }
 
@@ -61,6 +67,12 @@ import XCTest
             let tab = tabs[title]
             XCTAssertTrue(tab.waitForExistence(timeout: 5), app.debugDescription)
             focus(tab, in: app)
+            if title == "Library" {
+                let tabShot = XCTAttachment(screenshot: app.screenshot())
+                tabShot.name = "Focused top tab bar"
+                tabShot.lifetime = .keepAlways
+                add(tabShot)
+            }
             remote.press(.select)
             let destination: XCUIElement
             switch title {
@@ -134,6 +146,10 @@ import XCTest
         let album = app.buttons["tv.item.album-glass-tides"]
         XCTAssertTrue(album.waitForExistence(timeout: 5))
         focus(album, in: app)
+        let libraryPageShot = XCTAttachment(screenshot: app.screenshot())
+        libraryPageShot.name = "Library Albums category page"
+        libraryPageShot.lifetime = .keepAlways
+        add(libraryPageShot)
         remote.press(.select)
         let play = app.buttons["tv.detail.play"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
@@ -152,5 +168,86 @@ import XCTest
         focus(song, in: app)
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["tv.player.title"].wait(for: \.label, toEqual: "Low Tide", timeout: 5))
+    }
+
+    func testHomeRefreshButtonIsEasilyReachableWithTheRemote() {
+        let app = launch(tab: "home")
+        let refresh = app.buttons["tv.home.refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 5), app.debugDescription)
+        focus(refresh, in: app, attempts: 6)
+        XCTAssertTrue(refresh.hasFocus)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Home Refresh focused"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testSettingsLanguageChangeKeepsSettingsVisibleAndTranslated() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing-tv", "--tv-tab", "settings",
+                               "--language-test-suite", "ephyrio.tv.language.\(UUID())"]
+        app.launchEnglishFixture()
+        let languageButton = app.buttons["settings.language"]
+        XCTAssertTrue(languageButton.waitForExistence(timeout: 5), app.debugDescription)
+        focus(languageButton, in: app)
+        remote.press(.select)
+
+        let portuguese = app.buttons["settings.language.pt-BR"]
+        XCTAssertTrue(portuguese.waitForExistence(timeout: 5), app.debugDescription)
+        focus(portuguese, in: app)
+        remote.press(.select)
+
+        XCTAssertTrue(app.tabBars.buttons["Ajustes"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["tv.settings.quality"].exists, "Settings content must stay visible after changing language")
+        XCTAssertTrue(app.buttons["tv.settings.signout"].exists)
+
+        let changed = XCTAttachment(screenshot: app.screenshot())
+        changed.name = "Settings after changing language to Portuguese"
+        changed.lifetime = .keepAlways
+        add(changed)
+
+        focus(app.buttons["settings.language"], in: app)
+        remote.press(.select)
+        let english = app.buttons["settings.language.en"]
+        XCTAssertTrue(english.waitForExistence(timeout: 5))
+        focus(english, in: app)
+        remote.press(.select)
+        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5))
+    }
+
+    func testOnboardingLanguagePickerIsCompactAndQuickConnectButtonsAreFocusable() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing-tv", "--tv-onboarding"]
+        app.launchEnglishFixture()
+
+        let languageButton = app.buttons["settings.language"]
+        XCTAssertTrue(languageButton.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.buttons["Italiano"].exists, "Languages must not all be crammed into a segmented bar on onboarding")
+
+        let serverField = app.textFields["onboarding.serverField"]
+        XCTAssertTrue(serverField.waitForExistence(timeout: 5))
+        focus(serverField, in: app)
+        let serverShot = XCTAttachment(screenshot: app.screenshot())
+        serverShot.name = "tvOS Onboarding server step"
+        serverShot.lifetime = .keepAlways
+        add(serverShot)
+
+        let continueButton = app.buttons["onboarding.continue"]
+        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
+        focus(continueButton, in: app)
+        remote.press(.select)
+
+        let newCode = app.buttons["onboarding.newCode"]
+        let toggleMode = app.buttons["onboarding.toggleMode"]
+        XCTAssertTrue(newCode.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(toggleMode.exists)
+        focus(newCode, in: app)
+        XCTAssertTrue(newCode.hasFocus)
+        let qcShot = XCTAttachment(screenshot: app.screenshot())
+        qcShot.name = "tvOS Quick Connect focused"
+        qcShot.lifetime = .keepAlways
+        add(qcShot)
+        focus(toggleMode, in: app)
+        XCTAssertTrue(toggleMode.hasFocus)
     }
 }

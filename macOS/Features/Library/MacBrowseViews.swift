@@ -178,8 +178,8 @@ struct MacLibraryView: View {
         }
         .onChange(of: content.sort) { _, sort in workspace.sorts[content.kind] = sort }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if !sortFields.isEmpty {
+            if !sortFields.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
                     Menu(L10n.text("Sort"), systemImage: "arrow.up.arrow.down") {
                         ForEach(sortFields, id: \.self) { field in
                             Button(sortTitle(field)) { content.sort = LibrarySort(field: field, descending: [.favorite, .dateAdded, .year, .playCount].contains(field)) }
@@ -188,13 +188,23 @@ struct MacLibraryView: View {
                         Toggle(L10n.text("Descending"), isOn: $content.sort.descending)
                     }
                 }
-                HStack(spacing: 8) {
-                    Text(list.totalCount == 1 ? L10n.text("1 item") : L10n.text("\(list.totalCount) items")).foregroundStyle(.secondary).font(.caption).monospacedDigit()
-                        .fixedSize().accessibilityIdentifier("mac.library.count")
-                    Button(L10n.text("Refresh"), systemImage: "arrow.clockwise") { workspace.context.library.refresh(content) }
-                        .labelStyle(.iconOnly).help(L10n.text("Refresh this list"))
-                        .accessibilityIdentifier("mac.library.refresh")
-                }.fixedSize().padding(.horizontal, 4)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Text(list.totalCount == 1 ? L10n.text("1 item") : L10n.text("\(list.totalCount) items"))
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .fixedSize()
+                    .padding(.horizontal, 10)
+                    .accessibilityIdentifier("mac.library.count")
+            }
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button(L10n.text("Refresh"), systemImage: "arrow.clockwise") { workspace.context.library.refresh(content) }
+                    .labelStyle(.iconOnly).help(L10n.text("Refresh this list"))
+                    .accessibilityIdentifier("mac.library.refresh")
             }
         }
         .alert(L10n.text("Couldn't jump to that letter. Try again."), isPresented: $jumpError) { Button(L10n.text("OK")) {} }

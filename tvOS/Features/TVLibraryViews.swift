@@ -4,12 +4,21 @@ import JellyCore
 /// Fixed-size labels keep the layout stable while the shared artwork cache fills them.
 struct TVMediaLabel: View {
     let entry: LibraryEntry
+    @Environment(\.isFocused) private var isFocused
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ArtworkView(image: entry.tvImage, cornerRadius: 14, placeholderSymbol: entry.tvSymbol)
                 .frame(width: 220, height: 220)
-            Text(entry.tvTitle).font(.headline).lineLimit(1)
-            Text(entry.tvSubtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(isFocused ? Theme.accent : .clear, lineWidth: 4)
+                }
+            Text(entry.tvTitle)
+                .font(.headline)
+                .foregroundStyle(isFocused ? Theme.accent : Theme.text)
+                .lineLimit(1)
+            Text(entry.tvSubtitle).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
         }.frame(width: 220, height: 340, alignment: .topLeading).padding(12)
     }
 }
@@ -55,11 +64,30 @@ struct TVHomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 36) {
-                HStack {
+                HStack(alignment: .center, spacing: 24) {
                     Text(L10n.text("Your music")).font(.largeTitle.bold())
+                    Button {
+                        Task { await model.refresh() }
+                    } label: {
+                        HStack(spacing: 10) {
+                            if model.isRefreshing {
+                                ProgressView()
+                                    .tint(Theme.muted)
+                                    .scaleEffect(0.4)
+                                    .frame(width: 22, height: 22)
+                            } else {
+                                Image(systemName: "arrow.clockwise")
+                            }
+                            Text(L10n.text("Refresh"))
+                        }
+                    }
+                    .jellyCompactButton()
+                    .disabled(model.isRefreshing)
+                    .accessibilityIdentifier("tv.home.refresh")
                     Spacer()
-                    Button(L10n.text("Refresh")) { Task { await model.refresh() } }
-                }.padding(.horizontal, 70)
+                }
+                .focusSection()
+                .padding(.horizontal, 70)
                 if let feed = model.snapshot, !feed.isEmpty {
                     TVShelf(title: L10n.text("Recently Played"), entries: feed.recentlyPlayed.map(LibraryEntry.track), request: request)
                     TVShelf(title: L10n.text("Recently Added"), entries: feed.recentlyAdded.map(LibraryEntry.album), request: request)
@@ -93,12 +121,31 @@ struct TVHomeView: View {
 
 struct TVLibraryView: View {
     var body: some View {
-        List {
-            ForEach(LibraryKind.allCases, id: \.self) { kind in
-                NavigationLink(L10n.key(kind.rawValue.capitalized), value: TVRoute.library(LibraryContent(kind: kind)))
+        ScrollView {
+            VStack(spacing: 16) {
+                ForEach(LibraryKind.allCases, id: \.self) { kind in
+                    NavigationLink(value: TVRoute.library(LibraryContent(kind: kind))) {
+                        HStack {
+                            Text(L10n.key(kind.rawValue.capitalized))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.7)
+                        }
+                    }
+                    .jellyRowButton()
                     .accessibilityIdentifier("tv.library.\(kind.rawValue)")
+                }
+                NavigationLink(value: TVRoute.library(LibraryContent(kind: .tracks, favoritesOnly: true))) {
+                    HStack {
+                        Text(L10n.text("Favorite Songs"))
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.7)
+                    }
+                }
+                .jellyRowButton()
             }
-            NavigationLink(L10n.text("Favorite Songs"), value: TVRoute.library(LibraryContent(kind: .tracks, favoritesOnly: true)))
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 70)
+            .padding(.vertical, 48)
         }
     }
 }
@@ -108,33 +155,51 @@ struct TVLibraryPage: View {
     let content: LibraryContent
     let request: (PlaybackRequest) -> Void
     private var list: PagedList { model.list(for: content) }
+    private var categoryTitle: String {
+        content.favoritesOnly ? L10n.text("Favorites") : L10n.key(content.kind.rawValue.capitalized)
+    }
+
     var body: some View {
         ScrollView {
-            if list.phase == .failed {
-                VStack { Text(L10n.text("Couldn't load your library.")); Button(L10n.text("Retry")) { list.retry() } }.padding(70)
-            } else if list.isEmpty { Text(L10n.text("Nothing here yet")).font(.title).padding(70) }
-            else if list.totalCount == 0 { ProgressView(L10n.text("Loading…")).padding(70) }
-            else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 245, maximum: 300), spacing: 36)], spacing: 44) {
-                    ForEach(0..<list.totalCount, id: \.self) { index in
-                        Group {
-                            if let entry = list.item(at: index) {
-                                if case .track = entry {
-                                    Button { request(.libraryTrack(list, index: index)) } label: { TVMediaLabel(entry: entry) }
-                                        .buttonStyle(.card).accessibilityIdentifier("tv.item.\(entry.id)")
-                                } else { TVMediaLink(entry: entry, request: request) }
-                            } else if case .empty = list.slot(at: index) {
-                                Text(L10n.text("Unavailable item")).frame(width: 244, height: 364)
-                            } else {
-                                Button(list.failedPages.contains(index / list.pageSize) ? L10n.text("Retry loading") : L10n.text("Loading…")) { list.retry() }
-                                    .frame(width: 244, height: 364)
-                            }
-                        }.onAppear { list.willDisplay(index: index) }
+            VStack(alignment: .leading, spacing: 36) {
+                Text(categoryTitle)
+                    .font(.largeTitle.bold())
+                if list.phase == .failed {
+                    VStack(spacing: 20) {
+                        Text(L10n.text("Couldn't load your library."))
+                        Button(L10n.text("Retry")) { list.retry() }.jellyProminentButton()
                     }
-                }.focusSection().padding(70)
+                } else if list.isEmpty {
+                    Text(L10n.text("Nothing here yet")).font(.title)
+                } else if list.totalCount == 0 {
+                    ProgressView(L10n.text("Loading…"))
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 245, maximum: 300), spacing: 36)], spacing: 44) {
+                        ForEach(0..<list.totalCount, id: \.self) { index in
+                            Group {
+                                if let entry = list.item(at: index) {
+                                    if case .track = entry {
+                                        Button { request(.libraryTrack(list, index: index)) } label: { TVMediaLabel(entry: entry) }
+                                            .buttonStyle(.card).accessibilityIdentifier("tv.item.\(entry.id)")
+                                    } else { TVMediaLink(entry: entry, request: request) }
+                                } else if case .empty = list.slot(at: index) {
+                                    Text(L10n.text("Unavailable item")).frame(width: 244, height: 364)
+                                } else {
+                                    Button(list.failedPages.contains(index / list.pageSize) ? L10n.text("Retry loading") : L10n.text("Loading…")) { list.retry() }
+                                        .jellySecondaryButton()
+                                        .frame(width: 244, height: 364)
+                                }
+                            }.onAppear { list.willDisplay(index: index) }
+                        }
+                    }.focusSection()
+                }
             }
-        }.navigationTitle(content.favoritesOnly ? L10n.text("Favorites") : L10n.key(content.kind.rawValue.capitalized))
-            .task(id: ObjectIdentifier(list)) { list.loadIfNeeded() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 70)
+            .padding(.vertical, 40)
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .task(id: ObjectIdentifier(list)) { list.loadIfNeeded() }
     }
 }
 
@@ -169,29 +234,42 @@ struct TVDetailView: View {
                         if let value = content.value, !value.tracks.isEmpty {
                             HStack(spacing: 30) {
                                 Button(L10n.text("Play"), systemImage: "play.fill") { request(.tracks(value.tracks, startingAt: 0, shuffled: false)) }
+                                    .jellyProminentButton()
                                     .accessibilityIdentifier("tv.detail.play")
                                 Button(L10n.text("Shuffle"), systemImage: "shuffle") { request(.tracks(value.tracks, startingAt: nil, shuffled: true)) }
+                                    .jellySecondaryButton()
                             }
                         }
                         if case .artist(let artist) = entry {
                             Button(L10n.text("Start a Mix"), systemImage: "dot.radiowaves.left.and.right") { request(.artistMix(artist)) }
+                                .jellySecondaryButton()
                         }
                     }
                 }.padding(.horizontal, 70)
                 if let value = content.value {
-                    if value.partialFailure { Button(L10n.text("Some content couldn't load. Retry")) { Task { await content.reload() } } }
-                    if value.tracks.isEmpty && value.albums.isEmpty { Text(L10n.text("No music here yet.")).padding(.horizontal, 70) }
-                    ForEach(Array(value.tracks.enumerated()), id: \.offset) { index, track in
-                        Button { request(.tracks(value.tracks, startingAt: index, shuffled: false)) } label: {
-                            HStack { Text(track.title); Spacer(); Text(track.artistName).foregroundStyle(.secondary) }.padding(24)
-                        }.padding(.horizontal, 70).accessibilityIdentifier("tv.detail.track.\(index)")
+                    if value.partialFailure {
+                        Button(L10n.text("Some content couldn't load. Retry")) { Task { await content.reload() } }
+                            .jellySecondaryButton()
+                            .padding(.horizontal, 70)
                     }
+                    if value.tracks.isEmpty && value.albums.isEmpty { Text(L10n.text("No music here yet.")).padding(.horizontal, 70) }
+                    VStack(spacing: 12) {
+                        ForEach(Array(value.tracks.enumerated()), id: \.offset) { index, track in
+                            Button { request(.tracks(value.tracks, startingAt: index, shuffled: false)) } label: {
+                                HStack { Text(track.title); Spacer(); Text(track.artistName).opacity(0.75) }
+                            }
+                            .jellyRowButton()
+                            .accessibilityIdentifier("tv.detail.track.\(index)")
+                        }
+                    }.padding(.horizontal, 70)
                     TVShelf(title: L10n.text("Albums"), entries: value.albums.map(LibraryEntry.album), request: request)
                 } else if content.phase == .failed {
-                    Button(L10n.text("Couldn't load this collection. Retry")) { Task { await content.reload() } }.padding(70)
+                    Button(L10n.text("Couldn't load this collection. Retry")) { Task { await content.reload() } }
+                        .jellyProminentButton()
+                        .padding(70)
                 } else { ProgressView(L10n.text("Loading…")).padding(70) }
             }.padding(.vertical, 50)
-        }.navigationTitle(entry.tvTitle).task { await content.loadIfNeeded() }
+        }.toolbar(.hidden, for: .navigationBar).task { await content.loadIfNeeded() }
     }
 }
 

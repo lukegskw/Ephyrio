@@ -15,10 +15,10 @@ struct TVSearchView: View {
                         HStack {
                             Text(L10n.text("Recent searches")).font(.title2.bold())
                             Spacer()
-                            Button(L10n.text("Clear")) { model.clearRecents() }
+                            Button(L10n.text("Clear")) { model.clearRecents() }.jellySecondaryButton()
                         }.padding(.horizontal, 70)
                         ForEach(model.recents, id: \.self) { term in
-                            Button(term) { model.useRecent(term) }.padding(.horizontal, 70)
+                            Button(term) { model.useRecent(term) }.jellySecondaryButton().padding(.horizontal, 70)
                         }
                     }
                 } else {
@@ -26,7 +26,7 @@ struct TVSearchView: View {
                     if model.phase == .failed || model.results.failedKinds > 0 {
                         HStack(spacing: 40) {
                             Text(model.phase == .failed ? L10n.text("Couldn't search your music.") : L10n.text("Some results couldn't load."))
-                            Button(L10n.text("Retry")) { model.retry() }
+                            Button(L10n.text("Retry")) { model.retry() }.jellySecondaryButton()
                         }.padding(.horizontal, 70)
                     }
                     if model.phase == .results && model.results.isEmpty {

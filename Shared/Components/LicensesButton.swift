@@ -18,12 +18,16 @@ struct LicensesButton: View {
                             #endif
                     }
                     Button(L10n.text("Done")) { isPresented = false }
+                        .jellyProminentButton()
                 }
                 .padding(32)
                 #if os(macOS)
                 .frame(width: 640, height: 600)
                 #endif
                 .ephyrioTheme()
+                #if os(tvOS)
+                .onExitCommand { isPresented = false }
+                #endif
             }
     }
     private static let notices: String = {

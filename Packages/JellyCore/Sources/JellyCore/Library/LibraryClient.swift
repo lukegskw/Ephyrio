@@ -42,12 +42,28 @@ public struct LibraryClient: Sendable {
     }
 
     /// Actual listened-to tracks, rather than album dates (which need not change when a child song plays).
+    /// Over-fetches so keeping only the latest played track per album still fills `limit` shelves.
     public func recentlyPlayed(limit: Int = 12) async throws -> [Track] {
+        let target = shelfLimit(limit)
+        let fetchLimit = min(max(target * 6, 50), 200)
         let page = try await items([
             ("IncludeItemTypes", "Audio"), ("SortBy", "DatePlayed"), ("SortOrder", "Descending"),
-            ("IsPlayed", "true"), ("Limit", String(shelfLimit(limit)))
+            ("IsPlayed", "true"), ("Limit", String(fetchLimit))
         ])
-        return unique((page.items ?? []).tracks)
+        return Self.latestTrackPerAlbum(unique((page.items ?? []).tracks), limit: target)
+    }
+
+    static func latestTrackPerAlbum(_ tracks: [Track], limit: Int) -> [Track] {
+        var seenAlbums = Set<String>()
+        var result: [Track] = []
+        for track in tracks {
+            if let albumID = track.album?.id, !albumID.isEmpty {
+                guard seenAlbums.insert(albumID).inserted else { continue }
+            }
+            result.append(track)
+            if result.count == limit { break }
+        }
+        return result
     }
 
     public func recentlyAddedAlbums(limit: Int = 12) async throws -> [Album] {

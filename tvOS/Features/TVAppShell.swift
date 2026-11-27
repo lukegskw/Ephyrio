@@ -49,6 +49,7 @@ struct TVAppShell: View {
     init(context: TVContext, initialTab: TVTab = .home) {
         self.context = context
         _tab = State(initialValue: initialTab)
+        TVTabAccess.configureAppearance()
     }
 
     var body: some View {
@@ -101,76 +102,177 @@ private struct TVSettingsView: View {
     let context: TVContext
     @State private var confirmsSignOut = false
     @State private var confirmsClear = false
+    @State private var showsQuality = false
     @State private var status = ""
     @State private var tabAccess = TVTabAccess()
     @FocusState private var focused: Control?
-    private enum Control: Hashable { case language, quality, sync, cache, recents, support, privacy, licenses, signOut }
+    private enum Control: Hashable { case language }
+
+    private var qualityTitle: String {
+        let quality = context.streaming.quality(for: .wifi)
+        return quality == .original ? L10n.text("Original quality") : L10n.text("\(quality.rawValue) kbps")
+    }
+
     var body: some View {
-        Form {
-            Section(L10n.text("Language")) {
-                AppLanguagePicker()
-                    .focused($focused, equals: .language)
-                    .foregroundStyle(focused == .language ? Theme.ink : Theme.text)
-                    .onMoveCommand { if $0 == .up { tabAccess.revealTabs() } }
-            }
-            Section(L10n.text("Account")) {
-                LabeledContent(L10n.text("User"), value: context.userName)
-                LabeledContent(L10n.text("Server"), value: context.serverName)
-                LabeledContent(L10n.text("Version"), value: RootView.versionText)
-            }
-            Section(L10n.text("Streaming quality")) {
-                Picker(L10n.text("Wi-Fi / Ethernet"), selection: Binding(get: { context.streaming.quality(for: .wifi) },
-                                                              set: { context.streaming.setQuality($0, for: .wifi) })) {
-                    ForEach(StreamQuality.allCases, id: \.self) { quality in
-                        Text(quality == .original ? L10n.text("Original quality") : L10n.text("\(quality.rawValue) kbps")).tag(quality)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 36) {
+                section(L10n.text("Language")) {
+                    AppLanguagePicker()
+                        .focused($focused, equals: .language)
+                        .onMoveCommand { if $0 == .up { tabAccess.revealTabs() } }
+                }
+
+                section(L10n.text("Account")) {
+                    VStack(spacing: 0) {
+                        infoRow(L10n.text("User"), value: context.userName)
+                        Divider().overlay(Theme.line)
+                        infoRow(L10n.text("Server"), value: context.serverName)
+                        Divider().overlay(Theme.line)
+                        infoRow(L10n.text("Version"), value: RootView.versionText)
+                    }
+                    .background(Theme.ink2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line, lineWidth: 1.5) }
+                }
+
+                section(L10n.text("Streaming quality")) {
+                    Button {
+                        showsQuality = true
+                    } label: {
+                        HStack(spacing: 16) {
+                            Text(L10n.text("Wi-Fi / Ethernet"))
+                            Spacer(minLength: 16)
+                            Text(qualityTitle).opacity(0.85)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.7)
+                        }
+                    }
+                    .jellyRowButton()
+                    .accessibilityIdentifier("tv.settings.quality")
+                    Text(L10n.text("Changes apply to the next song."))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
+                }
+
+                if let sync = context.librarySync, let synchronize = context.synchronize {
+                    section(L10n.text("Library sync")) {
+                        if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }
+                        if let error = sync.error { Text(L10n.key(error)).foregroundStyle(Theme.gold) }
+                        Button {
+                            Task { await synchronize() }
+                        } label: {
+                            Text(L10n.text("Sync library now"))
+                        }
+                        .jellyRowButton()
+                        .disabled(sync.isSyncing)
+                        .accessibilityIdentifier("tv.settings.sync")
                     }
                 }
-                .accessibilityIdentifier("tv.settings.quality")
-                .focused($focused, equals: .quality)
-                .foregroundStyle(focused == .quality ? Theme.ink : Theme.text)
-                Text(L10n.text("Changes apply to the next song.")).foregroundStyle(Theme.muted)
-            }
-            if let sync = context.librarySync, let synchronize = context.synchronize {
-                Section(L10n.text("Library cache")) {
-                    if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }
-                    if let error = sync.error { Text(L10n.key(error)) }
-                    Button(L10n.text("Sync library now")) { Task { await synchronize() } }.disabled(sync.isSyncing)
-                        .accessibilityIdentifier("tv.settings.sync")
-                        .focused($focused, equals: .sync)
-                        .foregroundStyle(focused == .sync ? Theme.ink : Theme.text)
+
+                section(L10n.text("Storage")) {
+                    Button {
+                        confirmsClear = true
+                    } label: {
+                        Text(L10n.text("Clear cached covers and library"))
+                    }
+                    .jellyRowButton()
+                    Button {
+                        context.search.clearRecents()
+                        status = L10n.text("Recent searches cleared")
+                    } label: {
+                        Text(L10n.text("Clear recent searches"))
+                    }
+                    .jellyRowButton()
+                    if !status.isEmpty { Text(status).foregroundStyle(Theme.muted) }
                 }
-            }
-            Section(L10n.text("Storage")) {
-                Button(L10n.text("Clear cached covers and library")) { confirmsClear = true }
-                    .focused($focused, equals: .cache)
-                    .foregroundStyle(focused == .cache ? Theme.ink : Theme.text)
-                Button(L10n.text("Clear recent searches")) { context.search.clearRecents(); status = L10n.text("Recent searches cleared") }
-                    .focused($focused, equals: .recents)
-                    .foregroundStyle(focused == .recents ? Theme.ink : Theme.text)
-                if !status.isEmpty { Text(status) }
-            }
-            SupportButton()
-                .focused($focused, equals: .support)
-                .foregroundStyle(focused == .support ? Theme.ink : Theme.text)
-            PrivacyPolicyButton()
-                .focused($focused, equals: .privacy)
-                .foregroundStyle(focused == .privacy ? Theme.ink : Theme.text)
-            LicensesButton()
-                .focused($focused, equals: .licenses)
-                .foregroundStyle(focused == .licenses ? Theme.ink : Theme.text)
-            Button(L10n.text("Sign out"), role: .destructive) { confirmsSignOut = true }
+
+                section(L10n.text("About")) {
+                    SupportButton().jellyRowButton()
+                    PrivacyPolicyButton().jellyRowButton()
+                    LicensesButton().jellyRowButton()
+                }
+
+                Button(role: .destructive) {
+                    confirmsSignOut = true
+                } label: {
+                    Text(L10n.text("Sign out"))
+                }
+                .jellyRowButton()
                 .accessibilityIdentifier("tv.settings.signout")
-                .focused($focused, equals: .signOut)
-                .foregroundStyle(focused == .signOut ? Theme.ink : .red)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 70)
+            .padding(.vertical, 48)
         }
         .background(TVTabBridge(access: tabAccess).frame(width: 0, height: 0))
         .onExitCommand { tabAccess.revealTabs() }
+        .sheet(isPresented: $showsQuality) {
+            TVQualitySheet(streaming: context.streaming) { showsQuality = false }
+        }
         .confirmationDialog(L10n.text("Clear cached data?"), isPresented: $confirmsClear, titleVisibility: .visible) {
             Button(L10n.text("Clear cache"), role: .destructive) { Task { await context.clearCaches(); status = L10n.text("Cache cleared") } }
         }
         .confirmationDialog(L10n.text("Sign out of Ephyrio?"), isPresented: $confirmsSignOut, titleVisibility: .visible) {
             Button(L10n.text("Sign out now"), role: .destructive) { Task { await context.signOut() } }
         } message: { Text(L10n.text("Playback stops and the queue is cleared on this Apple TV.")) }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(.headline).foregroundStyle(Theme.muted)
+            content()
+        }
+    }
+
+    private func infoRow(_ title: String, value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(Theme.text)
+            Spacer(minLength: 16)
+            Text(value).foregroundStyle(Theme.muted).lineLimit(1)
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 18)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel("\(title), \(value)")
+    }
+}
+
+private struct TVQualitySheet: View {
+    let streaming: StreamingSettingsModel
+    let close: () -> Void
+
+    var body: some View {
+        let current = streaming.quality(for: .wifi)
+        VStack(spacing: 28) {
+            Text(L10n.text("Wi-Fi / Ethernet")).font(.title2.bold())
+            ScrollView {
+                VStack(spacing: 14) {
+                    ForEach(StreamQuality.allCases, id: \.self) { quality in
+                        let selected = current == quality
+                        Button {
+                            streaming.setQuality(quality, for: .wifi)
+                            close()
+                        } label: {
+                            HStack {
+                                Text(quality == .original ? L10n.text("Original quality") : L10n.text("\(quality.rawValue) kbps"))
+                                Spacer()
+                                if selected {
+                                    Image(systemName: "checkmark").fontWeight(.bold)
+                                }
+                            }
+                        }
+                        .jellyRowButton(isActive: selected)
+                    }
+                }
+                .padding(.horizontal, 70)
+                .padding(.vertical, 16)
+            }
+            Button(L10n.text("Done"), action: close)
+                .jellySecondaryButton()
+        }
+        .padding(48)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ephyrioTheme()
+        .onExitCommand(perform: close)
     }
 }
 
@@ -185,12 +287,54 @@ private struct TVSettingsView: View {
         system?.requestFocusUpdate(to: tabs.tabBar)
         system?.updateFocusIfNeeded()
     }
+
+    static func makeTabBarAppearance() -> UITabBarAppearance {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithDefaultBackground()
+        appearance.backgroundColor = UIColor(Theme.ink2.opacity(0.92))
+        appearance.selectionIndicatorTintColor = UIColor(Theme.accent)
+
+        let item = UITabBarItemAppearance()
+        item.normal.iconColor = UIColor(Theme.text)
+        item.normal.titleTextAttributes = [.foregroundColor: UIColor(Theme.text)]
+        item.selected.iconColor = .white
+        item.selected.titleTextAttributes = [.foregroundColor: UIColor.white]
+        item.focused.iconColor = .white
+        item.focused.titleTextAttributes = [.foregroundColor: UIColor.white]
+        appearance.stackedLayoutAppearance = item
+        appearance.inlineLayoutAppearance = item
+        appearance.compactInlineLayoutAppearance = item
+        return appearance
+    }
+
+    static func configureAppearance() {
+        let appearance = makeTabBarAppearance()
+        let bar = UITabBar.appearance()
+        bar.standardAppearance = appearance
+        bar.scrollEdgeAppearance = appearance
+        bar.tintColor = UIColor(Theme.accent)
+        bar.unselectedItemTintColor = UIColor(Theme.text)
+    }
+
+    func apply(to controller: UIViewController) {
+        self.controller = controller
+        guard let tabBar = controller.tabBarController?.tabBar else { return }
+        let appearance = Self.makeTabBarAppearance()
+        tabBar.standardAppearance = appearance
+        tabBar.scrollEdgeAppearance = appearance
+        tabBar.tintColor = UIColor(Theme.accent)
+        tabBar.unselectedItemTintColor = UIColor(Theme.text)
+    }
 }
 
 private struct TVTabBridge: UIViewControllerRepresentable {
     let access: TVTabAccess
     func makeUIViewController(context: Context) -> UIViewController {
-        let controller = UIViewController(); access.controller = controller; return controller
+        let controller = UIViewController()
+        access.apply(to: controller)
+        return controller
     }
-    func updateUIViewController(_ controller: UIViewController, context: Context) { access.controller = controller }
+    func updateUIViewController(_ controller: UIViewController, context: Context) {
+        access.apply(to: controller)
+    }
 }

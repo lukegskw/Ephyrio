@@ -43,24 +43,27 @@ struct TVNowPlayingView: View {
                             Button { } label: {
                                 VStack(spacing: 12) {
                                     ProgressView(value: progress).progressViewStyle(.linear)
-                                        .tint(Theme.accent).frame(height: 8)
+                                        .tint(focus == .timeline ? Theme.onAccent : Theme.accent).frame(height: 8)
                                     HStack {
                                         Text(clock(player.elapsed))
                                         Spacer()
                                         Text("−" + clock(max(player.duration - player.elapsed, 0)))
                                     }.font(.caption.monospacedDigit())
                                 }
-                                .foregroundStyle(focus == .timeline ? Theme.ink : Theme.text)
+                                .foregroundStyle(focus == .timeline ? Theme.onAccent : Theme.text)
                                 .padding(24).frame(minHeight: 112)
-                                .background(focus == .timeline ? Theme.text : Theme.ink3,
-                                            in: RoundedRectangle(cornerRadius: 20))
+                                .background(focus == .timeline ? Theme.accent : Theme.ink3,
+                                            in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                                 .overlay {
-                                    RoundedRectangle(cornerRadius: 20)
-                                        .strokeBorder(focus == .timeline ? Theme.text : Theme.line, lineWidth: 2)
+                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                        .strokeBorder(focus == .timeline ? Theme.text.opacity(0.28) : Theme.line, lineWidth: focus == .timeline ? 2 : 1.5)
                                 }
+                                .scaleEffect(focus == .timeline ? 1.02 : 1.0)
+                                .shadow(color: focus == .timeline ? Theme.accent.opacity(0.35) : .clear, radius: 14, y: 6)
+                                .animation(.easeOut(duration: 0.14), value: focus == .timeline)
                             }
-                            // tvOS's default capsule button clips a multi-line timeline label.
-                            .buttonStyle(.plain)
+                            // Custom ButtonStyle suppresses both tvOS's capsule clipping and .plain's white focus plate.
+                            .buttonStyle(TVTimelineButtonStyle())
                             .focused($focus, equals: .timeline)
                             .accessibilityLabel(L10n.text("Playback position: \(clock(player.elapsed))"))
                             .accessibilityHint(L10n.text("Left or right to seek 10 seconds"))
@@ -76,6 +79,7 @@ struct TVNowPlayingView: View {
                             }
                             HStack(spacing: 30) {
                                 Button(L10n.text("Queue (\(player.queueItems.count))"), systemImage: "list.bullet") { showsQueue = true }
+                                    .jellySecondaryButton()
                                     .focused($focus, equals: .queue).accessibilityIdentifier("tv.player.queue")
                                 Button(track.isFavorite ? L10n.text("Unfavorite") : L10n.text("Favorite"), systemImage: track.isFavorite ? "heart.fill" : "heart") {
                                     favoritePending = true
@@ -83,7 +87,9 @@ struct TVNowPlayingView: View {
                                         defer { favoritePending = false }
                                         favoriteFailed = !(await context.favorite(track.id, !track.isFavorite))
                                     }
-                                }.disabled(favoritePending).tint(track.isFavorite ? Theme.gold : Theme.text)
+                                }
+                                .buttonStyle(EphyrioFocusButtonStyle(emphasis: .standard, isActive: track.isFavorite, activeForeground: Theme.gold))
+                                .disabled(favoritePending)
                             }
                             if player.isBuffering {
                                 Text(L10n.text("Buffering…")).font(.caption).foregroundStyle(Theme.muted)
@@ -114,10 +120,16 @@ struct TVNowPlayingView: View {
         return String(format: "%d:%02d", value / 60, value % 60)
     }
     private func transport(_ title: String, symbol: String, active: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.title2).padding(14) }
-            .tint(active ? Theme.accent : Theme.text)
+        Button(action: action) { Image(systemName: symbol).font(.title2).frame(width: 36, height: 32) }
+            .jellyIconButton(isActive: active)
             .accessibilityLabel(title)
             .accessibilityValue(active ? L10n.text("On") : L10n.text("Off"))
+    }
+}
+
+private struct TVTimelineButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }
 
@@ -126,27 +138,33 @@ private struct TVQueueView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(player.queueItems) { entry in
-                    Button {
-                        guard let index = player.queueItems.firstIndex(where: { $0.id == entry.id }) else { return }
-                        player.jump(to: index)
-                        dismiss()
-                    } label: {
-                        HStack(spacing: 24) {
-                            ArtworkView(image: entry.track.image).frame(width: 72, height: 72)
-                            VStack(alignment: .leading) {
-                                Text(entry.track.title)
-                                Text(entry.track.artistName).font(.caption).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing: 14) {
+                    ForEach(player.queueItems) { entry in
+                        let isCurrent = player.currentIndex.flatMap { player.queueItems.indices.contains($0) ? player.queueItems[$0].id : nil } == entry.id
+                        Button {
+                            guard let index = player.queueItems.firstIndex(where: { $0.id == entry.id }) else { return }
+                            player.jump(to: index)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 24) {
+                                ArtworkView(image: entry.track.image).frame(width: 72, height: 72)
+                                VStack(alignment: .leading) {
+                                    Text(entry.track.title)
+                                    Text(entry.track.artistName).font(.caption).opacity(0.75)
+                                }
+                                Spacer()
+                                if isCurrent { Image(systemName: "speaker.wave.2.fill") }
                             }
-                            Spacer()
-                            if let index = player.currentIndex, player.queueItems.indices.contains(index),
-                               player.queueItems[index].id == entry.id { Image(systemName: "speaker.wave.2.fill") }
                         }
-                    }.accessibilityIdentifier("tv.queue.\(entry.track.id)")
+                        .jellyRowButton(isActive: isCurrent)
+                        .accessibilityIdentifier("tv.queue.\(entry.track.id)")
+                    }
                 }
+                .padding(.horizontal, 70)
+                .padding(.vertical, 32)
             }.navigationTitle(L10n.text("Queue (\(player.queueItems.count))"))
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("Done")) { dismiss() } } }
-        }.onExitCommand { dismiss() }
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("Done")) { dismiss() }.jellySecondaryButton() } }
+        }.ephyrioTheme().onExitCommand { dismiss() }
     }
 }

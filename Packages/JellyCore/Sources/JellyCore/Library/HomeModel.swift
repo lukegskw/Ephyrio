@@ -22,7 +22,12 @@ public final class HomeModel {
         self.store = store
         self.now = now
         self.load = load
-        snapshot = store.load()
+        if var loaded = store.load() {
+            loaded.recentlyPlayed = LibraryClient.latestTrackPerAlbum(loaded.recentlyPlayed, limit: max(loaded.recentlyPlayed.count, 12))
+            snapshot = loaded
+        } else {
+            snapshot = nil
+        }
     }
 
     /// Five minutes of freshness avoids re-fetching every time Home is selected. Pull-to-refresh bypasses it.

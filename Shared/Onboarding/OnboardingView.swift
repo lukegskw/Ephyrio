@@ -5,7 +5,6 @@ import UIKit
 #endif
 
 #if os(tvOS)
-private let contentWidth: CGFloat = 900
 private let logoSize: CGFloat = 160
 #else
 private let contentWidth: CGFloat = 480
@@ -16,9 +15,11 @@ struct OnboardingView: View {
     @State private var model: OnboardingModel
     private let auth: AuthService
 
-    init(auth: AuthService) {
+    init(auth: AuthService,
+         addressStore: ServerAddressStore = UserDefaultsServerAddressStore(),
+         discovery: ServerDiscovery = ServerDiscovery()) {
         self.auth = auth
-        _model = State(initialValue: OnboardingModel(auth: auth, addressStore: UserDefaultsServerAddressStore()))
+        _model = State(initialValue: OnboardingModel(auth: auth, addressStore: addressStore, discovery: discovery))
     }
 
     var body: some View {
@@ -28,7 +29,9 @@ struct OnboardingView: View {
                 VStack(spacing: 28) {
                     header
                     AppLanguagePicker()
-                    HStack(spacing: 24) { SupportButton(); PrivacyPolicyButton() }.font(.footnote).buttonStyle(.borderless)
+                    HStack(spacing: 24) { SupportButton(); PrivacyPolicyButton() }
+                        .font(.footnote)
+                        .jellySecondaryButton()
                     if auth.sessionExpired {
                         Text(L10n.text("Your sign-in expired. Please sign in again."))
                             .font(.callout.weight(.semibold))
@@ -49,8 +52,13 @@ struct OnboardingView: View {
                             .accessibilityLabel(L10n.text("Error: \(L10n.onboardingError(error))"))
                     }
                 }
+                #if os(tvOS)
+                .padding(.horizontal, 70)
+                .padding(.vertical, 32)
+                #else
                 .padding()
                 .frame(maxWidth: contentWidth)
+                #endif
                 .frame(maxWidth: .infinity)
             }
         }
@@ -83,6 +91,16 @@ private struct ServerStep: View {
     var body: some View {
         VStack(spacing: 16) {
             Text(L10n.text("Connect to your Jellyfin server")).font(.title3.bold())
+            #if os(tvOS)
+            TVInputField(
+                placeholder: L10n.text("jellyfin.example.com or 192.168.1.10:8096"),
+                text: $model.serverAddress,
+                keyboardType: .URL,
+                returnKeyType: .go,
+                accessibilityIdentifier: "onboarding.serverField",
+                onSubmit: { Task { await model.connect() } }
+            )
+            #else
             TextField(L10n.text("Server address"), text: $model.serverAddress,
                       prompt: Text(L10n.text("jellyfin.example.com or 192.168.1.10:8096")))
                 #if os(iOS)
@@ -93,6 +111,8 @@ private struct ServerStep: View {
                 .autocorrectionDisabled()
                 .submitLabel(.go)
                 .onSubmit { Task { await model.connect() } }
+                .accessibilityIdentifier("onboarding.serverField")
+            #endif
             Text(L10n.text("Both http:// and https:// addresses work."))
                 .font(.footnote)
                 .foregroundStyle(Theme.muted)
@@ -106,6 +126,7 @@ private struct ServerStep: View {
             }
             .jellyProminentButton()
             .disabled(!canContinue)
+            .accessibilityIdentifier("onboarding.continue")
         }
     }
 }
@@ -140,7 +161,8 @@ private struct LoginStep: View {
                     model.cancelQuickConnect()
                     mode = mode == .password ? .quickConnect : .password
                 }
-                .buttonStyle(.borderless)
+                .jellySecondaryButton()
+                .accessibilityIdentifier("onboarding.toggleMode")
             }
         }
     }
@@ -160,7 +182,7 @@ private struct LoginStep: View {
                 }
                 Spacer()
                 Button(L10n.text("Change")) { model.changeServer() }
-                    .buttonStyle(.borderless)
+                    .jellySecondaryButton()
             }
             if !isSecure {
                 Text(L10n.text("This connection is not encrypted (http). Your password and activity can be seen on the network."))
@@ -176,6 +198,22 @@ private struct PasswordForm: View {
 
     var body: some View {
         VStack(spacing: 14) {
+            #if os(tvOS)
+            TVInputField(
+                placeholder: L10n.text("Username"),
+                text: $model.username,
+                textContentType: .username,
+                returnKeyType: .next
+            )
+            TVInputField(
+                placeholder: L10n.text("Password"),
+                text: $model.password,
+                isSecure: true,
+                textContentType: .password,
+                returnKeyType: .go,
+                onSubmit: { Task { await model.signInWithPassword() } }
+            )
+            #else
             TextField(L10n.text("Username"), text: $model.username)
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
@@ -191,6 +229,7 @@ private struct PasswordForm: View {
                 #endif
                 .submitLabel(.go)
                 .onSubmit { Task { await model.signInWithPassword() } }
+            #endif
             Button {
                 Task { await model.signInWithPassword() }
             } label: {
@@ -232,7 +271,8 @@ private struct QuickConnectPanel: View {
                 #endif
                 ProgressView(L10n.text("Waiting for approval…"))
                 Button(L10n.text("Get a new code")) { model.startQuickConnect() }
-                    .buttonStyle(.borderless)
+                    .jellySecondaryButton()
+                    .accessibilityIdentifier("onboarding.newCode")
             }
         }
         .task { if model.quickConnect == .idle { model.startQuickConnect() } }

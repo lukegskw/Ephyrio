@@ -70,8 +70,10 @@ private struct TVPublicPageView: View {
             }
             Text(page.url.absoluteString).font(.body).multilineTextAlignment(.center)
             Button(L10n.text("Done"), action: close)
+                .jellyProminentButton()
         }
         .padding(60).frame(maxWidth: .infinity, maxHeight: .infinity).ephyrioTheme()
+        .onExitCommand(perform: close)
     }
 }
 #endif

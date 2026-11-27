@@ -889,3 +889,44 @@ The owner reports all three uploaded builds now in TestFlight and is entering st
 check was reported OK. No authentication/player/app source, startup drawing or OS setting changed; app regressions
 were not rerun for this design/tooling-only task. Build outputs/signing artifacts stay ignored; source images are
 intentionally tracked so deleting build no longer loses the approved native screenshot snapshot.
+
+### macOS toolbar and tvOS focus/language polish (2026-11-27)
+
+- **macOS item count:** `MacLibraryView` now places the item count and Refresh button in separate `ToolbarItem`s with
+  `ToolbarSpacer(.fixed)` on macOS 26+ and symmetric `.padding(.horizontal, 10)` on the count label, removing the
+  cramped-left/wide-right gap inside the previous shared pill. `MacPolishTests.libraryCountToolbarItemIsSeparateFromRefresh`
+  verifies the separated `NSToolbar` items.
+- **tvOS language picker & Settings:** `AppLanguagePicker` on tvOS now uses a compact button opening a vertical
+  `TVLanguageSheet` instead of a bare `Picker` (which rendered as a squeezed segmented bar on `OnboardingView` and
+  triggered an empty Settings screen inside `Form` + `NavigationStack` when changing `AppLanguageSettings.shared.locale`).
+  `TVSettingsView` and `TVLibraryView` now use `ScrollView` + `VStack` with a clean `TVQualitySheet` for streaming quality,
+  preventing the `Form`/`Picker` navigation state corruption and scroll trap while preserving `TVTabAccess` Up/Back tab reveal.
+- **tvOS unified green focus & onboarding buttons:** `Shared/Theme.swift` unifies `ephyrioTheme()` (`.tint(Theme.accent)`)
+  and `jellyProminentButton()` across platforms and introduces `EphyrioFocusButtonStyle` / `jellySecondaryButton()` /
+  `jellyRowButton()` / `jellyIconButton()` so all tvOS buttons, rows, onboarding secondary actions ("Get a new code",
+  "Use username and password instead", "Change", Support, Privacy Policy), Now Playing controls/timeline (`TVTimelineButtonStyle`
+  suppressing the white `.plain` focus plate), and media cards (`TVMediaLabel`) use `Theme.accent` (`#2bb673`) with
+  `Theme.onAccent` (`#0d100e`) when focused.
+- **tvOS Home Refresh reachability:** `TVHomeView` places Refresh beside "Your music" inside a `.focusSection()` header
+  row (`tv.home.refresh`) so pressing Up from any card on the first shelf or Down from the Home tab focuses it directly.
+- **tvOS inputs, tab bar & full-width layout:** `TVInputField` (`Shared/Theme.swift`, used by `ServerStep` and
+  `PasswordForm` on tvOS) wraps `UITextField` and clears UIKit's white focus backdrop (`alpha = 0` on non-text leaf
+  backdrop views and `UIVisualEffectView.effect = nil`) while preserving native Siri Remote keyboard entry, dark
+  `Theme.ink3` surface, `Theme.text` foreground, and `Theme.accent` focus ring. `TVTabAccess.makeTabBarAppearance()`
+  uses crisp white icons and titles (`UIColor.white`) for both `focused` and `selected` states over
+  `selectionIndicatorTintColor = Theme.accent`. Inputs, language/quality pickers, About rows (`Support`,
+  `Privacy Policy`, `Licenses`), and Settings/Library rows span full horizontal width cleanly; `TVHomeView` Refresh uses
+  `jellyCompactButton()` vertically centered (`HStack(alignment: .center)`) beside "Your music" with an inline
+  `ProgressView` inside the pill while refreshing; `TVLibraryPage` and `TVDetailView` hide `.navigationBar` so category
+  titles sit cleanly inside the `ScrollView` above cards instead of floating over results.
+- **Library sync title & album-deduplicated Recently Played (all platforms):** Renamed `"Library cache"` to `"Library sync"`
+  across iOS, macOS, tvOS, and all 6 `Localizable.xcstrings` locales. `LibraryClient.recentlyPlayed(limit:)` and
+  `LibraryClient.latestTrackPerAlbum(_:limit:)` (also applied to cached snapshots in `HomeModel.init`) now keep only the
+  most recently played track per album instead of repeating the same album; verified by
+  `HomeLibraryTests.recentSongsKeepOnlyTheLatestPlayedTrackPerAlbum`.
+- **Verification (2026-11-27):**
+  - `swift test --package-path Packages/JellyCore`: **535 tests in 77 suites passed** (9 opt-in live tests skipped).
+  - `xcodebuild -scheme JellyCore -destination 'platform=iOS Simulator,name=iPhone 17' test`: **544 tests in 78 suites passed**.
+  - `xcodebuild -scheme Ephyrio-iOS -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled YES -parallel-testing-worker-count 4 build test`: **181/181 passed** (0 failures/skips, verified via `xcresulttool`).
+  - `xcodebuild -scheme Ephyrio-tvOS -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation)' -parallel-testing-enabled NO build test`: **9/9 passed** (including new tests for Home Refresh focusability, Settings live language switching to Portuguese and back, and Onboarding language picker + Quick Connect button focus; screenshots inspected).
+  - `xcodebuild -scheme Ephyrio-macOS -destination 'platform=macOS' -only-testing:EphyrioTests-macOS build test`: **26/26 passed**; `Ephyrio-macOS` built. Native Mac UI XCTests and Screen Recording window capture remain unavailable on this host (`DevToolsSecurity` disabled / no Screen Recording permission). Physical Apple TV and live Mac toolbar visual inspection remain owner checks.

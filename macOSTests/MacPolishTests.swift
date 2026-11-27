@@ -1,4 +1,6 @@
 import Foundation
+import AppKit
+import SwiftUI
 import Testing
 import JellyCore
 @testable import Ephyrio
@@ -114,6 +116,41 @@ import JellyCore
         #expect(restored.selection == .artists && restored.path == workspace.path)
         #expect(restored.showsQueue && !state.showsSidebar && restored.sorts == workspace.sorts)
         #expect(restored.player.currentTrack == nil && !restored.player.isPlaying)
+    }
+
+    @Test func libraryCountToolbarItemIsSeparateFromRefresh() throws {
+        let workspace = fixture()
+        let rootView = NavigationSplitView {
+            Text("Sidebar")
+        } detail: {
+            NavigationStack {
+                MacLibraryView(content: LibraryContent(kind: .tracks), title: "Tracks", workspace: workspace)
+            }
+        }.ephyrioTheme()
+        let host = NSHostingController(rootView: rootView)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 680),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+
+        var items: [NSToolbarItem] = []
+        for _ in 0..<20 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            items = window.toolbar?.items ?? []
+            if items.contains(where: { $0.itemIdentifier == .space }) { break }
+        }
+        // Sort menu, count item, fixed spacer, and refresh button must not be merged into one asymmetric item.
+        let systemPrefixes = ["NSToolbar", "com.apple.SwiftUI"]
+        let customAndSpaces = items.filter { item in
+            item.itemIdentifier == .space || !systemPrefixes.contains(where: { item.itemIdentifier.rawValue.hasPrefix($0) })
+        }
+        #expect(customAndSpaces.count == 4, "Expected Sort, Count, Spacer, Refresh; got \(items.map(\.itemIdentifier.rawValue))")
+        if customAndSpaces.count == 4 {
+            #expect(customAndSpaces[2].itemIdentifier == .space)
+            #expect(customAndSpaces[1] !== customAndSpaces[3])
+        }
     }
 }
 

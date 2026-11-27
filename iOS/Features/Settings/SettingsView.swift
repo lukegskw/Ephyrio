@@ -62,7 +62,7 @@ struct SettingsView: View {
                 .listRowBackground(Theme.ink2)
 
                 if let sync = context.librarySync, let synchronize = context.synchronize {
-                    Section(L10n.text("Library cache")) {
+                    Section(L10n.text("Library sync")) {
                         if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }
                         if let date = sync.lastSynced { Text(L10n.text("Last synced \(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLanguageSettings.shared.locale)))")).font(.footnote) }
                         if let error = sync.error { Text(L10n.key(error)).foregroundStyle(Theme.gold) }

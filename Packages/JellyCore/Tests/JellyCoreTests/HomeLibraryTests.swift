@@ -33,7 +33,23 @@ private func query(_ request: FullRequestRecorder.Entry) -> [String: String] {
         #expect(q["UserId"] == "listener" && q["IncludeItemTypes"] == "Audio")
         #expect(q["SortBy"] == "DatePlayed" && q["SortOrder"] == "Descending" && q["IsPlayed"] == "true")
         #expect(q["Recursive"] == "true" && q["EnableUserData"] == "true" && q["EnableImages"] == "true")
-        #expect(q["Limit"] == "8")
+        #expect(q["Limit"] == "50")
+    }
+
+    @Test func recentSongsKeepOnlyTheLatestPlayedTrackPerAlbum() async throws {
+        let items: [[String: Any]] = [
+            ["Id": "a3", "Name": "Track 3", "Type": "Audio", "AlbumId": "album-a", "Album": "Album A"],
+            ["Id": "a2", "Name": "Track 2", "Type": "Audio", "AlbumId": "album-a", "Album": "Album A"],
+            ["Id": "b2", "Name": "B Track 2", "Type": "Audio", "AlbumId": "album-b", "Album": "Album B"],
+            ["Id": "single-1", "Name": "Single 1", "Type": "Audio"],
+            ["Id": "a1", "Name": "Track 1", "Type": "Audio", "AlbumId": "album-a", "Album": "Album A"],
+            ["Id": "b1", "Name": "B Track 1", "Type": "Audio", "AlbumId": "album-b", "Album": "Album B"],
+            ["Id": "c1", "Name": "C Track 1", "Type": "Audio", "AlbumId": "album-c", "Album": "Album C"]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: ["Items": items, "TotalRecordCount": items.count])
+        MockURLProtocol.register(host: "home-recent-albums.test") { request in (httpResponse(request.url), data) }
+        let tracks = try await library("home-recent-albums.test").recentlyPlayed(limit: 4)
+        #expect(tracks.map(\.id) == ["a3", "b2", "single-1", "c1"])
     }
 
     @Test func latestAlbumsUseTheArrayEndpointWithoutAnUnplayedFilter() async throws {
