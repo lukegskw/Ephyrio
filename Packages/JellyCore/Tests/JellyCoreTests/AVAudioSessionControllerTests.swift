@@ -58,6 +58,38 @@ private typealias Controller = AVAudioSessionController
         #expect(!Controller.shouldPause(forRouteChange: reason, previousOutputs: [.headphones]))
     }
 
+    @Test func appWasSuspendedInterruptionReasonIsIgnored() {
+        var info = interruption(.began)
+        info[AVAudioSessionInterruptionReasonKey] = NSNumber(value: UInt(1))
+        #expect(Controller.interruptionEvent(from: info) == nil)
+    }
+
+    @Test func activationCyclesOnlyWhenSessionIsAlreadyActiveAndNeedsTakeover() {
+        #expect(!Controller.shouldCycleActivation(isSessionActive: false, forceReclaim: true, needsReclaim: true, otherAudioPlaying: true))
+        #expect(!Controller.shouldCycleActivation(isSessionActive: true, forceReclaim: false, needsReclaim: false, otherAudioPlaying: false))
+        #expect(Controller.shouldCycleActivation(isSessionActive: true, forceReclaim: true, needsReclaim: false, otherAudioPlaying: false))
+        #expect(Controller.shouldCycleActivation(isSessionActive: true, forceReclaim: false, needsReclaim: true, otherAudioPlaying: false))
+        #expect(Controller.shouldCycleActivation(isSessionActive: true, forceReclaim: false, needsReclaim: false, otherAudioPlaying: true))
+    }
+
+    @Test func routeChangesThatCanStealHardwareFocusMarkReclaim() {
+        let overrideInfo: [AnyHashable: Any] = [AVAudioSessionRouteChangeReasonKey: NSNumber(value: AVAudioSession.RouteChangeReason.override.rawValue)]
+        let configInfo: [AnyHashable: Any] = [AVAudioSessionRouteChangeReasonKey: NSNumber(value: AVAudioSession.RouteChangeReason.routeConfigurationChange.rawValue)]
+        let wakeInfo: [AnyHashable: Any] = [AVAudioSessionRouteChangeReasonKey: NSNumber(value: AVAudioSession.RouteChangeReason.wakeFromSleep.rawValue)]
+        #expect(Controller.shouldMarkReclaim(forRouteChangeInfo: overrideInfo))
+        #expect(Controller.shouldMarkReclaim(forRouteChangeInfo: configInfo))
+        #expect(!Controller.shouldMarkReclaim(forRouteChangeInfo: wakeInfo))
+        #expect(!Controller.shouldMarkReclaim(forRouteChangeInfo: nil))
+    }
+
+    @Test func secondaryAudioSilenceHintBeginIsDetected() {
+        let begin: [AnyHashable: Any] = [AVAudioSessionSilenceSecondaryAudioHintTypeKey: NSNumber(value: AVAudioSession.SilenceSecondaryAudioHintType.begin.rawValue)]
+        let end: [AnyHashable: Any] = [AVAudioSessionSilenceSecondaryAudioHintTypeKey: NSNumber(value: AVAudioSession.SilenceSecondaryAudioHintType.end.rawValue)]
+        #expect(Controller.secondaryAudioHintBegan(from: begin))
+        #expect(!Controller.secondaryAudioHintBegan(from: end))
+        #expect(!Controller.secondaryAudioHintBegan(from: nil))
+    }
+
     @Test func routeChangeEventReadsTheReasonFromTheNotification() {
         let lost: [AnyHashable: Any] = [AVAudioSessionRouteChangeReasonKey: NSNumber(value: AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue)]
         let added: [AnyHashable: Any] = [AVAudioSessionRouteChangeReasonKey: NSNumber(value: AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue)]
@@ -96,6 +128,11 @@ private typealias Controller = AVAudioSessionController
         let events = await deliver(AVAudioSession.routeChangeNotification,
             [AVAudioSessionRouteChangeReasonKey: NSNumber(value: AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue)])
         #expect(events == [.outputDeviceLost])
+    }
+
+    @Test func mediaServicesResetReachesTheListener() async {
+        let events = await deliver(AVAudioSession.mediaServicesWereResetNotification, [:])
+        #expect(events == [.mediaServicesReset])
     }
 
     @Test func notificationsFromOtherSendersAreIgnored() async {

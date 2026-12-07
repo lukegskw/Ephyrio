@@ -89,18 +89,19 @@ public final class PlayerEngine {
     public func play(_ tracks: [Track], startingAt index: Int? = nil, shuffled: Bool = false) {
         guard !tracks.isEmpty else { return }
         queueState.replace(with: tracks, startAt: index, shuffled: shuffled)
-        load(from: queueState.currentIndex ?? 0, autoplay: true)
+        load(from: queueState.currentIndex ?? 0, autoplay: true, forceReclaim: true)
     }
 
     public func play() {
         guard currentTrack != nil else { return }
+        let wasPlaying = isPlaying
         resumeAfterInterruption = false
         keepsRestoredPosition = false
         error = nil
         if needsReload, let currentIndex {
             load(from: currentIndex, autoplay: true)
         } else {
-            session?.activate()
+            session?.activate(forceReclaim: !wasPlaying)
             if playSessionID == nil {            // first play after a restore: a new listening session starts here
                 playSessionID = UUID().uuidString
                 positionEpoch += 1
@@ -270,7 +271,7 @@ public final class PlayerEngine {
     // MARK: Loading
 
     /// Starts the first playable track at or after `index`, skipping tracks without a stream URL.
-    private func load(from index: Int, autoplay: Bool) {
+    private func load(from index: Int, autoplay: Bool, forceReclaim: Bool = false) {
         var candidate = index
         while queueState.items.indices.contains(candidate) {
             let track = queueState.items[candidate].track
@@ -284,9 +285,10 @@ public final class PlayerEngine {
                 duration = track.duration
                 error = nil
                 needsReload = false
+                let wasPlaying = isPlaying
                 isPlaying = autoplay
                 isBuffering = false
-                if autoplay { session?.activate() }
+                if autoplay { session?.activate(forceReclaim: forceReclaim || !wasPlaying) }
                 backend.load(current: url, next: preloadURL(), autoplay: autoplay)
                 return
             }
@@ -406,6 +408,17 @@ public final class PlayerEngine {
         case .outputDeviceLost:
             resumeAfterInterruption = false
             if isPlaying { pauseNow() }
+
+        case .mediaServicesReset:
+            resumeAfterInterruption = false
+            guard let currentIndex else { return }
+            if isPlaying {
+                // Rebuild the audio render pipeline cleanly after mediaserverd restarts, reclaiming focus.
+                isPlaying = false
+                load(from: currentIndex, autoplay: true)
+            } else {
+                needsReload = true
+            }
         }
     }
 }

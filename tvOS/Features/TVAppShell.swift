@@ -185,6 +185,7 @@ private struct TVSettingsView: View {
                 }
 
                 section(L10n.text("About")) {
+                    RateAppButton().jellyRowButton()
                     SupportButton().jellyRowButton()
                     PrivacyPolicyButton().jellyRowButton()
                     LicensesButton().jellyRowButton()

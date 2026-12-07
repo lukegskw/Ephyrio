@@ -602,8 +602,13 @@ private func url(_ id: String) -> URL { URL(string: "https://music.test/\(id)")!
 final class FakeSession: AudioSessionController {
     var onEvent: (@MainActor (AudioSessionEvent) -> Void)?
     private(set) var activations = 0
+    private(set) var forceReclaims = 0
     private(set) var deactivations = 0
     func activate() { activations += 1 }
+    func activate(forceReclaim: Bool) {
+        activations += 1
+        if forceReclaim { forceReclaims += 1 }
+    }
     func deactivate() { deactivations += 1 }
     func emit(_ event: AudioSessionEvent) { onEvent?(event) }
 }
@@ -631,6 +636,39 @@ final class FakeSession: AudioSessionController {
         #expect(session.deactivations == 0, "a pause keeps the session so lock-screen controls keep working")
         engine.play()
         #expect(session.activations == 2)
+        #expect(session.forceReclaims == 2, "starting and resuming after pause both reclaim audio focus for CarPlay")
+    }
+
+    @Test func skippingWhilePlayingDoesNotBounceAudioSession() {
+        let (engine, _, session) = makeEngine()
+        engine.play(abc)
+        #expect(session.forceReclaims == 1)
+        engine.next()
+        #expect(session.activations == 2)
+        #expect(session.forceReclaims == 1, "skipping while already playing should stay smooth without bouncing")
+    }
+
+    @Test func startingANewQueueReclaimsAudioFocusEvenIfEngineThoughtItWasPlaying() {
+        let (engine, _, session) = makeEngine()
+        engine.play(abc)
+        engine.play([track("d")])
+        #expect(session.forceReclaims == 2, "explicit new selection reclaims focus even if the car tuner silently took speakers")
+    }
+
+    @Test func mediaServicesResetReloadsWhenPlayingAndMarksReloadWhenPaused() {
+        let (engine, backend, session) = makeEngine()
+        engine.play(abc)
+        session.emit(.mediaServicesReset)
+        #expect(engine.isPlaying)
+        #expect(backend.loads.count == 2)
+        #expect(session.forceReclaims == 2)
+
+        engine.pause()
+        session.emit(.mediaServicesReset)
+        #expect(!engine.isPlaying)
+        #expect(backend.loads.count == 2, "stay paused after reset")
+        engine.play()
+        #expect(backend.loads.count == 3, "next play reloads into the fresh media pipeline")
     }
 
     @Test func aPausedLoadDoesNotClaimTheSession() {

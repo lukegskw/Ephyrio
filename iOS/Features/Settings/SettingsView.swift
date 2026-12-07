@@ -105,6 +105,7 @@ struct SettingsView: View {
 
                 Section(L10n.text("About")) {
                     row(L10n.text("Version"), context.appVersion, id: "settings.version")
+                    RateAppButton()
                     SupportButton()
                     PrivacyPolicyButton()
                     LicensesButton()

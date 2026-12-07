@@ -9,14 +9,44 @@ enum Support {
 enum PrivacyPolicy {
     static let url = URL(string: "https://lukegskw.github.io/vouchpass-frontend/privacy-ephyrio")!
 }
+enum AppStoreReview {
+    static var writeReviewURL: URL {
+        let id = (Bundle.main.object(forInfoDictionaryKey: "EphyrioAppStoreID") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolved = (id?.isEmpty == false ? id! : "6835109205")
+        return URL(string: "https://apps.apple.com/app/id\(resolved)?action=write-review")!
+    }
+}
 
 private enum PublicPage: CaseIterable, Hashable {
-    case support, privacy
-    var url: URL { self == .support ? Support.url : PrivacyPolicy.url }
-    var identifier: String { self == .support ? "support.open" : "privacy.open" }
-    @MainActor var title: String { self == .support ? L10n.text("Support") : L10n.text("Privacy Policy") }
+    case support, privacy, rateApp
+    var url: URL {
+        switch self {
+        case .support: Support.url
+        case .privacy: PrivacyPolicy.url
+        case .rateApp: AppStoreReview.writeReviewURL
+        }
+    }
+    var identifier: String {
+        switch self {
+        case .support: "support.open"
+        case .privacy: "privacy.open"
+        case .rateApp: "settings.rateApp"
+        }
+    }
+    @MainActor var title: String {
+        switch self {
+        case .support: L10n.text("Support")
+        case .privacy: L10n.text("Privacy Policy")
+        case .rateApp: L10n.text("Rate on the App Store")
+        }
+    }
     @MainActor var scanTitle: String {
-        self == .support ? L10n.text("Scan to open Support") : L10n.text("Scan to open Privacy Policy")
+        switch self {
+        case .support: L10n.text("Scan to open Support")
+        case .privacy: L10n.text("Scan to open Privacy Policy")
+        case .rateApp: L10n.text("Scan to rate Ephyrio")
+        }
     }
 }
 
@@ -26,6 +56,9 @@ struct SupportButton: View {
 }
 struct PrivacyPolicyButton: View {
     var body: some View { PublicPageButton(page: .privacy) }
+}
+struct RateAppButton: View {
+    var body: some View { PublicPageButton(page: .rateApp) }
 }
 private struct PublicPageButton: View {
     let page: PublicPage

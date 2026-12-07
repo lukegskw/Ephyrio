@@ -51,6 +51,7 @@ struct MacRootView: View {
             .ephyrioTheme()
             .launchAnimation()
             .serviceNotices(environment)
+            .reviewPrompt(player: environment.player, isSignedIn: environment.auth.session != nil)
             .task(id: environment.auth.session) { await environment.synchronizeLibrary() }
             .onChange(of: environment.network.isConnected) { _, connected in
                 if connected { Task { await environment.synchronizeLibrary() } }

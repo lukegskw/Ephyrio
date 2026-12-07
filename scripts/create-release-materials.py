@@ -16,22 +16,31 @@ def put(path,text):path.parent.mkdir(parents=True,exist_ok=True);path.write_text
 def data_url(path):return 'data:image/png;base64,'+base64.b64encode(path.read_bytes()).decode()
 
 def metadata(source, output):
- data=json.loads(source.read_text());name=data['current_display_name']
- assert len(name)<=30
+ data=json.loads(source.read_text());default_name=data['current_display_name']
+ assert len(default_name)<=30
+ exported=0
  for platform in ['iOS','macOS','tvOS']:
   for locale,values in data['localizations'].items():
+   name=values.get('name',default_name)
    description=values['description_common']+'\n\n'+values['platform_details'][platform]
-   assert len(values['subtitle'])<=30 and len(values['promotional_text'])<=170
-   assert len(values['keywords'].encode())<=100 and len(description)<=4000
+   assert len(name)<=30, f'{locale} name too long: {len(name)}'
+   assert len(values['subtitle'])<=30, f'{locale} subtitle too long: {len(values["subtitle"])}'
+   assert len(values['promotional_text'])<=170, f'{locale} promotional_text too long: {len(values["promotional_text"])}'
+   assert len(values['keywords'])<=100 and len(values['keywords'].encode())<=100, f'{locale} keywords too long'
+   assert len(description)<=4000, f'{locale} description too long: {len(description)}'
    fields={'name':name,'subtitle':values['subtitle'],'description':description,
      'promotional_text':values['promotional_text'],'keywords':values['keywords'],
      'support_url':data['support_url'],'privacy_url':data['privacy_policy_url']}
    for field,value in fields.items():put(output/platform/locale/(field+'.txt'),value)
- put(output/'README.txt','''Ephyrio 1.0 — editable App Store Connect copy
+   exported+=1
+ locale_count=len(data['localizations'])
+ put(output/'README.txt',f'''Ephyrio {data.get('version','1.0')} — editable App Store Connect copy
 
 Folders contain plain-text fields for manual entry, not an API upload payload.
-One app record, three platform versions; CarPlay belongs to iOS. English, Portuguese (Brazil),
-Spanish (Spain), German, French and Italian are provided. App category: Music. Initial price: Free.
+One app record, three platform versions; CarPlay belongs to iOS. Six app UI languages
+(en-US, pt-BR, es-ES, de-DE, fr-FR, it) plus three store-only ASO localizations
+(en-GB, es-MX, no) are provided ({locale_count} locales x 3 platforms = {exported} sets).
+App category: Music. Initial price: Free.
 Descriptions name only shipped features; downloads are described only in the iOS version.
 Name/subtitle/promotion/description/UTF-8 keyword limits are validated by the exporter.
 
@@ -72,7 +81,7 @@ On Mac check keyboard/media controls, drag-and-drop and closing/reopening the wi
 On Apple TV check remote focus, Settings return to tabs, seek, queue and account sign-out.
 On each device verify system language, manual override, relaunch persistence, Support, Privacy and Licenses.
 Do not use a private personal library when attaching public screenshots or feedback.''')
- print('Exported',18,'localized platform copy sets.',flush=True)
+ print('Exported',exported,'localized platform copy sets.',flush=True)
 
 def graphics(output, screenshots):
  logo=ROOT/'docs/design/logo/ephyrio-mark.svg'

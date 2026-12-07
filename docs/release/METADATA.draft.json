@@ -1,127 +1,191 @@
 {
-  "status": "Draft copy; subtitles updated 2026-11-21 after the macOS App Review 4.1(c) finding. App translation is implemented; owner/native-language editorial review remains pending. Not an App Store Connect API payload.",
-  "current_display_name": "Ephyrio",
+  "status": "ASO-optimized store copy for v1.0.2 (updated 2026-12-07). Covers the six app UI languages plus three high-impact store-only localizations (en-GB, es-MX for US cross-indexing, and no for Norway). Uses nominative third-party compatibility ('for Jellyfin') in App Store titles for maximum search discoverability. Not an App Store Connect API payload.",
+  "current_display_name": "Ephyrio: Music for Jellyfin",
+  "brand_name": "Ephyrio",
   "candidate_display_name": null,
   "brand_decision": "Chosen by the owner; App Store Connect record created. Trademark/domain findings remain documented; no domain purchase claimed.",
-  "subtitle_decision": "The owner chose Music from your own server and the localized equivalents below. Keep the Jellyfin brand out of App Store subtitles following the macOS 4.1(c) review finding; compatibility is described in the product descriptions.",
-  "copy_updated": "2026-11-21",
+  "subtitle_decision": "Owner decision (2026-12-07): use explicit nominative compatibility ('for Jellyfin' and localized equivalents) in App Store titles — avoiding possessive 'Your Jellyfin...' phrasing — and highlight CarPlay, Offline, TV/Mac and Player in subtitles. Fallback if a reviewer objects under 4.1(c): move 'jellyfin' to Keywords and use 'Ephyrio: Self-Hosted Music'.",
+  "copy_updated": "2026-12-07",
   "launch_price": "Free",
   "future_subscription": "Planned for later; no subscription or Pro features advertised here",
   "category": "Music",
-  "source_checked": "2026-11-15",
+  "source_checked": "2026-12-07",
   "localizations": {
     "en-US": {
-      "subtitle": "Music from your own server",
-      "promotional_text": "Rediscover your own music with a native player for iPhone, iPad, Mac and Apple TV. Connect to your Jellyfin server and press play.",
-      "keywords": "audio,albums,artists,playlists,selfhosted,streaming,queue,player",
-      "description_common": "Bring your Jellyfin music library to a player made for your Apple devices. Browse albums and artists, find a song, revisit favorites and build your listening queue.\n\nConnect to your own server using your existing account. Your music and playlists stay on Jellyfin; the app helps you enjoy and organize them.\n\nRequires access to a compatible Jellyfin server and your own music library. Music and server hosting are not included. This is an independent client, not an official Jellyfin app.",
+      "name": "Ephyrio: Music for Jellyfin",
+      "subtitle": "CarPlay, Offline & TV Player",
+      "promotional_text": "Stream your Jellyfin music library natively on iPhone, iPad, CarPlay, Mac and Apple TV. Direct play FLAC, download offline on iPhone and ask Siri to play.",
+      "keywords": "self,hosted,server,audio,flac,alac,lossless,siri,airplay,nas,homelab,mac,albums,artists,playlists",
+      "description_common": "Ephyrio is a fast, native music player built for your Jellyfin library across iPhone, iPad, Mac and Apple TV — completely free, with no ads and no tracking.\n\nConnect directly to your own Jellyfin server using your password or Quick Connect, over HTTPS or your local network, and enjoy your collection the way an Apple music app should feel.\n\nKEY FEATURES\n• Direct play for FLAC, ALAC, WAV, MP3 and AAC, or configurable transcoding per network (Wi-Fi vs. cellular)\n• Personalized Home shelves: recently played, recently added albums, favorites, your top artists and instant mixes\n• Full Library browsing by albums, artists, songs, playlists, genres and favorites with fast A–Z index and sorting\n• Instant search across tracks, albums, artists and playlists\n• Live editable queue with drag-to-reorder, play next, shuffle, repeat, AirPlay and persistent playback state across launches\n• Two-way sync with Jellyfin for play history, favorites and playlist edits\n\nREQUIREMENTS\nRequires access to a compatible Jellyfin server and your own music library. Music and server hosting are not included. Ephyrio is an independent third-party client and is not an official Jellyfin app.",
       "platform_details": {
-        "iOS": "On iPhone, download songs, albums and playlists for offline listening and take your collection into CarPlay. Use Siri to choose music. iPad is supported too.",
-        "macOS": "Browse a sortable track table, organize the queue with drag and drop and control playback with keyboard shortcuts and Mac media controls.",
-        "tvOS": "Enjoy album artwork, library browsing and playback controls designed for Apple TV and its remote."
+        "iOS": "IPHONE, IPAD & CARPLAY\n• Download songs, albums and playlists on iPhone and iPad for offline listening (with Wi-Fi-only or cellular control)\n• Full Apple CarPlay integration with Home, Library A–Z, Playlists and Search\n• Siri voice control to play artists, albums, songs or playlists hands-free\n• Lock-screen, Control Center and AirPlay controls",
+        "macOS": "DESIGNED FOR MAC\n• Native sidebar workspace with a sortable track table\n• Drag and drop songs into your queue or playlists\n• Keyboard shortcuts, Mac media keys and an expandable queue inspector",
+        "tvOS": "BUILT FOR APPLE TV\n• Big-screen shelves, crisp album artwork and remote-friendly browsing\n• Timeline seeking, queue management and seamless Siri Remote playback controls"
       },
       "screenshot_headlines": [
-        "Your music, within reach",
-        "Find your next song",
-        "Make the queue yours",
-        "Take music offline on iPhone",
-        "Bring your library to CarPlay"
+        "Native Jellyfin Music Player",
+        "CarPlay & Siri Voice Control",
+        "Offline Downloads on iPhone",
+        "iPhone, iPad, Mac & Apple TV",
+        "Full Queue & Now Playing"
+      ]
+    },
+    "en-GB": {
+      "name": "Ephyrio: Music for Jellyfin",
+      "subtitle": "Offline, CarPlay & Mac Player",
+      "promotional_text": "Listen to your Jellyfin music collection natively on iPhone, iPad, CarPlay, Mac and Apple TV. Stream FLAC, save tracks offline on iPhone and use Siri.",
+      "keywords": "self,hosted,server,audio,streaming,download,flac,alac,lossless,siri,nas,library,airplay,homelab,tv",
+      "description_common": "Ephyrio is a fast, native music player built for your Jellyfin library across iPhone, iPad, Mac and Apple TV — completely free, with no ads and no tracking.\n\nConnect directly to your own Jellyfin server using your password or Quick Connect, over HTTPS or your local network, and enjoy your collection the way an Apple music app should feel.\n\nKEY FEATURES\n• Direct play for FLAC, ALAC, WAV, MP3 and AAC, or configurable transcoding per network (Wi-Fi vs. mobile data)\n• Home shelves for recently played, latest albums, favourites, your top artists and instant mixes\n• Full Library browsing by albums, artists, songs, playlists, genres and favourites with fast A–Z index and sorting\n• Instant search across tracks, albums, artists and playlists\n• Live editable queue with drag-to-reorder, play next, shuffle, repeat, AirPlay and persistent playback state\n• Two-way sync with Jellyfin for play history, favourites and playlist edits\n\nREQUIREMENTS\nRequires access to a compatible Jellyfin server and your own music library. Music and server hosting are not included. Ephyrio is an independent third-party client and is not an official Jellyfin app.",
+      "platform_details": {
+        "iOS": "IPHONE, IPAD & CARPLAY\n• Download songs, albums and playlists on iPhone and iPad for offline listening (with Wi-Fi-only or mobile data control)\n• Full Apple CarPlay integration with Home, Library A–Z, Playlists and Search\n• Siri voice control to play artists, albums, songs or playlists hands-free\n• Lock-screen, Control Centre and AirPlay controls",
+        "macOS": "DESIGNED FOR MAC\n• Native sidebar workspace with a sortable track table\n• Drag and drop songs into your queue or playlists\n• Keyboard shortcuts, Mac media keys and an expandable queue inspector",
+        "tvOS": "BUILT FOR APPLE TV\n• Big-screen shelves, crisp album artwork and remote-friendly browsing\n• Timeline seeking, queue management and seamless Siri Remote playback controls"
+      },
+      "screenshot_headlines": [
+        "Native Jellyfin Music Player",
+        "CarPlay & Siri Voice Control",
+        "Offline Downloads on iPhone",
+        "iPhone, iPad, Mac & Apple TV",
+        "Full Queue & Now Playing"
       ]
     },
     "pt-BR": {
-      "subtitle": "Música do seu servidor",
-      "promotional_text": "Redescubra sua música em um player nativo para iPhone, iPad, Mac e Apple TV. Conecte seu servidor Jellyfin e comece a ouvir.",
-      "keywords": "audio,albuns,artistas,playlists,servidor,streaming,fila,reprodutor",
-      "description_common": "Leve sua biblioteca de música do Jellyfin para um player feito para seus dispositivos Apple. Explore álbuns e artistas, encontre uma música, volte aos favoritos e organize sua fila de reprodução.\n\nConecte seu próprio servidor usando a conta que você já tem. Suas músicas e playlists continuam no Jellyfin; o app ajuda você a ouvir e organizar sua coleção.\n\nRequer acesso a um servidor Jellyfin compatível e à sua própria biblioteca de música. Não inclui músicas nem hospedagem de servidor. É um cliente independente, sem vínculo oficial com o Jellyfin.",
+      "name": "Ephyrio: Música para Jellyfin",
+      "subtitle": "CarPlay, Offline e TV Player",
+      "promotional_text": "Ouça sua biblioteca de música do Jellyfin no iPhone, iPad, CarPlay, Mac e Apple TV. FLAC direto, downloads offline no iPhone e controle por Siri.",
+      "keywords": "servidor,audio,flac,alac,lossless,siri,nas,streaming,albuns,artistas,playlists,fila,mac,baixar",
+      "description_common": "O Ephyrio é um player de música nativo feito para a sua biblioteca do Jellyfin no iPhone, iPad, Mac e Apple TV — gratuito, sem anúncios e sem rastreamento.\n\nConecte-se diretamente ao seu próprio servidor Jellyfin com senha ou Quick Connect, por HTTPS ou na rede local, e aproveite sua coleção em uma interface rápida e limpa.\n\nPRINCIPAIS RECURSOS\n• Reprodução direta de FLAC, ALAC, WAV, MP3 e AAC, ou transcodificação configurável por rede (Wi-Fi e dados móveis)\n• Tela Início com tocadas recentemente, álbuns recentes, favoritos, seus artistas e mixes instantâneos\n• Biblioteca completa por álbuns, artistas, músicas, playlists, gêneros e favoritos com índice A–Z e ordenação\n• Busca rápida por músicas, álbuns, artistas e playlists\n• Fila editável com reordenação por arraste, tocar a seguir, aleatório, repetir, AirPlay e retomada de onde parou\n• Sincronização com o Jellyfin para histórico de reprodução, favoritos e edição de playlists\n\nREQUISITOS\nRequer acesso a um servidor Jellyfin compatível e à sua própria biblioteca de música. Não inclui músicas nem hospedagem de servidor. É um cliente independente, sem vínculo oficial com o Jellyfin.",
       "platform_details": {
-        "iOS": "No iPhone, baixe músicas, álbuns e playlists para ouvir offline e leve sua coleção para o CarPlay. Escolha músicas com a Siri. Também compatível com iPad.",
-        "macOS": "Explore uma tabela de músicas com ordenação, organize a fila arrastando itens e controle a reprodução com atalhos de teclado e os controles de mídia do Mac.",
-        "tvOS": "Veja as capas, explore sua biblioteca e controle a reprodução em uma interface feita para a Apple TV e seu controle remoto."
+        "iOS": "IPHONE, IPAD E CARPLAY\n• Baixe músicas, álbuns e playlists no iPhone e iPad para ouvir offline (com controle de download via dados móveis)\n• Integração completa com Apple CarPlay: Início, Biblioteca A–Z, Playlists e Busca\n• Controle por voz com a Siri para tocar artistas, álbuns, músicas ou playlists\n• Controles na tela bloqueada, Central de Controle e AirPlay",
+        "macOS": "FEITO PARA MAC\n• Barra lateral nativa com tabela de músicas ordenável\n• Arraste músicas para organizar a fila ou adicionar a playlists\n• Atalhos de teclado, teclas de mídia do Mac e painel de fila expansível",
+        "tvOS": "FEITO PARA APPLE TV\n• Estantes em tela grande, capas em destaque e navegação pelo controle remoto\n• Avanço na linha do tempo, fila de reprodução e controle fluido com o Siri Remote"
       },
       "screenshot_headlines": [
-        "Sua música sempre por perto",
-        "Encontre sua próxima música",
-        "Organize a fila do seu jeito",
-        "Ouça offline no iPhone",
-        "Sua biblioteca no CarPlay"
+        "Player Nativo para Jellyfin",
+        "CarPlay e Controle por Siri",
+        "Ouça Offline no iPhone",
+        "iPhone, iPad, Mac e Apple TV",
+        "Fila Completa e Reprodução"
       ]
     },
     "es-ES": {
-      "subtitle": "Música de tu propio servidor",
-      "promotional_text": "Redescubre tu música con un reproductor nativo para iPhone, iPad, Mac y Apple TV. Conecta tu servidor Jellyfin y empieza a escuchar.",
-      "keywords": "audio,albumes,artistas,listas,servidor,streaming,cola,reproductor",
-      "description_common": "Disfruta de tu biblioteca musical de Jellyfin con un reproductor diseñado para tus dispositivos Apple. Explora álbumes y artistas, encuentra una canción, vuelve a tus favoritos y organiza tu cola de reproducción.\n\nConecta tu propio servidor con tu cuenta habitual. Tu música y tus listas permanecen en Jellyfin; la app te ayuda a escuchar y organizar tu colección.\n\nRequiere acceso a un servidor Jellyfin compatible y a tu propia biblioteca musical. No incluye música ni alojamiento de servidor. Es un cliente independiente, no una app oficial de Jellyfin.",
+      "name": "Ephyrio: Música para Jellyfin",
+      "subtitle": "CarPlay, Offline y TV Player",
+      "promotional_text": "Escucha tu biblioteca musical de Jellyfin en iPhone, iPad, CarPlay, Mac y Apple TV. FLAC directo, descargas sin conexión en iPhone y control con Siri.",
+      "keywords": "servidor,audio,flac,lossless,siri,nas,streaming,albumes,artistas,listas,cola,reproductor,mac,airplay",
+      "description_common": "Ephyrio es un reproductor de música nativo diseñado para tu biblioteca de Jellyfin en iPhone, iPad, Mac y Apple TV: gratuito, sin anuncios y sin rastreo.\n\nConéctate directamente a tu propio servidor Jellyfin con contraseña o Quick Connect, por HTTPS o en tu red local, y disfruta de tu colección con una experiencia fluida.\n\nFUNCIONES PRINCIPALES\n• Reproducción directa de FLAC, ALAC, WAV, MP3 y AAC, o transcodificación configurable según la red (Wi-Fi o datos móviles)\n• Pantalla de Inicio con escuchadas recientemente, últimos álbumes, favoritos, tus artistas y mezclas instantáneas\n• Biblioteca completa por álbumes, artistas, canciones, listas, géneros y favoritos con índice A–Z y ordenación\n• Búsqueda rápida de canciones, álbumes, artistas y listas\n• Cola editable con arrastrar para reordenar, reproducir a continuación, aleatorio, repetir, AirPlay y estado guardado\n• Sincronización con Jellyfin para historial, favoritos y edición de listas\n\nREQUISITOS\nRequiere acceso a un servidor Jellyfin compatible y a tu propia biblioteca musical. No incluye música ni alojamiento de servidor. Es un cliente independiente, no una app oficial de Jellyfin.",
       "platform_details": {
-        "iOS": "En el iPhone, descarga canciones, álbumes y listas para escuchar sin conexión y lleva tu colección a CarPlay. Elige música con Siri. También compatible con iPad.",
-        "macOS": "Explora una tabla de canciones ordenable, organiza la cola arrastrando elementos y controla la reproducción con atajos de teclado y los controles multimedia del Mac.",
-        "tvOS": "Disfruta de las carátulas, explora tu biblioteca y controla la reproducción con una interfaz diseñada para Apple TV y su mando."
+        "iOS": "IPHONE, IPAD Y CARPLAY\n• Descarga canciones, álbumes y listas en iPhone y iPad para escuchar sin conexión (con control de datos móviles)\n• Integración completa con Apple CarPlay: Inicio, Biblioteca A–Z, Listas y Búsqueda\n• Control por voz con Siri para reproducir artistas, álbumes, canciones o listas\n• Controles en la pantalla bloqueada, Centro de Control y AirPlay",
+        "macOS": "DISEÑADO PARA MAC\n• Barra lateral nativa con tabla de canciones ordenable\n• Arrastra y suelta canciones en la cola o en tus listas\n• Atajos de teclado, teclas multimedia del Mac e inspector de cola",
+        "tvOS": "DISEÑADO PARA APPLE TV\n• Estanterías en pantalla grande, carátulas nítidas y navegación con el mando\n• Búsqueda en la línea de tiempo, gestión de cola y control con Siri Remote"
       },
       "screenshot_headlines": [
-        "Tu música, siempre a mano",
-        "Encuentra tu próxima canción",
-        "Organiza tu cola",
-        "Escucha sin conexión en iPhone",
-        "Tu biblioteca en CarPlay"
+        "Reproductor Nativo Jellyfin",
+        "CarPlay y Control con Siri",
+        "Escucha Offline en iPhone",
+        "iPhone, iPad, Mac y Apple TV",
+        "Cola y Reproducción en Vivo"
+      ]
+    },
+    "es-MX": {
+      "name": "Ephyrio: Música para Jellyfin",
+      "subtitle": "Reproductor CarPlay y Offline",
+      "promotional_text": "Lleva tu música de Jellyfin a iPhone, iPad, CarPlay, Mac y Apple TV. Reproduce FLAC directo, descarga sin conexión en iPhone y usa Siri.",
+      "keywords": "music,player,streaming,mp3,wav,download,library,quickconnect,appletv,queue,flac,audio,siri,nas,mac",
+      "description_common": "Ephyrio es un reproductor de música nativo hecho para tu biblioteca de Jellyfin en iPhone, iPad, Mac y Apple TV: gratis, sin anuncios y sin rastreo.\n\nConéctate directamente a tu propio servidor Jellyfin con tu contraseña o Quick Connect, por HTTPS o en red local, y disfruta toda tu colección.\n\nFUNCIONES PRINCIPALES\n• Reproducción directa de FLAC, ALAC, WAV, MP3 y AAC, o transcodificación ajustable para Wi-Fi y datos celulares\n• Inicio con reproducidas recientemente, álbumes recientes, favoritos, tus artistas y mezclas instantáneas\n• Biblioteca completa por álbumes, artistas, canciones, playlists, géneros y favoritos con índice A–Z\n• Búsqueda instantánea en canciones, álbumes, artistas y playlists\n• Cola editable para reordenar, reproducir siguiente, aleatorio, repetir, AirPlay y reanudación exacta\n• Sincronización con Jellyfin para historial de reproducción, favoritos y playlists\n\nREQUISITOS\nRequiere acceso a un servidor Jellyfin compatible y a tu propia biblioteca musical. No incluye música ni alojamiento de servidor. Es un cliente independiente, no una app oficial de Jellyfin.",
+      "platform_details": {
+        "iOS": "IPHONE, IPAD Y CARPLAY\n• Descarga canciones, álbumes y playlists en iPhone y iPad para escuchar sin conexión\n• Soporte completo de Apple CarPlay con Inicio, Biblioteca A–Z, Playlists y Búsqueda\n• Control por voz con Siri para poner artistas, álbumes, canciones o playlists\n• Controles en pantalla bloqueada, Centro de Control y AirPlay",
+        "macOS": "HECHO PARA MAC\n• Barra lateral nativa con tabla de canciones ordenable\n• Arrastra y suelta canciones a la cola o a tus playlists\n• Atajos de teclado, controles multimedia del Mac y panel de cola",
+        "tvOS": "HECHO PARA APPLE TV\n• Interfaz para pantalla grande con carátulas y navegación pensada para el control remoto\n• Avance en la línea de tiempo, cola de reproducción y control con Siri Remote"
+      },
+      "screenshot_headlines": [
+        "Reproductor Nativo Jellyfin",
+        "CarPlay y Control con Siri",
+        "Descargas Offline en iPhone",
+        "iPhone, iPad, Mac y Apple TV",
+        "Cola y Reproducción en Vivo"
       ]
     },
     "de-DE": {
-      "subtitle": "Musik vom eigenen Server",
-      "promotional_text": "Entdecke deine Musik neu: mit einem nativen Player für iPhone, iPad, Mac und Apple TV. Verbinde deinen Jellyfin-Server und höre los.",
-      "keywords": "audio,alben,interpreten,wiedergabelisten,server,streaming,warteschlange,player",
-      "description_common": "Genieße deine Jellyfin-Musikbibliothek mit einem Player für deine Apple-Geräte. Entdecke Alben und Interpreten, finde einen Song, höre deine Favoriten und gestalte deine Wiedergabewarteschlange.\n\nVerbinde deinen eigenen Server mit deinem bestehenden Konto. Deine Musik und Wiedergabelisten bleiben auf Jellyfin; die App hilft dir beim Hören und Organisieren.\n\nErfordert Zugriff auf einen kompatiblen Jellyfin-Server und deine eigene Musikbibliothek. Musik und Serverhosting sind nicht enthalten. Dies ist ein unabhängiger Client, keine offizielle Jellyfin-App.",
+      "name": "Ephyrio: Musik für Jellyfin",
+      "subtitle": "CarPlay, Offline & TV Player",
+      "promotional_text": "Spiele deine Jellyfin-Musikbibliothek nativ auf iPhone, iPad, CarPlay, Mac und Apple TV. FLAC-Direct-Play, Offline-Downloads auf dem iPhone und Siri.",
+      "keywords": "server,audio,flac,lossless,siri,nas,homelab,streaming,alben,interpreten,playlists,mac,airplay,mp3",
+      "description_common": "Ephyrio ist ein schneller, nativer Musikplayer für deine Jellyfin-Bibliothek auf iPhone, iPad, Mac und Apple TV — kostenlos, werbefrei und ohne Tracking.\n\nVerbinde dich direkt mit deinem eigenen Jellyfin-Server per Passwort oder Quick Connect, über HTTPS oder im lokalen Netzwerk, und genieße deine Sammlung.\n\nFUNKTIONEN\n• Direct Play für FLAC, ALAC, WAV, MP3 und AAC sowie konfigurierbare Transkodierung für WLAN und Mobilfunk\n• Startseite mit zuletzt gespielt, neuen Alben, Favoriten, deinen Top-Interpreten und Sofort-Mixes\n• Vollständige Bibliothek nach Alben, Interpreten, Songs, Wiedergabelisten, Genres und Favoriten mit A–Z-Index\n• Sofortsuche nach Songs, Alben, Interpreten und Wiedergabelisten\n• Bearbeitbare Warteschlange mit Drag-and-drop, Als Nächstes, Zufallswiedergabe, Wiederholen und AirPlay\n• Synchronisation mit Jellyfin für Wiedergabeverlauf, Favoriten und Wiedergabelisten\n\nVORAUSSETZUNGEN\nErfordert Zugriff auf einen kompatiblen Jellyfin-Server und deine eigene Musikbibliothek. Musik und Serverhosting sind nicht enthalten. Ephyrio ist ein unabhängiger Client und keine offizielle Jellyfin-App.",
       "platform_details": {
-        "iOS": "Lade auf dem iPhone Songs, Alben und Wiedergabelisten zum Offlinehören herunter und nutze deine Sammlung mit CarPlay. Wähle Musik mit Siri. Unterstützt auch das iPad.",
-        "macOS": "Durchsuche eine sortierbare Songtabelle, ordne die Warteschlange per Drag-and-drop und steuere die Wiedergabe mit Tastenkürzeln und den Mediensteuerungen des Mac.",
-        "tvOS": "Erlebe Albumcover, deine Bibliothek und die Wiedergabesteuerung in einer Oberfläche für Apple TV und seine Fernbedienung."
+        "iOS": "IPHONE, IPAD & CARPLAY\n• Lade Songs, Alben und Wiedergabelisten auf iPhone und iPad für die Offline-Wiedergabe herunter\n• Volle Apple-CarPlay-Unterstützung mit Start, Bibliothek A–Z, Playlists und Suche\n• Siri-Sprachsteuerung für Interpreten, Alben, Songs und Wiedergabelisten\n• Sperrbildschirm-, Kontrollzentrum- und AirPlay-Steuerung",
+        "macOS": "FÜR DEN MAC GEMACHT\n• Native Seitenleiste mit sortierbarer Songtabelle\n• Songs per Drag-and-drop in die Warteschlange oder Playlists ziehen\n• Tastenkürzel, Mac-Medientasten und erweiterbare Warteschlangen-Ansicht",
+        "tvOS": "FÜR APPLE TV GEMACHT\n• Übersichtliche Regale, scharfe Albumcover und Navigation für die Fernbedienung\n• Timeline-Spulen, Warteschlange und Steuerung mit der Siri Remote"
       },
       "screenshot_headlines": [
-        "Deine Musik, direkt zur Hand",
-        "Finde deinen nächsten Song",
-        "Deine eigene Warteschlange",
+        "Nativer Jellyfin-Musikplayer",
+        "CarPlay & Siri-Sprachsteuerung",
         "Offline hören auf dem iPhone",
-        "Deine Bibliothek in CarPlay"
+        "iPhone, iPad, Mac & Apple TV",
+        "Warteschlange & Wiedergabe"
       ]
     },
     "fr-FR": {
-      "subtitle": "Musique de votre serveur",
-      "promotional_text": "Redécouvrez votre musique avec un lecteur natif pour iPhone, iPad, Mac et Apple TV. Connectez votre serveur Jellyfin et lancez la lecture.",
-      "keywords": "audio,albums,artistes,playlists,serveur,streaming,file,lecteur",
-      "description_common": "Profitez de votre bibliothèque musicale Jellyfin avec un lecteur conçu pour vos appareils Apple. Parcourez albums et artistes, trouvez un morceau, retrouvez vos favoris et composez votre file de lecture.\n\nConnectez votre propre serveur avec votre compte habituel. Votre musique et vos playlists restent sur Jellyfin ; l’app vous aide à écouter et à organiser votre collection.\n\nNécessite un accès à un serveur Jellyfin compatible et à votre propre bibliothèque musicale. Musique et hébergement du serveur non inclus. Il s’agit d’un client indépendant, pas d’une app officielle Jellyfin.",
+      "name": "Ephyrio: Musique pour Jellyfin",
+      "subtitle": "Lecteur CarPlay, Offline & TV",
+      "promotional_text": "Écoutez votre bibliothèque musicale Jellyfin sur iPhone, iPad, CarPlay, Mac et Apple TV. Lecture FLAC directe, hors ligne sur iPhone et Siri.",
+      "keywords": "serveur,audio,flac,lossless,siri,nas,streaming,albums,artistes,playlists,file,mac,airplay,hors,ligne",
+      "description_common": "Ephyrio est un lecteur de musique natif conçu pour votre bibliothèque Jellyfin sur iPhone, iPad, Mac et Apple TV — gratuit, sans publicité et sans suivi.\n\nConnectez-vous directement à votre propre serveur Jellyfin par mot de passe ou Quick Connect, en HTTPS ou sur votre réseau local, et profitez de votre collection.\n\nFONCTIONNALITÉS\n• Lecture directe FLAC, ALAC, WAV, MP3 et AAC, ou transcodage réglable selon le réseau (Wi-Fi ou cellulaire)\n• Accueil personnalisé : écoutés récemment, derniers albums, favoris, vos artistes et mix instantanés\n• Bibliothèque complète par albums, artistes, morceaux, playlists, genres et favoris avec index A–Z\n• Recherche instantanée de morceaux, albums, artistes et playlists\n• File de lecture modifiable par glisser-déposer, lecture suivante, aléatoire, répétition et AirPlay\n• Synchronisation avec Jellyfin pour l’historique, les favoris et les playlists\n\nPRÉREQUIS\nNécessite un accès à un serveur Jellyfin compatible et à votre propre bibliothèque musicale. Musique et hébergement du serveur non inclus. Client indépendant, non officiel.",
       "platform_details": {
-        "iOS": "Sur iPhone, téléchargez morceaux, albums et playlists pour les écouter hors ligne et retrouvez votre collection dans CarPlay. Choisissez votre musique avec Siri. Compatible aussi avec iPad.",
-        "macOS": "Parcourez un tableau de morceaux triable, organisez la file par glisser-déposer et contrôlez la lecture avec les raccourcis clavier et les commandes multimédias du Mac.",
-        "tvOS": "Profitez des pochettes, explorez votre bibliothèque et contrôlez la lecture dans une interface pensée pour Apple TV et sa télécommande."
+        "iOS": "IPHONE, IPAD & CARPLAY\n• Téléchargez morceaux, albums et playlists sur iPhone et iPad pour l’écoute hors ligne\n• Intégration Apple CarPlay complète : Accueil, Bibliothèque A–Z, Playlists et Recherche\n• Contrôle vocal Siri pour lancer artistes, albums, morceaux ou playlists\n• Commandes sur l’écran verrouillé, le Centre de contrôle et AirPlay",
+        "macOS": "CONÇU POUR MAC\n• Barre latérale native et tableau de morceaux triable\n• Glissez-déposez des morceaux dans la file de lecture ou vos playlists\n• Raccourcis clavier, touches multimédias Mac et panneau de file dédié",
+        "tvOS": "CONÇU POUR APPLE TV\n• Interface grand écran avec pochettes et navigation adaptée à la télécommande\n• Défilement de la timeline, file de lecture et contrôle Siri Remote"
       },
       "screenshot_headlines": [
-        "Votre musique à portée de main",
-        "Trouvez votre prochain morceau",
-        "Composez votre file de lecture",
-        "Écoutez hors ligne sur iPhone",
-        "Votre bibliothèque dans CarPlay"
+        "Lecteur Natif pour Jellyfin",
+        "CarPlay et Contrôle Vocal Siri",
+        "Écoute Hors Ligne sur iPhone",
+        "iPhone, iPad, Mac et Apple TV",
+        "File et Lecture en Cours"
       ]
     },
     "it": {
-      "subtitle": "Musica dal tuo server",
-      "promotional_text": "Riscopri la tua musica con un lettore nativo per iPhone, iPad, Mac e Apple TV. Collega il tuo server Jellyfin e inizia ad ascoltare.",
-      "keywords": "audio,album,artisti,playlist,server,streaming,coda,lettore",
-      "description_common": "Ascolta la tua libreria musicale Jellyfin con un lettore pensato per i tuoi dispositivi Apple. Esplora album e artisti, trova un brano, ritrova i preferiti e organizza la coda di riproduzione.\n\nCollega il tuo server con l’account che usi già. La musica e le playlist rimangono su Jellyfin; l’app ti aiuta ad ascoltare e organizzare la tua raccolta.\n\nRichiede l’accesso a un server Jellyfin compatibile e alla tua libreria musicale. Musica e hosting del server non inclusi. È un client indipendente, non un’app ufficiale Jellyfin.",
+      "name": "Ephyrio: Musica per Jellyfin",
+      "subtitle": "Player CarPlay, Offline e TV",
+      "promotional_text": "Ascolta la tua libreria musicale Jellyfin su iPhone, iPad, CarPlay, Mac e Apple TV. Riproduzione diretta FLAC, offline su iPhone e controllo Siri.",
+      "keywords": "server,audio,flac,alac,lossless,siri,nas,streaming,album,artisti,playlist,coda,lettore,mac,airplay",
+      "description_common": "Ephyrio è un lettore musicale nativo creato per la tua libreria Jellyfin su iPhone, iPad, Mac e Apple TV — gratuito, senza pubblicità e senza tracciamento.\n\nCollega direttamente il tuo server Jellyfin con password o Quick Connect, via HTTPS o in rete locale, e goditi la tua raccolta in un’interfaccia fluida.\n\nFUNZIONI PRINCIPALI\n• Riproduzione diretta di FLAC, ALAC, WAV, MP3 e AAC, oppure transcodifica configurabile per Wi-Fi e rete cellulare\n• Home con ascoltati di recente, ultimi album, preferiti, i tuoi artisti e mix istantanei\n• Libreria completa per album, artisti, brani, playlist, generi e preferiti con indice A–Z e ordinamento\n• Ricerca istantanea di brani, album, artisti e playlist\n• Coda modificabile con trascinamento, riproduci successivo, casuale, ripeti, AirPlay e ripresa della riproduzione\n• Sincronizzazione con Jellyfin per cronologia, preferiti e playlist\n\nREQUISITI\nRichiede l’accesso a un server Jellyfin compatibile e alla tua libreria musicale. Musica e hosting del server non inclusi. È un client indipendente, non un’app ufficiale Jellyfin.",
       "platform_details": {
-        "iOS": "Su iPhone, scarica brani, album e playlist per ascoltarli offline e porta la tua raccolta su CarPlay. Scegli la musica con Siri. Compatibile anche con iPad.",
-        "macOS": "Esplora una tabella di brani ordinabile, organizza la coda trascinando gli elementi e controlla la riproduzione con le scorciatoie da tastiera e i controlli multimediali del Mac.",
-        "tvOS": "Scopri le copertine, esplora la libreria e controlla la riproduzione con un’interfaccia progettata per Apple TV e il suo telecomando."
+        "iOS": "IPHONE, IPAD E CARPLAY\n• Scarica brani, album e playlist su iPhone e iPad per ascoltarli offline\n• Integrazione completa con Apple CarPlay: Home, Libreria A–Z, Playlist e Ricerca\n• Controllo vocale Siri per riprodurre artisti, album, brani o playlist\n• Controlli da schermata di blocco, Centro di Controllo e AirPlay",
+        "macOS": "PENSATO PER MAC\n• Barra laterale nativa con tabella di brani ordinabile\n• Trascina i brani nella coda o nelle playlist\n• Scorciatoie da tastiera, tasti multimediali del Mac e pannello coda",
+        "tvOS": "PENSATO PER APPLE TV\n• Scaffali su grande schermo, copertine nitide e navigazione per il telecomando\n• Scorrimento nella timeline, coda e controllo con Siri Remote"
       },
       "screenshot_headlines": [
-        "La tua musica a portata di mano",
-        "Trova il tuo prossimo brano",
-        "Organizza la tua coda",
-        "Ascolta offline su iPhone",
-        "La tua libreria su CarPlay"
+        "Lettore Nativo per Jellyfin",
+        "CarPlay e Controllo Vocale Siri",
+        "Ascolta Offline su iPhone",
+        "iPhone, iPad, Mac e Apple TV",
+        "Coda e Riproduzione Live"
+      ]
+    },
+    "no": {
+      "name": "Ephyrio: Musikk for Jellyfin",
+      "subtitle": "CarPlay, Offline & TV-Spiller",
+      "promotional_text": "Spill musikksamlingen din fra Jellyfin på iPhone, iPad, CarPlay, Mac og Apple TV. Direkte FLAC-avspilling, offline på iPhone og Siri-styring.",
+      "keywords": "server,music,audio,player,flac,lossless,siri,nas,homelab,streaming,album,artister,mac,airplay,mp3",
+      "description_common": "Ephyrio er en rask, nativ musikkspiller laget for Jellyfin-biblioteket ditt på iPhone, iPad, Mac og Apple TV — helt gratis, uten reklame og uten sporing.\n\nKoble direkte til din egen Jellyfin-server med passord eller Quick Connect, over HTTPS eller lokalt nettverk, og nyt samlingen din i en ren Apple-opplevelse.\n\nHOVEDFUNKSJONER\n• Direkte avspilling av FLAC, ALAC, WAV, MP3 og AAC, eller tilpassbar transkoding for Wi-Fi og mobildata\n• Hjem-visning med nylig spilt, nye album, favoritter, dine toppartister og øyeblikkelige mikser\n• Fullt bibliotek sortert etter album, artister, sanger, spillelister, sjangre og favoritter med A–Å-indeks\n• Lynrask søkefunksjon på tvers av låter, album, artister og spillelister\n• Redigerbar avspillingskø med dra-og-slipp, spill neste, tilfeldig, gjenta, AirPlay og lagret avspillingsposisjon\n• Toveis synkronisering med Jellyfin for historikk, favoritter og spillelister\n\nKRAV\nKrever tilgang til en kompatibel Jellyfin-server og ditt eget musikkbibliotek. Musikk og serverhosting følger ikke med. Ephyrio er en uavhengig tredjepartsklient og ikke en offisiell Jellyfin-app. App-grensesnittet er på engelsk (samt portugisisk, spansk, tysk, fransk og italiensk).",
+      "platform_details": {
+        "iOS": "IPHONE, IPAD OG CARPLAY\n• Last ned sanger, album og spillelister på iPhone og iPad for offline-lytting\n• Full Apple CarPlay-støtte med Hjem, Bibliotek, Spillelister og Søk\n• Siri-stemmestyring for å spille artister, album, sanger eller spillelister\n• Kontroller på låseskjerm, Kontrollsenter og AirPlay",
+        "macOS": "LAGET FOR MAC\n• Nativt sidepanel med sorterbar låttabell\n• Dra og slipp sanger inn i køen eller spillelister\n• Hurtigtaster, Mac-medietaster og utvidbar køvisning",
+        "tvOS": "LAGET FOR APPLE TV\n• Stor skjerm med albumcover og fjernkontrollvennlig navigasjon\n• Spoling på tidslinjen, køstyring og Siri Remote-støtte"
+      },
+      "screenshot_headlines": [
+        "Native Jellyfin Music Player",
+        "CarPlay & Siri Voice Control",
+        "Offline Downloads on iPhone",
+        "iPhone, iPad, Mac & Apple TV",
+        "Full Queue & Now Playing"
       ]
     }
   },
   "bundle_identifier": "com.gigliodev.ephyrio",
   "app_store_id": "6835109205",
-  "version": "1.0",
+  "version": "1.0.2",
   "support_url": "https://lukegskw.github.io/vouchpass-frontend/support",
   "privacy_policy_url": "https://lukegskw.github.io/vouchpass-frontend/privacy-ephyrio"
 }

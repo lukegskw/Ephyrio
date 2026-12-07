@@ -8,6 +8,8 @@ public enum AudioSessionEvent: Sendable, Equatable {
     case interruptionEnded(shouldResume: Bool)
     /// The output we were using went away (headphones unplugged, Bluetooth or CarPlay disconnected).
     case outputDeviceLost
+    /// The system audio daemon restarted; categories and player render pipelines must be rebuilt.
+    case mediaServicesReset
 }
 
 /// The platform audio session under `PlayerEngine`, so audio policy is separate from playback logic and testable.
@@ -17,6 +19,13 @@ public protocol AudioSessionController: AnyObject {
     var onEvent: (@MainActor (AudioSessionEvent) -> Void)? { get set }
     /// Claims the audio session for music playback. Call before playing; safe to call repeatedly.
     func activate()
+    /// Claims the audio session, optionally forcing an inactive-to-active transition when starting or resuming
+    /// playback so CarPlay head units reliably switch away from native FM/DAB radio.
+    func activate(forceReclaim: Bool)
     /// Gives the audio back to other apps (so a paused podcast can resume). Call when playback ends.
     func deactivate()
+}
+
+public extension AudioSessionController {
+    func activate(forceReclaim: Bool) { activate() }
 }
