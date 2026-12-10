@@ -23,6 +23,38 @@ struct TVMediaLabel: View {
     }
 }
 
+/// Square radio-badged label for "Made for You" mixes so they stand apart from artist profiles.
+private struct TVMixLabel: View {
+    let artist: Artist
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ArtworkView(image: artist.image, cornerRadius: 14, placeholderSymbol: "waveform")
+                .frame(width: 220, height: 220)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(10)
+                        .background(Theme.ink2.opacity(0.92), in: Circle())
+                        .overlay { Circle().strokeBorder(Theme.line, lineWidth: 1) }
+                        .padding(12)
+                        .accessibilityHidden(true)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(isFocused ? Theme.accent : .clear, lineWidth: 4)
+                }
+            Text(L10n.text("\(artist.name) Mix"))
+                .font(.headline)
+                .foregroundStyle(isFocused ? Theme.accent : Theme.text)
+                .lineLimit(1)
+            Text(L10n.text("\(artist.name) & similar")).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+        }.frame(width: 220, height: 340, alignment: .topLeading).padding(12)
+    }
+}
+
 struct TVMediaLink: View {
     let entry: LibraryEntry
     let request: (PlaybackRequest) -> Void
@@ -101,7 +133,7 @@ struct TVHomeView: View {
                             ScrollView(.horizontal) {
                                 LazyHStack(spacing: 36) {
                                     ForEach(feed.mixes) { artist in
-                                        Button { request(.artistMix(artist)) } label: { TVMediaLabel(entry: .artist(artist)) }
+                                        Button { request(.artistMix(artist)) } label: { TVMixLabel(artist: artist) }
                                             .buttonStyle(.card)
                                     }
                                 }.padding(.horizontal, 70).padding(.vertical, 24)

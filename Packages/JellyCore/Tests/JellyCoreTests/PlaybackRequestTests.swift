@@ -105,6 +105,31 @@ import Testing
         #expect(player.queue.map(\.id) == ["own", "other", "last"])
     }
 
+    @Test func blendArtistMixInterleavesFeaturedArtistTracksWithoutDuplicatesAndFallsBack() {
+        let own = (1...3).map { Track(id: "own-\($0)", title: "Own \($0)", artistName: "Artist") }
+        let mix = [Track(id: "own-2", title: "Dup", artistName: "Artist")]
+            + (1...5).map { Track(id: "mix-\($0)", title: "Mix \($0)", artistName: "Other") }
+        let blended = PlaybackRequest.blendArtistMix(own: own, mix: mix)
+        #expect(blended.map(\.id) == ["own-1", "mix-1", "mix-2", "own-2", "mix-3", "mix-4", "own-3", "mix-5"])
+
+        #expect(PlaybackRequest.blendArtistMix(own: [], mix: mix).map(\.id) == ["own-2", "mix-1", "mix-2", "mix-3", "mix-4", "mix-5"])
+        #expect(PlaybackRequest.blendArtistMix(own: own, mix: []).map(\.id) == ["own-1", "own-2", "own-3"])
+    }
+
+    @Test func artistMixBlendsMultipleOwnTracksAcrossTheQueue() async throws {
+        let library = library("dispatch-blended-mix.test") { request in
+            let ids = request.url!.path.contains("InstantMix")
+                ? ["sim-1", "own-1", "sim-2", "sim-3", "sim-4"]
+                : ["own-1", "own-2"]
+            let items = ids.map { ["Id": $0, "Name": $0, "Type": "Audio"] }
+            return (httpResponse(request.url), try JSONSerialization.data(withJSONObject: ["Items": items]))
+        }
+        let player = player()
+        _ = try await PlaybackRequest.artistMix(Artist(id: "artist", name: "Artist"))
+            .perform(on: player, using: library, isCurrent: { true })
+        #expect(player.queue.map(\.id) == ["own-1", "sim-1", "sim-2", "own-2", "sim-3", "sim-4"])
+    }
+
     @Test func anArtistTapPlaysTheirMostPlayedSongsAndReplacesTheQueue() async throws {
         let requests = RequestRecorder()
         let library = library("dispatch-artist.test") { request in

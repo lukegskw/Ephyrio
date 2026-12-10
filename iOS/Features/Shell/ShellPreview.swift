@@ -5,11 +5,12 @@ import JellyCore
 /// Local, silent fixtures for previews and opt-in UI tests. Never signs in or creates AppEnvironment.
 struct ShellPreview: View {
     @State private var player: PlayerEngine
+    @State private var autoplay: AutoplayService?
     @State private var home: HomeModel
     @State private var library: LibraryModel
     @State private var search: SearchModel
     @State private var editor = PlaylistPreviewData.editor()
-    @State private var streaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
+    @State private var streaming: StreamingSettingsModel
     @State private var cacheBytes = 38_000_000
     @State private var signedOut = false
     @State private var downloads = DownloadManager(
@@ -20,7 +21,17 @@ struct ShellPreview: View {
     }
 
     init(queued: Bool) {
-        _player = State(initialValue: Self.player(queued: queued))
+        let streaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
+        let player = Self.player(queued: queued)
+        _streaming = State(initialValue: streaming)
+        _player = State(initialValue: player)
+        if ProcessInfo.processInfo.arguments.contains("--autoplay-fixture") {
+            _autoplay = State(initialValue: AutoplayService(engine: player, isEnabled: { streaming.autoplay }) { seed in
+                ComponentPreviewData.tracks.filter { $0.id != seed.id }
+            })
+        } else {
+            _autoplay = State(initialValue: nil)
+        }
         _home = State(initialValue: HomePreviewData.model())
         _library = State(initialValue: LibraryPreviewData.model())
         _search = State(initialValue: SearchPreviewData.model())
@@ -54,9 +65,9 @@ struct ShellPreview: View {
                 case .playlist(let playlist): player.play(try await DetailPreviewData.provider.playlistTracks(playlist))
                 case .artist(let artist): player.play(try await DetailPreviewData.provider.artistContent(artist).topTracks)
                 case .artistMix(let artist):
-                    // Like the real one: the artist's own song first, then the mix.
-                    let own = try await DetailPreviewData.provider.artistContent(artist).topTracks.first
-                    player.play((own.map { [$0] } ?? []) + [ComponentPreviewData.tracks[1], ComponentPreviewData.tracks[0]])
+                    // Like the real one: the artist's own song first, interleaved with similar tracks.
+                    let own = try await DetailPreviewData.provider.artistContent(artist).topTracks
+                    player.play(PlaybackRequest.blendArtistMix(own: own, mix: [ComponentPreviewData.tracks[1], ComponentPreviewData.tracks[0]]))
                 case .artistRadio(_, let first): player.play([first, ComponentPreviewData.tracks[1]])
                 case .tracks(let songs, let index, let shuffled):
                     player.play(songs, startingAt: shuffled ? nil : index, shuffled: shuffled)

@@ -64,6 +64,15 @@ struct MacSettingsView: View {
                                 Text(L10n.text("Changes apply to the next song that starts."))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section(L10n.text("Playback")) {
+                Toggle(L10n.text("Autoplay"), isOn: Binding(
+                    get: { streaming.autoplay },
+                    set: { streaming.setAutoplay($0) }
+                ))
+                .accessibilityIdentifier("mac.settings.autoplay")
+                Text(L10n.text("Keep playing similar songs from your library when your queue ends."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let sync = librarySync, let synchronize {
                 Section(L10n.text("Library sync")) {
                     if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }

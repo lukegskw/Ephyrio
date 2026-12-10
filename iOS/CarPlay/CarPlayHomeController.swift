@@ -238,13 +238,25 @@ final class CarPlayHomeController {
         let placeholder = Self.placeholder()
         let row: CPListImageRowItem
         if #available(iOS 26.0, *) {
-            row = CPListImageRowItem(text: title, cardElements: shelf.items.map {
-                CPListImageRowItemCardElement(image: placeholder, showsImageFullHeight: false,
-                                             title: $0.title, subtitle: nil, tintColor: nil)
+            row = CPListImageRowItem(text: title, cardElements: shelf.items.map { item in
+                let elementTitle: String
+                let elementSubtitle: String?
+                if case .mix(let artist) = item {
+                    elementTitle = L10n.text("\(artist.name) Mix")
+                    elementSubtitle = L10n.text("\(artist.name) & similar")
+                } else {
+                    elementTitle = item.title
+                    elementSubtitle = nil
+                }
+                return CPListImageRowItemCardElement(image: placeholder, showsImageFullHeight: false,
+                                                     title: elementTitle, subtitle: elementSubtitle, tintColor: nil)
             }, allowsMultipleLines: false)
         } else {
             row = CPListImageRowItem(text: title, images: shelf.items.map { _ in placeholder },
-                                    imageTitles: shelf.items.map(\.title))
+                                    imageTitles: shelf.items.map { item in
+                                        if case .mix(let artist) = item { return L10n.text("\(artist.name) Mix") }
+                                        return item.title
+                                    })
         }
         let lifetime = generation
         let entries = shelf.items

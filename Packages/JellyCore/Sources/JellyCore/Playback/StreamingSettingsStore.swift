@@ -50,11 +50,18 @@ public final class StreamingSettingsModel {
         self.settings = store.load()
     }
 
+    public var autoplay: Bool { settings.autoplay }
+
     public func setQuality(_ quality: StreamQuality, for network: NetworkKind) {
         switch network {
         case .wifi: settings.wifi = quality
         case .cellular: settings.cellular = quality
         }
+        store.save(settings)
+    }
+
+    public func setAutoplay(_ enabled: Bool) {
+        settings.autoplay = enabled
         store.save(settings)
     }
 

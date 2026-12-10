@@ -121,6 +121,31 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["miniPlayer.title"].wait(for: \.label, toEqual: "Low Tide", timeout: 3))
     }
 
+    func testAutoplayContinuesAfterPlayingARecentlyPlayedSong() {
+        let app = launchShell(empty: true, extra: ["--autoplay-fixture"])
+        tapHomeCard("home.recent.low-tide", in: app)
+        let title = app.staticTexts["miniPlayer.title"]
+        let next = app.buttons["miniPlayer.next"]
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Low Tide", timeout: 3))
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: 3), "autoplay populates similar songs after the single track")
+        next.tap()
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Glass Tides", timeout: 3))
+
+        app.buttons["Account"].tap()
+        app.buttons["Settings"].tap()
+        let autoplay = app.switches["settings.autoplay"]
+        XCTAssertTrue(autoplay.waitForExistence(timeout: 5))
+        let switchControl = autoplay.switches.firstMatch
+        (switchControl.exists ? switchControl : autoplay).tap()
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: autoplay)
+        XCTAssertEqual(XCTWaiter.wait(for: [off], timeout: 3), .completed)
+        app.buttons["settings.done"].tap()
+
+        tapHomeCard("home.recent.low-tide", in: app)
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Low Tide", timeout: 3))
+        XCTAssertFalse(next.isEnabled, "disabling autoplay keeps a recently played song standalone")
+    }
+
     private func launchShell(empty: Bool = false, extra: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()

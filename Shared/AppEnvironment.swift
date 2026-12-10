@@ -17,6 +17,8 @@ final class AppEnvironment {
     let reporter: PlaybackReporter
     /// Remembers the queue and position between launches; `RootView` flushes it when the app leaves the foreground.
     let persister: PlaybackStatePersister
+    /// Continues playback with similar tracks from the library once the queue finishes.
+    let autoplay: AutoplayService
     /// The streaming quality for each kind of connection, edited in Settings.
     let streaming: StreamingSettingsModel
     #if os(iOS)
@@ -393,6 +395,18 @@ final class AppEnvironment {
         )
         let playbackStore = FilePlaybackStateStore.standard()
         persister = PlaybackStatePersister(engine: player, store: playbackStore, userID: { [auth] in auth.session.map(AccountScope.key) })
+        autoplay = AutoplayService(
+            engine: player,
+            isEnabled: { [streaming] in streaming.autoplay },
+            canFetch: { [network, auth] in network.isConnected && auth.session != nil },
+            fetchMix: { [auth, client, network] seed in
+                guard let session = auth.session, network.isConnected else { return [] }
+                let reader = LibraryClient(session: session, client: client, onUnauthorized: AppEnvironment.rejectionHandler)
+                let tracks = try await reader.instantMix(itemID: seed.id, limit: 25)
+                guard auth.session == session else { throw CancellationError() }
+                return tracks
+            }
+        )
         remoteCommands = RemoteCommandService(engine: player) { track, wanted in
             _ = await AppEnvironment.shared.setFavorite(id: track.id, wanted: wanted)
         }

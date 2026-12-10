@@ -24,11 +24,11 @@ struct MacHomeView: View {
                             HStack(spacing: 20) {
                                 ForEach(feed.mixes) { artist in
                                     Button { workspace.start(.artistMix(artist)) } label: {
-                                        VStack { ArtistCircle(artist: artist); Label(L10n.text("Start mix"), systemImage: "shuffle").font(.caption) }
-                                            .frame(width: 140)
+                                        ArtistMixCard(artist: artist)
+                                            .frame(width: 160)
                                     }.buttonStyle(.plain)
                                 }
-                            }
+                            }.padding(.bottom, 6)
                         }
                     }
                     shelf(L10n.text("Discover albums"), entries: feed.randomAlbums.map(LibraryEntry.album))

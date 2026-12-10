@@ -152,6 +152,23 @@ private struct TVSettingsView: View {
                         .foregroundStyle(Theme.muted)
                 }
 
+                section(L10n.text("Playback")) {
+                    Button {
+                        context.streaming.setAutoplay(!context.streaming.autoplay)
+                    } label: {
+                        HStack(spacing: 16) {
+                            Text(L10n.text("Autoplay"))
+                            Spacer(minLength: 16)
+                            Text(context.streaming.autoplay ? L10n.text("On") : L10n.text("Off")).opacity(0.85)
+                        }
+                    }
+                    .jellyRowButton()
+                    .accessibilityIdentifier("tv.settings.autoplay")
+                    Text(L10n.text("Keep playing similar songs from your library when your queue ends."))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
+                }
+
                 if let sync = context.librarySync, let synchronize = context.synchronize {
                     section(L10n.text("Library sync")) {
                         if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }

@@ -56,6 +56,10 @@ public final class PlayerEngine {
     /// Identifies the track being played: new for every track that starts (including a repeat or a replay), unchanged
     /// by pause, resume and seek, nil when nothing is playing. It doubles as the server's `PlaySessionId`.
     public private(set) var playSessionID: String?
+    /// Incremented whenever playback reaches the natural end of the last track with repeat off.
+    public private(set) var naturalEndRevision = 0
+    /// True only while stopped at the natural end of the last track, before any subsequent play/pause/seek/load.
+    public private(set) var endedNaturallyAtLastTrack = false
 
     @ObservationIgnored private let backend: PlaybackBackend
     @ObservationIgnored private let session: AudioSessionController?
@@ -97,6 +101,7 @@ public final class PlayerEngine {
         let wasPlaying = isPlaying
         resumeAfterInterruption = false
         keepsRestoredPosition = false
+        endedNaturallyAtLastTrack = false
         error = nil
         if needsReload, let currentIndex {
             load(from: currentIndex, autoplay: true)
@@ -119,6 +124,7 @@ public final class PlayerEngine {
     private func pauseNow() {
         isPlaying = false
         isBuffering = false
+        endedNaturallyAtLastTrack = false
         backend.pause()
     }
 
@@ -135,6 +141,7 @@ public final class PlayerEngine {
     public func seek(to seconds: TimeInterval) async {
         guard currentTrack != nil else { return }
         keepsRestoredPosition = false
+        endedNaturallyAtLastTrack = false
         let target = min(max(seconds, 0), duration > 0 ? duration : seconds)
         elapsed = target
         positionEpoch += 1
@@ -170,6 +177,7 @@ public final class PlayerEngine {
         elapsed = 0
         duration = 0
         needsReload = false
+        endedNaturallyAtLastTrack = false
     }
 
     /// Brings back what `PlaybackStatePersister` saved: the queue, shuffle and repeat, and the current track *paused* at
@@ -229,6 +237,7 @@ public final class PlayerEngine {
                 elapsed = 0
                 duration = 0
                 needsReload = false
+                endedNaturallyAtLastTrack = false
             }
         }
     }
@@ -281,6 +290,7 @@ public final class PlayerEngine {
                 // A track that is only being made ready (paused) has not started a listening session yet.
                 playSessionID = autoplay ? UUID().uuidString : nil
                 keepsRestoredPosition = false
+                endedNaturallyAtLastTrack = false
                 elapsed = 0
                 duration = track.duration
                 error = nil
@@ -300,6 +310,7 @@ public final class PlayerEngine {
         isPlaying = false
         isBuffering = false
         playSessionID = nil
+        endedNaturallyAtLastTrack = false
         backend.stop()
         session?.deactivate()
     }
@@ -338,6 +349,7 @@ public final class PlayerEngine {
             queueState.jump(to: next)
             positionEpoch += 1
             playSessionID = UUID().uuidString
+            endedNaturallyAtLastTrack = false
             elapsed = 0
             duration = currentTrack?.duration ?? 0
             error = nil
@@ -354,6 +366,8 @@ public final class PlayerEngine {
                 positionEpoch += 1
                 playSessionID = nil
                 needsReload = true
+                endedNaturallyAtLastTrack = true
+                naturalEndRevision += 1
                 session?.deactivate()   // the music ended: let other apps have the audio back
             }
 
@@ -371,6 +385,7 @@ public final class PlayerEngine {
         case .itemFailed(let reason):
             error = .playbackFailed(reason)
             lastFailure = error; failureRevision += 1
+            endedNaturallyAtLastTrack = false
             guard isPlaying else {
                 // Nothing was playing (a restored or paused track): never start something by itself. Keep the queue;
                 // the next play() reloads the track.

@@ -1301,3 +1301,25 @@ owner deployment step, after configuring the demo privately; the private media/s
 Release archives succeeded on iOS, tvOS and universal macOS, with packaged metadata/resources verified. App Store
 export failed because the CLI has no authenticated account/distribution certificates/profiles. Cached development
 signing is insufficient evidence of distribution readiness. No upload or review submission is claimed.
+
+## ADR-039: Spotify-style Autoplay and rebalanced Artist Mixes (2026-12-10)
+
+**Status:** Implemented; awaiting owner live-server and physical-device acceptance.
+
+### Context
+1. Tapping an isolated track from Home ("Recently played" or "Favorites") queued only `[track]`, so playback stopped in silence once that track finished. Because Jellyfin does not record cross-device playback source context (album/playlist/mix) in recently played items, reconstructing a prior queue reliably across devices is not feasible without external sync.
+2. Home's "Made for you" shelf reused the same circular `ArtistCircle` presentation as "Your artists" (and omitted a mix subtitle on tvOS and CarPlay), while `PlaybackRequest.artistMix` only seeded 1 track from the chosen artist before switching indefinitely to Jellyfin `InstantMix` tracks from other artists.
+
+### Decision
+- **P10.1 (Spotify-style Autoplay):**
+  - Add `autoplay: Bool` (default `true`) to `StreamingSettings` in `JellyCore`, preserving strict decoding for `wifi`/`cellular` while decoding legacy v1 payloads without `"autoplay"` as `true`. Expose `autoplay` and `setAutoplay(_:)` on `StreamingSettingsModel`, and add localized Settings toggles across iOS, macOS, and tvOS.
+  - Expose `naturalEndRevision` and `endedNaturallyAtLastTrack` on `PlayerEngine`, and add `AutoplayService` in `JellyCore` wired once into `AppEnvironment`.
+  - When actively playing the last queue entry with `repeatMode == .off`, Autoplay enabled, and the app online and signed in, `AutoplayService` fetches `LibraryClient.instantMix(itemID: seed.id, limit: 25)`, deduplicates against recent queue entries (falling back to excluding only the seed in small libraries), and appends via `engine.addToQueue(_:)`. It stays silent on errors, never fetches when paused/restored/offline/signed out, advances automatically if the track finishes naturally while a fetch is in flight, and does not re-seed the same `QueueItem.id` if the user deletes the appended tracks.
+- **P10.2 (Clarified & rebalanced Artist Mixes):**
+  - Add `Shared/Components/ArtistMixCard.swift` (square rounded card with a subtle `dot.radiowaves.left.and.right` badge, `"<Artist> Mix"` title, and `"<Artist> & similar"` subtitle) for iOS and macOS, a matching `TVMixLabel` on tvOS, and explicit `"<Artist> Mix"` / `"<Artist> & similar"` labels on CarPlay Home.
+  - Add `PlaybackRequest.blendArtistMix(own:mix:limit:)` to interleave ~1 featured-artist track per 2 similar `InstantMix` tracks (~33% featured artist throughout) with ID deduplication and empty-pool fallbacks.
+
+### Consequences
+- Playing a single track from Home, Favorites, Search, or CarPlay—or reaching the end of any album/playlist—now seamlessly continues into similar library tracks by default, while remaining user-configurable in Settings without altering queue restoration or offline behavior.
+- "Made for you" is visually and textually distinct from "Your artists" on all four platforms and plays a balanced blend of the selected artist and similar artists.
+- Live Jellyfin server `InstantMix` quality/availability and physical device/CarPlay/TV/Mac visual checks remain owner verification items.

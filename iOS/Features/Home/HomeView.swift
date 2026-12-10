@@ -91,13 +91,10 @@ struct HomeView: View {
         }
         if !snapshot.mixes.isEmpty {
             // Other artists than the shelf above, so the two do not repeat; a tap starts a mix of them.
-            SectionCarousel(L10n.text("Made for you"), itemWidth: 132) {
+            SectionCarousel(L10n.text("Made for you")) {
                 ForEach(snapshot.mixes) { artist in
                     Button { play(.artistMix(artist)) } label: {
-                        VStack(spacing: 6) {
-                            ArtistCircle(artist: artist)
-                            Text(L10n.text("Artist mix")).font(.caption).foregroundStyle(Theme.muted)
-                        }
+                        ArtistMixCard(artist: artist)
                     }
                     .accessibilityLabel(L10n.text("Play a mix inspired by \(artist.name)"))
                     .accessibilityIdentifier("home.mix.\(artist.id)")

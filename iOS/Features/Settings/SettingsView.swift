@@ -61,6 +61,20 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.ink2)
 
+                Section {
+                    Toggle(L10n.text("Autoplay"), isOn: Binding(
+                        get: { context.streaming.autoplay },
+                        set: { context.streaming.setAutoplay($0) }
+                    ))
+                    .tint(Theme.accent)
+                    .accessibilityIdentifier("settings.autoplay")
+                } header: {
+                    Text(L10n.text("Playback"))
+                } footer: {
+                    Text(L10n.text("Keep playing similar songs from your library when your queue ends."))
+                }
+                .listRowBackground(Theme.ink2)
+
                 if let sync = context.librarySync, let synchronize = context.synchronize {
                     Section(L10n.text("Library sync")) {
                         if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }

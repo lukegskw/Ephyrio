@@ -33,16 +33,38 @@ final class SettingsUITests: XCTestCase {
         XCTAssertEqual(app.buttons["settings.quality.cellular"].label, "Cellular, 96 kbps", "the choice stays after closing the sheet")
     }
 
+    func testAutoplayCanBeToggledAndKept() {
+        let app = openSettings()
+        let autoplay = app.switches["settings.autoplay"]
+        reveal(autoplay, in: app)
+        XCTAssertEqual(autoplay.value as? String, "1", "autoplay starts enabled")
+
+        let switchControl = autoplay.switches.firstMatch
+        (switchControl.exists ? switchControl : autoplay).tap()
+        XCTAssertTrue(waitForValue(autoplay, "0"))
+
+        app.buttons["settings.done"].tap()
+        openSettingsSheet(in: app)
+        let reopened = app.switches["settings.autoplay"]
+        reveal(reopened, in: app)
+        XCTAssertEqual(reopened.value as? String, "0", "the autoplay choice stays after closing the sheet")
+    }
+
     func testClearingTheCacheAsksFirstThenEmptiesIt() {
         let app = openSettings()
         let size = app.descendants(matching: .any)["settings.cacheSize"]
+        reveal(size, in: app)
         XCTAssertFalse((size.value as? String ?? "").hasPrefix("Zero"))
-        app.buttons["settings.clearCache"].tap()
+        let clear = app.buttons["settings.clearCache"]
+        reveal(clear, in: app)
+        clear.tap()
         XCTAssertTrue(app.buttons["Clear cached data"].waitForExistence(timeout: 3), "a confirmation comes first")
         XCTAssertFalse(app.staticTexts["settings.status"].exists, "nothing is cleared before the user agrees")
         app.buttons["Clear cached data"].tap()
-        XCTAssertTrue(app.staticTexts["settings.status"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["settings.status"].label, "Cache cleared")
+        let status = app.staticTexts["settings.status"]
+        if !status.waitForExistence(timeout: 2) { reveal(status, in: app) }
+        XCTAssertEqual(status.label, "Cache cleared")
+        if !size.exists { app.otherElements["settings"].collectionViews.firstMatch.swipeDown() }
         XCTAssertTrue(waitForValue(size, "Zero kB"), "saw \(size.value as? String ?? "nil")")
     }
 

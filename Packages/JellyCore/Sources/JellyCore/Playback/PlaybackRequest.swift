@@ -47,11 +47,11 @@ extension PlaybackRequest {
         case .playlist(let playlist): tracks = try await library.playlistTracks(playlistID: playlist.id)
         case .artist(let artist): tracks = try await library.artistTopTracks(artistID: artist.id, limit: 20)
         case .artistMix(let artist):
-            async let mix = library.instantMix(itemID: artist.id)
-            async let own = try? library.artistTopTracks(artistID: artist.id, limit: 1)
-            let seed = await own?.first
-            let rest = try await mix
-            tracks = seed.map { first in [first] + rest.filter { $0.id != first.id } } ?? rest
+            async let mix = library.instantMix(itemID: artist.id, limit: 50)
+            async let own = try? library.artistTopTracks(artistID: artist.id, limit: 20)
+            let ownTracks = await own ?? []
+            let mixTracks = try await mix
+            tracks = Self.blendArtistMix(own: ownTracks, mix: mixTracks)
         case .artistRadio(let artist, let first):
             tracks = [first] + (try await library.instantMix(itemID: artist.id)).filter { $0.id != first.id }
         case .tracks(let songs, _, _), .playNext(let songs), .addToQueue(let songs): tracks = songs
@@ -88,6 +88,36 @@ extension PlaybackRequest {
         case .playNext, .addToQueue, .enqueue: false
         default: true
         }
+    }
+
+    /// Interleaves ~1 featured-artist track per 2 similar mix tracks, deduplicating IDs across both pools.
+    public static func blendArtistMix(own: [Track], mix: [Track], limit: Int = 50) -> [Track] {
+        guard limit > 0 else { return [] }
+        var seen = Set<String>()
+        let ownPool = own.filter { seen.insert($0.id).inserted }
+        let otherPool = mix.filter { seen.insert($0.id).inserted }
+        var result: [Track] = []
+        result.reserveCapacity(min(limit, ownPool.count + otherPool.count))
+
+        var ownIndex = 0
+        var otherIndex = 0
+        while result.count < limit && ownIndex < ownPool.count && otherIndex < otherPool.count {
+            result.append(ownPool[ownIndex])
+            ownIndex += 1
+            for _ in 0..<2 where result.count < limit && otherIndex < otherPool.count {
+                result.append(otherPool[otherIndex])
+                otherIndex += 1
+            }
+        }
+        while result.count < limit && ownIndex < ownPool.count {
+            result.append(ownPool[ownIndex])
+            ownIndex += 1
+        }
+        while result.count < limit && otherIndex < otherPool.count {
+            result.append(otherPool[otherIndex])
+            otherIndex += 1
+        }
+        return result
     }
 }
 

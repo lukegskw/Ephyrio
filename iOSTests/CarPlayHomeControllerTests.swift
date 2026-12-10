@@ -350,4 +350,19 @@ private final class SelectionCounter: @unchecked Sendable {
         guard case .track(let selected) = fixture.selections.first else { Issue.record("expected original song"); return }
         #expect(selected.id == "song", "an old row must never use an index into the replacement snapshot")
     }
+
+    @Test func madeForYouMixItemsClarifyMixAndSimilarArtistsInCarPlay() throws {
+        let fixture = try CarHomeFixture(snapshot: HomeSnapshot(mixes: [Artist(id: "mira", name: "Mira Vale")], fetchedAt: Date()))
+        let controller = fixture.controller()
+        controller.start(); defer { controller.stop() }
+        let row = try fixture.row()
+        #expect(row.text == "Made for You")
+        if #available(iOS 26.0, *) {
+            let element = try #require(row.elements.first as? CPListImageRowItemCardElement)
+            #expect(element.title == "Mira Vale Mix")
+            #expect(element.subtitle == "Mira Vale & similar")
+        } else {
+            #expect(row.imageTitles == ["Mira Vale Mix"])
+        }
+    }
 }
