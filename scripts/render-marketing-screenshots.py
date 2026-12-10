@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
-"""Render App Store marketing screenshots with localized headlines and real native captures.
+"""Render App Store marketing screenshots in Ephyrio's organic 'Fundo do Mar' jellyfish theme.
 
-Leaves tracked raw captures under docs/design/store/captures untouched and exports opaque 8-bit RGB
-PNGs sized for Apple's App Store Connect slots (iPhone 1206x2622, iPad 2064x2752, Mac 1280x800,
-Apple TV 1920x1080) across all store locales.
+Uses Headless Chrome + ImageMagick to render 153 opaque 8-bit sRGB PNGs sized for Apple's
+App Store Connect slots (iPhone 1206x2622, iPad 2064x2752, Mac 1280x800, Apple TV 1920x1080)
+across all 9 store locales, using real native app captures and matching vector demo covers.
 """
 import argparse
 import base64
 import html
-import json
+import os
 import shutil
 import struct
 import subprocess
-import textwrap
+import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CAPTURES = ROOT / "docs/design/store/captures"
+COVERS = ROOT / "docs/release/media/covers"
 LOGO = ROOT / "docs/design/logo/ephyrio-mark.svg"
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # Map store-only locales to the closest captured app UI locale.
 CAPTURE_LOCALE = {
@@ -32,262 +35,263 @@ CAPTURE_LOCALE = {
     "no": "en-US",
 }
 
+# Each slide: (eyebrow, headline_cream_line, headline_mint_line, subtitle)
 SLIDES = {
     "en-US": {
         "iPhone": [
-            ("FREE · JELLYFIN MUSIC", "Native Jellyfin Music Player", "Direct play FLAC, ALAC & MP3 from your own server"),
-            ("OFFLINE LISTENING", "Download Music on iPhone", "Save songs, albums & playlists for flights and commutes"),
-            ("CARPLAY & SIRI", "Built for CarPlay & Siri", "A–Z library browsing, playlists & hands-free voice control"),
-            ("UNIVERSAL APPLE APP", "iPhone, iPad, Mac & Apple TV", "One free native app across every screen you listen on"),
-            ("LIVE QUEUE & SEARCH", "Full Queue & Instant Search", "Drag to reorder, AirPlay & two-way Jellyfin sync"),
+            ("Ephyrio for Jellyfin", "Your music,", "from your server.", "Native player with FLAC, ALAC and MP3 direct play — fast, light and free."),
+            ("Offline listening", "Your music,", "even offline.", "Download tracks, albums and playlists on iPhone for flights and commutes."),
+            ("CarPlay & Siri", "Built for", "CarPlay & Siri.", "A–Z library browsing, playlists and hands-free voice control on the road."),
+            ("Universal Apple App", "iPhone, iPad,", "Mac & Apple TV.", "One free native app across every Apple screen you listen on."),
+            ("Queue & Instant Search", "Instant search.", "Live queue.", "Drag to reorder, stream over AirPlay and sync favorites with Jellyfin."),
         ],
         "iPad": [
-            ("FREE · JELLYFIN MUSIC", "Your Jellyfin Library on iPad", "Fast native browsing with direct play FLAC & ALAC"),
-            ("NOW PLAYING", "Artwork-First Playback", "AirPlay, editable queue & seamless session resume"),
-            ("OFFLINE LISTENING", "Take Your Music Offline", "Download songs, albums & playlists to your iPad"),
-            ("INSTANT SEARCH", "Find Any Track in Seconds", "Search songs, albums, artists & playlists effortlessly"),
-            ("LIVE QUEUE", "Shape Your Listening Queue", "Reorder, shuffle, repeat & sync favorites with Jellyfin"),
+            ("Ephyrio for Jellyfin", "Your Jellyfin library,", "native on iPad.", "Fast browsing across albums, artists and playlists with direct FLAC & ALAC."),
+            ("Now Playing", "Artwork-first", "listening focus.", "Full-screen cover art, AirPlay, editable queue and seamless session resume."),
+            ("Offline listening", "Take your albums", "anywhere offline.", "Save tracks, albums and playlists on iPad for flights and travel."),
+            ("Instant Search", "Find any track", "in seconds.", "Search songs, albums, artists and playlists across your entire server."),
+            ("Live Queue", "Shape your queue", "your way.", "Reorder, shuffle, repeat and keep favorites synced with Jellyfin."),
         ],
         "Mac": [
-            ("FREE · NATIVE MACOS", "Native Jellyfin Player for Mac", "Sidebar workspace, Quick Connect & direct FLAC play"),
-            ("FULL LIBRARY", "Browse Every Album & Artist", "Sortable track table, genres, favorites & playlists"),
-            ("INSTANT SEARCH", "Search Your Entire Server", "Keyboard shortcuts & native Mac media key controls"),
-            ("DRAG & DROP QUEUE", "Edit Your Queue Live", "Expandable queue inspector synced with your library"),
+            ("Native macOS", "Native Jellyfin ", "player for Mac.", "Sidebar workspace, Quick Connect and direct FLAC playback."),
+            ("Full Library", "Browse every ", "album and artist.", "Sortable track table, genres, favorites and synced playlists."),
+            ("Instant Search", "Search your ", "entire server.", "Keyboard shortcuts and native Mac media key controls built in."),
+            ("Drag & Drop Queue", "Edit your ", "queue live.", "Expandable trailing queue inspector synced with your library."),
         ],
         "TV": [
-            ("FREE · APPLE TV", "Your Jellyfin Music on Apple TV", "Full-screen artwork & controls built for Siri Remote"),
-            ("BIG-SCREEN HOME", "Shelves Made for the Living Room", "Recently played, latest albums, favorites & mixes"),
-            ("NOW PLAYING", "Rich Album Art & Timeline Seek", "Queue management & direct play from your server"),
+            ("Native Apple TV", "Your Jellyfin music ", "on Apple TV.", "Full-screen album artwork and controls crafted for Siri Remote."),
+            ("Big-Screen Home", "Shelves made for ", "the living room.", "Recently played, latest albums, favorites and instant mixes."),
+            ("Now Playing", "Crisp artwork ", "and timeline seek.", "Queue management and direct play straight from your server."),
         ],
     },
     "en-GB": {
         "iPhone": [
-            ("FREE · JELLYFIN MUSIC", "Native Jellyfin Music Player", "Direct play FLAC, ALAC & MP3 from your own server"),
-            ("OFFLINE LISTENING", "Download Music on iPhone", "Save songs, albums & playlists for flights and commutes"),
-            ("CARPLAY & SIRI", "Built for CarPlay & Siri", "A–Z library browsing, playlists & hands-free voice control"),
-            ("UNIVERSAL APPLE APP", "iPhone, iPad, Mac & Apple TV", "One free native app across every screen you listen on"),
-            ("LIVE QUEUE & SEARCH", "Full Queue & Instant Search", "Drag to reorder, AirPlay & two-way Jellyfin sync"),
+            ("Ephyrio for Jellyfin", "Your music,", "from your server.", "Native player with FLAC, ALAC and MP3 direct play — fast, light and free."),
+            ("Offline listening", "Your music,", "even offline.", "Download tracks, albums and playlists on iPhone for flights and journeys."),
+            ("CarPlay & Siri", "Built for", "CarPlay & Siri.", "A–Z library browsing, playlists and hands-free voice control on the road."),
+            ("Universal Apple App", "iPhone, iPad,", "Mac & Apple TV.", "One free native app across every Apple screen you listen on."),
+            ("Queue & Instant Search", "Instant search.", "Live queue.", "Drag to reorder, stream over AirPlay and sync favourites with Jellyfin."),
         ],
         "iPad": [
-            ("FREE · JELLYFIN MUSIC", "Your Jellyfin Library on iPad", "Fast native browsing with direct play FLAC & ALAC"),
-            ("NOW PLAYING", "Artwork-First Playback", "AirPlay, editable queue & seamless session resume"),
-            ("OFFLINE LISTENING", "Take Your Music Offline", "Download songs, albums & playlists to your iPad"),
-            ("INSTANT SEARCH", "Find Any Track in Seconds", "Search songs, albums, artists & playlists effortlessly"),
-            ("LIVE QUEUE", "Shape Your Listening Queue", "Reorder, shuffle, repeat & sync favourites with Jellyfin"),
+            ("Ephyrio for Jellyfin", "Your Jellyfin library,", "native on iPad.", "Fast browsing across albums, artists and playlists with direct FLAC & ALAC."),
+            ("Now Playing", "Artwork-first", "listening focus.", "Full-screen cover art, AirPlay, editable queue and seamless session resume."),
+            ("Offline listening", "Take your albums", "anywhere offline.", "Save tracks, albums and playlists on iPad for flights and travel."),
+            ("Instant Search", "Find any track", "in seconds.", "Search songs, albums, artists and playlists across your entire server."),
+            ("Live Queue", "Shape your queue", "your way.", "Reorder, shuffle, repeat and keep favourites synced with Jellyfin."),
         ],
         "Mac": [
-            ("FREE · NATIVE MACOS", "Native Jellyfin Player for Mac", "Sidebar workspace, Quick Connect & direct FLAC play"),
-            ("FULL LIBRARY", "Browse Every Album & Artist", "Sortable track table, genres, favourites & playlists"),
-            ("INSTANT SEARCH", "Search Your Entire Server", "Keyboard shortcuts & native Mac media key controls"),
-            ("DRAG & DROP QUEUE", "Edit Your Queue Live", "Expandable queue inspector synced with your library"),
+            ("Native macOS", "Native Jellyfin ", "player for Mac.", "Sidebar workspace, Quick Connect and direct FLAC playback."),
+            ("Full Library", "Browse every ", "album and artist.", "Sortable track table, genres, favourites and synced playlists."),
+            ("Instant Search", "Search your ", "entire server.", "Keyboard shortcuts and native Mac media key controls built in."),
+            ("Drag & Drop Queue", "Edit your ", "queue live.", "Expandable trailing queue inspector synced with your library."),
         ],
         "TV": [
-            ("FREE · APPLE TV", "Your Jellyfin Music on Apple TV", "Full-screen artwork & controls built for Siri Remote"),
-            ("BIG-SCREEN HOME", "Shelves Made for the Living Room", "Recently played, latest albums, favourites & mixes"),
-            ("NOW PLAYING", "Rich Album Art & Timeline Seek", "Queue management & direct play from your server"),
+            ("Native Apple TV", "Your Jellyfin music ", "on Apple TV.", "Full-screen album artwork and controls crafted for Siri Remote."),
+            ("Big-Screen Home", "Shelves made for ", "the living room.", "Recently played, latest albums, favourites and instant mixes."),
+            ("Now Playing", "Crisp artwork ", "and timeline seek.", "Queue management and direct play straight from your server."),
         ],
     },
     "pt-BR": {
         "iPhone": [
-            ("GRÁTIS · MÚSICA JELLYFIN", "Player Nativo para Jellyfin", "FLAC, ALAC e MP3 direto do seu servidor pessoal"),
-            ("OUÇA OFFLINE", "Baixe Músicas no iPhone", "Salve faixas, álbuns e playlists para ouvir sem internet"),
-            ("CARPLAY E SIRI", "Feito para CarPlay e Siri", "Índice A–Z, playlists e comandos de voz no carro"),
-            ("APP UNIVERSAL APPLE", "iPhone, iPad, Mac e Apple TV", "Um único app nativo e gratuito em todas as telas"),
-            ("FILA E BUSCA RÁPIDA", "Fila Completa e Busca Instantânea", "Reordene por arraste, AirPlay e sincronia com Jellyfin"),
+            ("Ephyrio para Jellyfin", "Sua música,", "do seu servidor.", "Player nativo com FLAC, ALAC e MP3 sem compressão — leve, rápido e gratuito."),
+            ("Ouça sem internet", "Suas músicas,", "mesmo offline.", "Baixe faixas, álbuns e playlists no iPhone para voos, viagens e trajetos sem sinal."),
+            ("CarPlay e Siri", "Feito para", "CarPlay e Siri.", "Índice A–Z, playlists e comandos de voz no carro com reprodução contínua."),
+            ("App Universal Apple", "iPhone, iPad,", "Mac e Apple TV.", "Um único app nativo e gratuito em todas as telas em que você ouve música."),
+            ("Busca e Fila ao Vivo", "Busca instantânea.", "Fila ao vivo.", "Arraste para reordenar, envie pelo AirPlay e sincronize favoritos com o Jellyfin."),
         ],
         "iPad": [
-            ("GRÁTIS · MÚSICA JELLYFIN", "Sua Biblioteca Jellyfin no iPad", "Navegação nativa rápida com FLAC e ALAC diretos"),
-            ("REPRODUZINDO", "Foco Total na Capa e no Som", "AirPlay, fila editável e retomada de onde parou"),
-            ("OUÇA OFFLINE", "Leve Sua Música Offline", "Baixe músicas, álbuns e playlists no iPad"),
-            ("BUSCA RÁPIDA", "Encontre Qualquer Faixa", "Pesquise músicas, álbuns, artistas e playlists"),
-            ("FILA AO VIVO", "Organize Sua Fila do Seu Jeito", "Reordene, aleatório, repetir e favoritos sincronizados"),
+            ("Ephyrio para Jellyfin", "Sua biblioteca,", "nativa no iPad.", "Navegação rápida por álbuns, artistas e playlists com FLAC e ALAC diretos."),
+            ("Reproduzindo", "Foco total na", "capa e no som.", "Arte em tela cheia, AirPlay, fila editável e retomada de onde você parou."),
+            ("Ouça sem internet", "Leve seus álbuns", "para qualquer lugar.", "Salve músicas, álbuns e playlists no iPad para viagens e voos offline."),
+            ("Busca Instantânea", "Encontre qualquer", "faixa na hora.", "Pesquise músicas, álbuns, artistas e playlists em todo o seu servidor."),
+            ("Fila ao Vivo", "Organize sua fila", "do seu jeito.", "Reordene, ative aleatório, repita faixas e sincronize favoritos com o Jellyfin."),
         ],
         "Mac": [
-            ("GRÁTIS · MACOS NATIVO", "Player Nativo Jellyfin no Mac", "Barra lateral nativa, Quick Connect e FLAC direto"),
-            ("BIBLIOTECA COMPLETA", "Explore Álbuns e Artistas", "Tabela ordenável, gêneros, favoritos e playlists"),
-            ("BUSCA INSTANTÂNEA", "Busque em Todo o Servidor", "Atalhos de teclado e teclas de mídia do Mac"),
-            ("FILA COM ARRASTE", "Edite Sua Fila ao Vivo", "Painel de fila sincronizado com seu servidor"),
+            ("macOS Nativo", "Player nativo ", "para o seu Mac.", "Barra lateral nativa, Quick Connect e áudio FLAC direto do servidor."),
+            ("Biblioteca Completa", "Explore todos os ", "álbuns e artistas.", "Tabela ordenável de faixas, gêneros, favoritos e playlists sincronizadas."),
+            ("Busca Instantânea", "Busque em todo ", "o seu servidor.", "Atalhos de teclado e teclas de mídia do Mac integrados."),
+            ("Fila com Arraste", "Edite sua fila ", "ao vivo.", "Painel lateral expansível sincronizado com sua biblioteca Jellyfin."),
         ],
         "TV": [
-            ("GRÁTIS · APPLE TV", "Suas Músicas Jellyfin na TV", "Capas em tela grande feitas para o Siri Remote"),
-            ("TELA GRANDE", "Estantes Feitas para a Sala", "Recentes, novos álbuns, favoritos e mixes"),
-            ("REPRODUZINDO", "Capas Nítidas e Linha do Tempo", "Controle de fila e reprodução direta do servidor"),
+            ("Apple TV Nativo", "Suas músicas ", "na Apple TV.", "Capas em tela grande e controles pensados para o Siri Remote."),
+            ("Sala de Estar", "Estantes feitas ", "para a sua TV.", "Ouvidas recentemente, novos álbuns, favoritos e mixes instantâneos."),
+            ("Reproduzindo", "Capas nítidas e ", "linha do tempo.", "Controle completo da fila e reprodução direta do seu servidor."),
         ],
     },
     "es-ES": {
         "iPhone": [
-            ("GRATIS · MÚSICA JELLYFIN", "Reproductor Nativo Jellyfin", "Reproduce FLAC, ALAC y MP3 directo desde tu servidor"),
-            ("SIN CONEXIÓN", "Descarga Música en iPhone", "Guarda canciones, álbumes y listas para viajar"),
-            ("CARPLAY Y SIRI", "Hecho para CarPlay y Siri", "Índice A–Z, listas y control por voz en el coche"),
-            ("APP UNIVERSAL APPLE", "iPhone, iPad, Mac y Apple TV", "Una sola app nativa y gratuita en todos tus dispositivos"),
-            ("COLA Y BÚSQUEDA", "Cola Editable y Búsqueda Rápida", "Reordena arrastrando, AirPlay y sincronización Jellyfin"),
+            ("Ephyrio para Jellyfin", "Tu música,", "desde tu servidor.", "Reproductor nativo con FLAC, ALAC y MP3 directos — rápido, ligero y gratis."),
+            ("Sin conexión", "Tu música,", "incluso offline.", "Descarga canciones, álbumes y listas en iPhone para vuelos y viajes."),
+            ("CarPlay y Siri", "Hecho para", "CarPlay y Siri.", "Índice A–Z, listas y control por voz en el coche sin soltar el volante."),
+            ("App Universal Apple", "iPhone, iPad,", "Mac y Apple TV.", "Una sola app nativa y gratuita en todas tus pantallas Apple."),
+            ("Cola y Búsqueda", "Búsqueda rápida.", "Cola en vivo.", "Reordena arrastrando, usa AirPlay y sincroniza favoritos con Jellyfin."),
         ],
         "iPad": [
-            ("GRATIS · MÚSICA JELLYFIN", "Tu Biblioteca Jellyfin en iPad", "Navegación nativa fluida con FLAC y ALAC directos"),
-            ("REPRODUCIENDO", "Diseño Centrado en las Carátulas", "AirPlay, cola editable y reanudación automática"),
-            ("SIN CONEXIÓN", "Lleva Tu Música Offline", "Descarga canciones, álbumes y listas en tu iPad"),
-            ("BÚSQUEDA RÁPIDA", "Encuentra Cualquier Canción", "Busca canciones, álbumes, artistas y listas"),
-            ("COLA EN VIVO", "Organiza Tu Cola al Instante", "Reordena, aleatorio, repetir y favoritos sincronizados"),
+            ("Ephyrio para Jellyfin", "Tu biblioteca,", "nativa en iPad.", "Navegación fluida con reproducción directa en FLAC y ALAC."),
+            ("Reproduciendo", "Protagonismo para", "cada carátula.", "AirPlay, cola editable y reanudación automática donde lo dejaste."),
+            ("Sin conexión", "Lleva tu música", "a cualquier parte.", "Guarda canciones, álbumes y listas en tu iPad para viajar sin red."),
+            ("Búsqueda Rápida", "Encuentra cualquier", "tema al instante.", "Busca canciones, álbumes, artistas y listas en todo tu servidor."),
+            ("Cola en Vivo", "Organiza tu cola", "a tu manera.", "Reordena, aleatorio, repetir y favoritos sincronizados con Jellyfin."),
         ],
         "Mac": [
-            ("GRATIS · MACOS NATIVO", "Reproductor Jellyfin para Mac", "Barra lateral nativa, Quick Connect y FLAC directo"),
-            ("BIBLIOTECA COMPLETA", "Explora Álbumes y Artistas", "Tabla ordenable, géneros, favoritos y listas"),
-            ("BÚSQUEDA INSTANTÁNEA", "Busca en Todo Tu Servidor", "Atajos de teclado y teclas multimedia del Mac"),
-            ("COLA CON ARRASTRE", "Edita Tu Cola en Vivo", "Panel de cola sincronizado con tu servidor"),
+            ("macOS Nativo", "Reproductor nativo ", "para tu Mac.", "Barra lateral nativa, Quick Connect y reproducción directa FLAC."),
+            ("Biblioteca Completa", "Explora todos tus ", "álbumes y artistas.", "Tabla ordenable, géneros, favoritos y listas sincronizadas."),
+            ("Búsqueda Instantánea", "Busca en todo ", "tu servidor.", "Atajos de teclado y teclas multimedia del Mac integradas."),
+            ("Cola con Arrastre", "Edita tu cola ", "en directo.", "Inspector de cola ampliable sincronizado con tu biblioteca."),
         ],
         "TV": [
-            ("GRATIS · APPLE TV", "Tu Música Jellyfin en Apple TV", "Carátulas en pantalla grande para Siri Remote"),
-            ("PANTALLA GRANDE", "Estanterías para el Salón", "Recientes, últimos álbumes, favoritos y mezclas"),
-            ("REPRODUCIENDO", "Carátulas Nítidas y Progreso", "Gestión de cola y reproducción directa del servidor"),
+            ("Apple TV Nativo", "Tu música Jellyfin ", "en Apple TV.", "Carátulas a lo grande y controles diseñados para Siri Remote."),
+            ("Pantalla Grande", "Estanterías para ", "tu salón.", "Recientes, últimos álbumes, favoritos y mezclas al instante."),
+            ("Reproduciendo", "Carátulas nítidas y ", "línea de tiempo.", "Gestión de cola y reproducción directa desde tu servidor."),
         ],
     },
     "es-MX": {
         "iPhone": [
-            ("GRATIS · MÚSICA JELLYFIN", "Reproductor Nativo Jellyfin", "Reproduce FLAC, ALAC y MP3 directo desde tu servidor"),
-            ("SIN CONEXIÓN", "Descarga Música en iPhone", "Guarda canciones, álbumes y playlists sin internet"),
-            ("CARPLAY Y SIRI", "Hecho para CarPlay y Siri", "Índice A–Z, playlists y control por voz en el auto"),
-            ("APP UNIVERSAL APPLE", "iPhone, iPad, Mac y Apple TV", "Una sola app nativa y gratis en todas tus pantallas"),
-            ("COLA Y BÚSQUEDA", "Cola Editable y Búsqueda Rápida", "Reordena arrastrando, AirPlay y sincronía con Jellyfin"),
+            ("Ephyrio para Jellyfin", "Tu música,", "desde tu servidor.", "Reproductor nativo con FLAC, ALAC y MP3 directos — rápido, ligero y gratis."),
+            ("Sin conexión", "Tu música,", "incluso offline.", "Descarga canciones, álbumes y playlists en iPhone para vuelos y trayectos."),
+            ("CarPlay y Siri", "Hecho para", "CarPlay y Siri.", "Índice A–Z, playlists y control por voz en el auto sin distracciones."),
+            ("App Universal Apple", "iPhone, iPad,", "Mac y Apple TV.", "Una sola app nativa y gratis en todas tus pantallas Apple."),
+            ("Cola y Búsqueda", "Búsqueda rápida.", "Cola en vivo.", "Reordena arrastrando, usa AirPlay y sincroniza favoritos con Jellyfin."),
         ],
         "iPad": [
-            ("GRATIS · MÚSICA JELLYFIN", "Tu Biblioteca Jellyfin en iPad", "Navegación nativa rápida con FLAC y ALAC directos"),
-            ("REPRODUCIENDO", "Diseño Centrado en las Carátulas", "AirPlay, cola editable y reanudación automática"),
-            ("SIN CONEXIÓN", "Lleva Tu Música Offline", "Descarga canciones, álbumes y playlists en tu iPad"),
-            ("BÚSQUEDA RÁPIDA", "Encuentra Cualquier Canción", "Busca canciones, álbumes, artistas y playlists"),
-            ("COLA EN VIVO", "Organiza Tu Cola al Instante", "Reordena, aleatorio, repetir y favoritos sincronizados"),
+            ("Ephyrio para Jellyfin", "Tu biblioteca,", "nativa en iPad.", "Navegación rápida con reproducción directa en FLAC y ALAC."),
+            ("Reproduciendo", "Protagonismo para", "cada portada.", "AirPlay, cola editable y reanudación automática donde te quedaste."),
+            ("Sin conexión", "Lleva tu música", "a donde vayas.", "Guarda canciones, álbumes y playlists en tu iPad para escuchar sin red."),
+            ("Búsqueda Rápida", "Encuentra cualquier", "canción al instante.", "Busca canciones, álbumes, artistas y playlists en todo tu servidor."),
+            ("Cola en Vivo", "Organiza tu cola", "como tú quieras.", "Reordena, aleatorio, repetir y favoritos sincronizados con Jellyfin."),
         ],
         "Mac": [
-            ("GRATIS · MACOS NATIVO", "Reproductor Jellyfin para Mac", "Barra lateral nativa, Quick Connect y FLAC directo"),
-            ("BIBLIOTECA COMPLETA", "Explora Álbumes y Artistas", "Tabla ordenable, géneros, favoritos y playlists"),
-            ("BÚSQUEDA INSTANTÁNEA", "Busca en Todo Tu Servidor", "Atajos de teclado y controles multimedia del Mac"),
-            ("COLA CON ARRASTRE", "Edita Tu Cola en Vivo", "Panel de cola sincronizado con tu servidor"),
+            ("macOS Nativo", "Reproductor nativo ", "para tu Mac.", "Barra lateral nativa, Quick Connect y audio FLAC directo."),
+            ("Biblioteca Completa", "Explora todos tus ", "álbumes y artistas.", "Tabla ordenable, géneros, favoritos y playlists sincronizadas."),
+            ("Búsqueda Instantánea", "Busca en todo ", "tu servidor.", "Atajos de teclado y teclas multimedia del Mac integradas."),
+            ("Cola con Arrastre", "Edita tu cola ", "en vivo.", "Panel de cola expandible sincronizado con tu servidor."),
         ],
         "TV": [
-            ("GRATIS · APPLE TV", "Tu Música Jellyfin en Apple TV", "Carátulas en grande diseñadas para Siri Remote"),
-            ("PANTALLA GRANDE", "Estanterías para Tu Sala", "Recientes, nuevos álbumes, favoritos y mezclas"),
-            ("REPRODUCIENDO", "Carátulas Nítidas y Progreso", "Control de cola y reproducción directa del servidor"),
+            ("Apple TV Nativo", "Tu música Jellyfin ", "en Apple TV.", "Portadas en pantalla grande diseñadas para el Siri Remote."),
+            ("Pantalla Grande", "Estanterías para ", "tu sala.", "Recientes, nuevos álbumes, favoritos y mezclas al instante."),
+            ("Reproduciendo", "Portadas nítidas y ", "línea de tiempo.", "Control de cola y reproducción directa desde tu servidor."),
         ],
     },
     "de-DE": {
         "iPhone": [
-            ("KOSTENLOS · JELLYFIN MUSIK", "Nativer Jellyfin-Musikplayer", "FLAC, ALAC & MP3 direkt vom eigenen Server"),
-            ("OFFLINE HÖREN", "Musik auf dem iPhone laden", "Songs, Alben & Playlists für unterwegs speichern"),
-            ("CARPLAY & SIRI", "Gemacht für CarPlay & Siri", "A–Z-Bibliothek, Playlists & Sprachsteuerung im Auto"),
-            ("UNIVERSAL-APP", "iPhone, iPad, Mac & Apple TV", "Eine kostenlose native App auf allen Apple-Geräten"),
-            ("WARTESCHLANGE & SUCHE", "Warteschlange & Sofortsuche", "Drag-and-drop, AirPlay & Jellyfin-Synchronisation"),
+            ("Ephyrio für Jellyfin", "Deine Musik,", "von deinem Server.", "Nativer Player für FLAC, ALAC und MP3 — leicht, schnell und kostenlos."),
+            ("Offline hören", "Deine Musik,", "auch offline.", "Lade Songs, Alben und Playlists fürs Flugzeug und unterwegs aufs iPhone."),
+            ("CarPlay & Siri", "Gemacht für", "CarPlay & Siri.", "A–Z-Bibliothek, Playlists und Sprachsteuerung direkt im Auto."),
+            ("Universal-App", "iPhone, iPad,", "Mac & Apple TV.", "Eine kostenlose native App auf jedem Apple-Bildschirm."),
+            ("Suche & Warteschlange", "Sofortsuche.", "Live-Warteschlange.", "Per Drag-and-drop sortieren, AirPlay nutzen und Favoriten mit Jellyfin abgleichen."),
         ],
         "iPad": [
-            ("KOSTENLOS · JELLYFIN MUSIK", "Deine Jellyfin-Bibliothek am iPad", "Schnelles natives Stöbern mit FLAC-Direct-Play"),
-            ("WIEDERGABE", "Albumcover im Mittelpunkt", "AirPlay, Warteschlange & nahtloses Fortsetzen"),
-            ("OFFLINE HÖREN", "Musik Offline mitnehmen", "Songs, Alben & Playlists aufs iPad herunterladen"),
-            ("SOFORTSUCHE", "Jeden Song sofort finden", "Songs, Alben, Interpreten & Playlists durchsuchen"),
-            ("LIVE-WARTESCHLANGE", "Deine Warteschlange im Griff", "Sortieren, Zufall, Wiederholen & Favoriten-Sync"),
+            ("Ephyrio für Jellyfin", "Deine Bibliothek,", "nativ auf dem iPad.", "Schnelles Stöbern in Alben, Interpreten und Playlists mit direktem FLAC."),
+            ("Wiedergabe", "Albumcover im", "Mittelpunkt.", "Großes Cover, AirPlay, bearbeitbare Warteschlange und nahtloses Fortsetzen."),
+            ("Offline hören", "Nimm deine Alben", "einfach offline mit.", "Speichere Songs, Alben und Playlists für Reisen und Flüge auf dem iPad."),
+            ("Sofortsuche", "Jeden Titel in", "Sekunden finden.", "Durchsuche Songs, Alben, Interpreten und Playlists auf deinem Server."),
+            ("Live-Warteschlange", "Deine Warteschlange", "genau nach Plan.", "Sortieren, Zufall, Wiederholen und Favoriten mit Jellyfin synchronisieren."),
         ],
         "Mac": [
-            ("KOSTENLOS · NATIVES MACOS", "Nativer Jellyfin-Player für Mac", "Seitenleiste, Quick Connect & direktes FLAC"),
-            ("VOLLE BIBLIOTHEK", "Alle Alben & Interpreten", "Sortierbare Songtabelle, Genres & Playlists"),
-            ("SOFORTSUCHE", "Gesamten Server durchsuchen", "Tastaturkürzel & Mac-Medientasten inklusive"),
-            ("DRAG & DROP", "Warteschlange live bearbeiten", "Erweiterbare Warteschlange synchron zum Server"),
+            ("Natives macOS", "Nativer Player ", "für deinen Mac.", "Seitenleiste, Quick Connect und direkte FLAC-Wiedergabe."),
+            ("Volle Mediathek", "Alle Alben und ", "Interpreten.", "Sortierbare Songtabelle, Genres, Favoriten und Playlists."),
+            ("Sofortsuche", "Durchsuche deinen ", "ganzen Server.", "Tastaturkürzel und Mac-Medientasten direkt integriert."),
+            ("Drag & Drop", "Warteschlange ", "live bearbeiten.", "Ausklappbares Warteschlangen-Panel synchron zum Server."),
         ],
         "TV": [
-            ("KOSTENLOS · APPLE TV", "Deine Jellyfin-Musik auf Apple TV", "Große Albumcover & Steuerung für die Siri Remote"),
-            ("GROSSER BILDSCHIRM", "Regale fürs Wohnzimmer", "Zuletzt gehört, neue Alben, Favoriten & Mixes"),
-            ("WIEDERGABE", "Scharfe Cover & Zeitleiste", "Warteschlange & Direct Play vom eigenen Server"),
+            ("Natives Apple TV", "Deine Jellyfin-Musik ", "auf Apple TV.", "Große Albumcover und Steuerung gebaut für die Siri Remote."),
+            ("Großer Bildschirm", "Regale fürs ", "Wohnzimmer.", "Zuletzt gehört, neue Alben, Favoriten und schnelle Mixes."),
+            ("Wiedergabe", "Scharfe Cover und ", "Zeitleiste.", "Warteschlangen-Steuerung und Direct Play vom eigenen Server."),
         ],
     },
     "fr-FR": {
         "iPhone": [
-            ("GRATUIT · MUSIQUE JELLYFIN", "Lecteur Natif pour Jellyfin", "FLAC, ALAC et MP3 en direct depuis votre serveur"),
-            ("ÉCOUTE HORS LIGNE", "Téléchargez sur iPhone", "Morceaux, albums et playlists disponibles sans réseau"),
-            ("CARPLAY ET SIRI", "Pensé pour CarPlay et Siri", "Index A–Z, playlists et commande vocale en voiture"),
-            ("APP UNIVERSELLE", "iPhone, iPad, Mac et Apple TV", "Une app native gratuite sur tous vos écrans Apple"),
-            ("FILE ET RECHERCHE", "File Editable et Recherche Rapide", "Glisser-déposer, AirPlay et synchro Jellyfin"),
+            ("Ephyrio pour Jellyfin", "Votre musique,", "depuis votre serveur.", "Lecteur natif FLAC, ALAC et MP3 en direct — léger, rapide et gratuit."),
+            ("Écoute hors ligne", "Votre musique,", "même hors ligne.", "Téléchargez titres, albums et playlists sur iPhone pour voyager sans réseau."),
+            ("CarPlay et Siri", "Pensé pour", "CarPlay et Siri.", "Index A–Z, playlists et commande vocale mains libres en voiture."),
+            ("App Universelle", "iPhone, iPad,", "Mac et Apple TV.", "Une seule app native et gratuite sur tous vos écrans Apple."),
+            ("File et Recherche", "Recherche rapide.", "File en direct.", "Réorganisez par glisser, diffusez en AirPlay et synchronisez vos favoris."),
         ],
         "iPad": [
-            ("GRATUIT · MUSIQUE JELLYFIN", "Votre Bibliothèque sur iPad", "Navigation native fluide avec FLAC et ALAC directs"),
-            ("LECTURE EN COURS", "Pochettes au Premier Plan", "AirPlay, file modifiable et reprise automatique"),
-            ("HORS LIGNE", "Emportez Votre Musique", "Téléchargez morceaux, albums et playlists sur iPad"),
-            ("RECHERCHE RAPIDE", "Trouvez Chaque Morceau", "Recherchez morceaux, albums, artistes et playlists"),
-            ("FILE EN DIRECT", "Composez Votre File", "Réorganisez, aléatoire, répétition et favoris"),
+            ("Ephyrio pour Jellyfin", "Votre bibliothèque,", "native sur iPad.", "Navigation fluide par albums, artistes et playlists avec FLAC direct."),
+            ("Lecture en cours", "Vos pochettes au", "premier plan.", "Grand format, AirPlay, file modifiable et reprise instantanée."),
+            ("Hors ligne", "Emportez vos albums", "partout avec vous.", "Enregistrez titres, albums et playlists sur iPad pour vos déplacements."),
+            ("Recherche Rapide", "Trouvez chaque titre", "en un instant.", "Explorez morceaux, albums, artistes et playlists sur tout le serveur."),
+            ("File en Direct", "Composez votre file", "selon vos envies.", "Réorganisez, aléatoire, répétition et favoris synchronisés."),
         ],
         "Mac": [
-            ("GRATUIT · MACOS NATIF", "Lecteur Jellyfin pour Mac", "Barre latérale native, Quick Connect et FLAC direct"),
-            ("BIBLIOTHÈQUE COMPLÈTE", "Parcourez Albums et Artistes", "Tableau triable, genres, favoris et playlists"),
-            ("RECHERCHE INSTANTANÉE", "Cherchez sur Votre Serveur", "Raccourcis clavier et touches multimédias Mac"),
-            ("GLISSER-DÉPOSER", "Modifiez Votre File en Direct", "Panneau de file synchronisé avec Jellyfin"),
+            ("macOS Natif", "Lecteur natif ", "pour votre Mac.", "Barre latérale native, Quick Connect et lecture FLAC directe."),
+            ("Bibliothèque Complète", "Parcourez tous vos ", "albums et artistes.", "Tableau triable, genres, favoris et playlists synchronisées."),
+            ("Recherche Instantanée", "Cherchez sur tout ", "votre serveur.", "Raccourcis clavier et touches multimédias du Mac inclus."),
+            ("Glisser-Déposer", "Modifiez votre file ", "en direct.", "Panneau de file extensible synchronisé avec votre serveur."),
         ],
         "TV": [
-            ("GRATUIT · APPLE TV", "Votre Musique sur Apple TV", "Grandes pochettes conçues pour la Siri Remote"),
-            ("GRAND ÉCRAN", "Pensé pour le Salon", "Écoutes récentes, derniers albums, favoris et mix"),
-            ("LECTURE EN COURS", "Pochettes Nettes et Timeline", "Gestion de file et lecture directe du serveur"),
+            ("Apple TV Natif", "Votre musique ", "sur Apple TV.", "Grandes pochettes et contrôles pensés pour la Siri Remote."),
+            ("Grand Écran", "Pensé pour ", "votre salon.", "Écoutes récentes, derniers albums, favoris et mix instantanés."),
+            ("Lecture en Cours", "Pochettes nettes et ", "ligne de temps.", "Gestion de file et lecture directe depuis votre serveur."),
         ],
     },
     "it": {
         "iPhone": [
-            ("GRATIS · MUSICA JELLYFIN", "Lettore Nativo per Jellyfin", "FLAC, ALAC e MP3 diretti dal tuo server personale"),
-            ("ASCOLTO OFFLINE", "Scarica Musica su iPhone", "Salva brani, album e playlist per ascoltare offline"),
-            ("CARPLAY E SIRI", "Creato per CarPlay e Siri", "Indice A–Z, playlist e controllo vocale in auto"),
-            ("APP UNIVERSALE", "iPhone, iPad, Mac e Apple TV", "Un’unica app nativa gratuita su tutti i dispositivi"),
-            ("CODA E RICERCA", "Coda Live e Ricerca Istantanea", "Riordina trascinando, AirPlay e sincronia Jellyfin"),
+            ("Ephyrio per Jellyfin", "La tua musica,", "dal tuo server.", "Lettore nativo con FLAC, ALAC e MP3 diretti — leggero, veloce e gratis."),
+            ("Ascolto offline", "La tua musica,", "anche offline.", "Scarica brani, album e playlist su iPhone per voli, viaggi e tragitti."),
+            ("CarPlay e Siri", "Creato per", "CarPlay e Siri.", "Indice A–Z, playlist e comandi vocali in auto senza distrazioni."),
+            ("App Universale", "iPhone, iPad,", "Mac e Apple TV.", "Un’unica app nativa e gratuita su tutti gli schermi Apple."),
+            ("Coda e Ricerca", "Ricerca istantanea.", "Coda dal vivo.", "Riordina trascinando, trasmetti con AirPlay e sincronizza i preferiti."),
         ],
         "iPad": [
-            ("GRATIS · MUSICA JELLYFIN", "La Tua Libreria su iPad", "Navigazione nativa veloce con FLAC e ALAC diretti"),
-            ("IN RIPRODUZIONE", "Copertine in Primo Piano", "AirPlay, coda modificabile e ripresa immediata"),
-            ("ASCOLTO OFFLINE", "Porta la Musica Offline", "Scarica brani, album e playlist sul tuo iPad"),
-            ("RICERCA RAPIDA", "Trova Ogni Brano al Volo", "Cerca brani, album, artisti e playlist"),
-            ("CODA LIVE", "Organizza la Tua Coda", "Riordina, casuale, ripeti e preferiti sincronizzati"),
+            ("Ephyrio per Jellyfin", "La tua libreria,", "nativa su iPad.", "Sfoglia album, artisti e playlist in un attimo con FLAC e ALAC diretti."),
+            ("In riproduzione", "Copertine sempre", "in primo piano.", "AirPlay, coda modificabile e ripresa immediata da dove hai lasciato."),
+            ("Ascolto offline", "Porta i tuoi album", "sempre con te.", "Salva brani, album e playlist su iPad per viaggiare senza rete."),
+            ("Ricerca Rapida", "Trova ogni brano", "in un secondo.", "Cerca brani, album, artisti e playlist in tutto il tuo server."),
+            ("Coda dal Vivo", "Organizza la coda", "a modo tuo.", "Riordina, casuale, ripeti e preferiti sincronizzati con Jellyfin."),
         ],
         "Mac": [
-            ("GRATIS · MACOS NATIVO", "Lettore Jellyfin per Mac", "Barra laterale nativa, Quick Connect e FLAC diretto"),
-            ("LIBRERIA COMPLETA", "Esplora Album e Artisti", "Tabella ordinabile, generi, preferiti e playlist"),
-            ("RICERCA ISTANTANEA", "Cerca su Tutto il Server", "Scorciatoie da tastiera e tasti multimediali Mac"),
-            ("TRASCINA IN CODA", "Modifica la Coda dal Vivo", "Pannello coda sincronizzato con il tuo server"),
+            ("macOS Nativo", "Lettore nativo ", "per il tuo Mac.", "Barra laterale nativa, Quick Connect e audio FLAC diretto."),
+            ("Libreria Completa", "Esplora tutti gli ", "album e artisti.", "Tabella ordinabile, generi, preferiti e playlist sincronizzate."),
+            ("Ricerca Istantanea", "Cerca su tutto ", "il tuo server.", "Scorciatoie da tastiera e tasti multimediali del Mac integrati."),
+            ("Trascina in Coda", "Modifica la coda ", "dal vivo.", "Pannello coda espandibile sincronizzato con la tua libreria."),
         ],
         "TV": [
-            ("GRATIS · APPLE TV", "La Tua Musica su Apple TV", "Copertine a tutto schermo per Siri Remote"),
-            ("GRANDE SCHERMO", "Pensato per il Salotto", "Recenti, ultimi album, preferiti e mix istantanei"),
-            ("IN RIPRODUZIONE", "Copertine Nitide e Timeline", "Gestione coda e riproduzione diretta dal server"),
+            ("Apple TV Nativo", "La tua musica ", "su Apple TV.", "Copertine a tutto schermo e controlli pensati per Siri Remote."),
+            ("Grande Schermo", "Scaffali creati ", "per il salotto.", "Ascolti recenti, nuovi album, preferiti e mix istantanei."),
+            ("In riproduzione", "Copertine nitide e ", "timeline precisa.", "Gestione coda e riproduzione diretta dal tuo server."),
         ],
     },
     "no": {
         "iPhone": [
-            ("GRATIS · JELLYFIN-MUSIKK", "Nativ Jellyfin-musikkspiller", "Spill FLAC, ALAC og MP3 direkte fra din egen server"),
-            ("OFFLINE-LYTTING", "Last ned musikk på iPhone", "Lagre sanger, album og spillelister til reisen"),
-            ("CARPLAY OG SIRI", "Laget for CarPlay og Siri", "A–Å-bibliotek, spillelister og stemmestyring i bilen"),
-            ("UNIVERSELL APPLE-APP", "iPhone, iPad, Mac og Apple TV", "Én gratis, nativ app på alle Apple-skjermene dine"),
-            ("KØ OG HURTIGSØK", "Full kø og lynraskt søk", "Dra for å endre rekkefølge, AirPlay og Jellyfin-synk"),
+            ("Ephyrio for Jellyfin", "Musikken din,", "fra egen server.", "Nativ spiller med direkte FLAC, ALAC og MP3 — rask, lett og gratis."),
+            ("Offline-lytting", "Musikken din,", "også offline.", "Last ned låter, album og spillelister på iPhone til fly og reiser."),
+            ("CarPlay og Siri", "Laget for", "CarPlay og Siri.", "A–Å-bibliotek, spillelister og håndfri stemmestyring i bilen."),
+            ("Universell Apple-app", "iPhone, iPad,", "Mac og Apple TV.", "Én gratis, nativ app på alle Apple-skjermene dine."),
+            ("Kø og Hurtigsøk", "Lynraskt søk.", "Kø i sanntid.", "Dra for å endre rekkefølge, AirPlay og Jellyfin-favorittsynk."),
         ],
         "iPad": [
-            ("GRATIS · JELLYFIN-MUSIKK", "Jellyfin-biblioteket ditt på iPad", "Rask nativ navigasjon med direkte FLAC og ALAC"),
-            ("SPILLER NÅ", "Albumomslag i fokus", "AirPlay, redigerbar kø og sømløs gjenopptakelse"),
-            ("OFFLINE-LYTTING", "Ta musikken med offline", "Last ned sanger, album og spillelister på iPad"),
-            ("HURTIGSØK", "Finn hvilken som helst låt", "Søk i sanger, album, artister og spillelister"),
-            ("KØKONTROLL", "Styr køen din i sanntid", "Endre rekkefølge, tilfeldig, gjenta og favoritter"),
+            ("Ephyrio for Jellyfin", "Biblioteket ditt,", "nativt på iPad.", "Rask navigering i album, artister og lister med direkte FLAC og ALAC."),
+            ("Spiller nå", "Albumomslag i", "fokus.", "Fullskjermsomslag, AirPlay, redigerbar kø og sømløs gjenopptakelse."),
+            ("Offline-lytting", "Ta albumene med", "overalt offline.", "Lagre sanger, album og spillelister på iPad til reiser uten nett."),
+            ("Hurtigsøk", "Finn enhver låt", "på sekunder.", "Søk i sanger, album, artister og spillelister på hele serveren."),
+            ("Kø i Sanntid", "Form køen din", "slik du vil.", "Endre rekkefølge, tilfeldig, gjenta og favorittsynk med Jellyfin."),
         ],
         "Mac": [
-            ("GRATIS · NATIV MACOS", "Nativ Jellyfin-spiller for Mac", "Sidepanel, Quick Connect og direkte FLAC-avspilling"),
-            ("FULLT BIBLIOTEK", "Utforsk album og artister", "Sorterbar låttabell, sjangre, favoritter og lister"),
-            ("HURTIGSØK", "Søk på hele serveren", "Hurtigtaster og medietaster på Mac inkludert"),
-            ("DRA OG SLIPP", "Rediger køen direkte", "Utvidbart køpanel synkronisert med serveren"),
+            ("Nativ macOS", "Nativ spiller ", "for din Mac.", "Sidepanel, Quick Connect og direkte FLAC-avspilling fra server."),
+            ("Fullt Bibliotek", "Utforsk alle ", "album og artister.", "Sorterbar låttabell, sjangre, favoritter og synkroniserte lister."),
+            ("Hurtigsøk", "Søk gjennom ", "hele serveren.", "Tastatursnarveier og Mac-medietaster innebygd."),
+            ("Dra og Slipp", "Rediger køen ", "i sanntid.", "Utvidbart køpanel synkronisert med biblioteket ditt."),
         ],
         "TV": [
-            ("GRATIS · APPLE TV", "Jellyfin-musikken på Apple TV", "Fullskjerm-omslag laget for Siri Remote"),
-            ("STORSKJERM", "Hyller laget for stua", "Nylig spilt, nye album, favoritter og mikser"),
-            ("SPILLER NÅ", "Skarpe omslag og tidslinje", "Køkontroll og direkte avspilling fra serveren"),
+            ("Nativ Apple TV", "Musikken din ", "på Apple TV.", "Fullskjerm-omslag og kontroller laget for Siri Remote."),
+            ("Storskjerm", "Hyller laget ", "for stua.", "Nylig spilt, nye album, favoritter og raske mikser."),
+            ("Spiller nå", "Skarpe omslag og ", "tidslinje.", "Køkontroll og direkte avspilling fra din egen server."),
         ],
     },
 }
 
 CARPLAY_LABELS = {
-    "en-US": ("CarPlay", "Home", "Library", "Playlists", "Search", "“Hey Siri, play Nova Reyes on Ephyrio”", "A–Z Index", "Up Next Queue", "Siri Ready"),
-    "en-GB": ("CarPlay", "Home", "Library", "Playlists", "Search", "“Hey Siri, play Nova Reyes on Ephyrio”", "A–Z Index", "Up Next Queue", "Siri Ready"),
-    "pt-BR": ("CarPlay", "Início", "Biblioteca", "Playlists", "Busca", "“E aí Siri, toque Nova Reyes no Ephyrio”", "Índice A–Z", "Fila a Seguir", "Pronto p/ Siri"),
-    "es-ES": ("CarPlay", "Inicio", "Biblioteca", "Listas", "Buscar", "“Oye Siri, pon Nova Reyes en Ephyrio”", "Índice A–Z", "A Continuación", "Listo con Siri"),
-    "es-MX": ("CarPlay", "Inicio", "Biblioteca", "Playlists", "Buscar", "“Oye Siri, pon Nova Reyes en Ephyrio”", "Índice A–Z", "A Continuación", "Listo con Siri"),
-    "de-DE": ("CarPlay", "Start", "Mediathek", "Playlists", "Suche", "„Hey Siri, spiel Nova Reyes auf Ephyrio“", "A–Z-Index", "Nächste Titel", "Siri-bereit"),
-    "fr-FR": ("CarPlay", "Accueil", "Bibliothèque", "Playlists", "Recherche", "« Dis Siri, joue Nova Reyes sur Ephyrio »", "Index A–Z", "File d’attente", "Prêt pour Siri"),
-    "it": ("CarPlay", "Home", "Libreria", "Playlist", "Cerca", "“Ehi Siri, riproduci Nova Reyes su Ephyrio”", "Indice A–Z", "In Coda", "Pronto per Siri"),
-    "no": ("CarPlay", "Hjem", "Bibliotek", "Lister", "Søk", "«Hei Siri, spill Nova Reyes på Ephyrio»", "A–Å-indeks", "Neste i køen", "Klar for Siri"),
+    "en-US": ("CarPlay", "Home", "Library", "Playlists", "Search", "“Hey Siri, play Nova Reyes on Ephyrio”"),
+    "en-GB": ("CarPlay", "Home", "Library", "Playlists", "Search", "“Hey Siri, play Nova Reyes on Ephyrio”"),
+    "pt-BR": ("CarPlay", "Início", "Biblioteca", "Playlists", "Busca", "“E aí Siri, toque Nova Reyes no Ephyrio”"),
+    "es-ES": ("CarPlay", "Inicio", "Biblioteca", "Listas", "Buscar", "“Oye Siri, pon Nova Reyes en Ephyrio”"),
+    "es-MX": ("CarPlay", "Inicio", "Biblioteca", "Playlists", "Buscar", "“Oye Siri, pon Nova Reyes en Ephyrio”"),
+    "de-DE": ("CarPlay", "Start", "Mediathek", "Playlists", "Suche", "„Hey Siri, spiel Nova Reyes auf Ephyrio“"),
+    "fr-FR": ("CarPlay", "Accueil", "Bibliothèque", "Playlists", "Recherche", "« Dis Siri, joue Nova Reyes sur Ephyrio »"),
+    "it": ("CarPlay", "Home", "Libreria", "Playlist", "Cerca", "“Ehi Siri, riproduci Nova Reyes su Ephyrio”"),
+    "no": ("CarPlay", "Hjem", "Bibliotek", "Lister", "Søk", "«Hei Siri, spill Nova Reyes på Ephyrio»"),
 }
 
 
@@ -295,329 +299,946 @@ def b64_uri(path: Path, mime: str = "image/png") -> str:
     return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
 
 
-def wrap_tspans(text: str, x: int, max_chars: int, line_height: int) -> str:
-    lines = textwrap.wrap(text, width=max_chars)
-    parts = []
-    for i, line in enumerate(lines):
-        dy = "0" if i == 0 else str(line_height)
-        parts.append(f'<tspan x="{x}" dy="{dy}">{html.escape(line)}</tspan>')
-    return "".join(parts)
-
-
-def render_svg_to_rgb_png(svg: str, png_path: Path, width: int, height: int) -> None:
-    svg_path = png_path.with_suffix(".svg")
-    svg_path.parent.mkdir(parents=True, exist_ok=True)
-    svg_path.write_text(svg, encoding="utf-8")
-    subprocess.run(["rsvg-convert", "-w", str(width), "-h", str(height), "-o", str(png_path), str(svg_path)], check=True)
-    subprocess.run([
-        "magick", str(png_path),
-        "-colorspace", "sRGB", "-alpha", "off", "-depth", "8", "-define", "png:color-type=2",
-        str(png_path),
-    ], check=True)
-    raw = png_path.read_bytes()
-    rw, rh, depth, color = struct.unpack(">IIBB", raw[16:26])
-    assert (rw, rh) == (width, height) and depth == 8 and color == 2, f"Bad PNG {png_path}: {rw}x{rh} d={depth} c={color}"
-    svg_path.unlink(missing_ok=True)
-
-
-def backdrop_defs(width: int, height: int, glow_cx: str = "50%", glow_cy: str = "18%") -> str:
+def jelly_svg(cls: str, uid: str) -> str:
+    """Faithful Ephyrio jellyfish mascot with unique gradient IDs per HTML document."""
     return f"""
-    <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#101813"/>
-        <stop offset="48%" stop-color="#0d100e"/>
-        <stop offset="100%" stop-color="#090c0a"/>
-      </linearGradient>
-      <radialGradient id="glow" cx="{glow_cx}" cy="{glow_cy}" r="60%">
-        <stop offset="0%" stop-color="#2bb673" stop-opacity="0.28"/>
-        <stop offset="55%" stop-color="#006437" stop-opacity="0.10"/>
-        <stop offset="100%" stop-color="#0d100e" stop-opacity="0"/>
-      </radialGradient>
-      <filter id="shadow" x="-15%" y="-10%" width="130%" height="130%">
-        <feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#000000" flood-opacity="0.65"/>
-      </filter>
-    </defs>
-    <rect width="{width}" height="{height}" fill="url(#bg)"/>
-    <rect width="{width}" height="{height}" fill="url(#glow)"/>
-    """
-
-
-def phone_header(badge: str, headline: str, subtitle: str, width: int = 1206) -> str:
-    cx = width // 2
-    badge_w = max(360, min(width - 140, len(badge) * 19 + 84))
-    badge_x = cx - badge_w // 2
-    title_lines = textwrap.wrap(headline, width=18)
-    title_y = 228 if len(title_lines) <= 2 else 206
-    title_size = 86 if len(title_lines) <= 2 else 74
-    title_lh = 98 if len(title_lines) <= 2 else 84
-    sub_y = title_y + len(title_lines) * title_lh + 22
-    return f"""
-    <rect x="{badge_x}" y="90" width="{badge_w}" height="56" rx="28" fill="#16241c" stroke="#2bb673" stroke-opacity="0.55" stroke-width="2"/>
-    <text x="{cx}" y="127" text-anchor="middle" fill="#63e2a2" font-family="SF Pro Display,-apple-system,Helvetica Neue,sans-serif" font-size="25" font-weight="700" letter-spacing="2.2">{html.escape(badge)}</text>
-    <text x="{cx}" y="{title_y}" text-anchor="middle" fill="#f3f5f3" font-family="SF Pro Display,-apple-system,Helvetica Neue,sans-serif" font-size="{title_size}" font-weight="800">{wrap_tspans(headline, cx, 18, title_lh)}</text>
-    <text x="{cx}" y="{sub_y}" text-anchor="middle" fill="#9fb0a5" font-family="SF Pro Text,-apple-system,Helvetica Neue,sans-serif" font-size="38" font-weight="500">{wrap_tspans(subtitle, cx, 36, 48)}</text>
-    """
-
-
-def framed_phone(img_uri: str, x: int, y: int, w: int, h: int, clip_id: str = "phoneClip") -> str:
-    pad = 16
-    ix, iy, iw, ih = x + pad, y + pad, w - pad * 2, h - pad * 2
-    r_outer = 92
-    r_inner = 78
-    return f"""
-    <defs>
-      <clipPath id="{clip_id}">
-        <rect x="{ix}" y="{iy}" width="{iw}" height="{ih}" rx="{r_inner}" ry="{r_inner}"/>
-      </clipPath>
-    </defs>
-    <g filter="url(#shadow)">
-      <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r_outer}" ry="{r_outer}" fill="#1b211e" stroke="#39463e" stroke-width="4"/>
-      <rect x="{ix}" y="{iy}" width="{iw}" height="{ih}" rx="{r_inner}" ry="{r_inner}" fill="#0d100e"/>
-      <image href="{img_uri}" x="{ix}" y="{iy}" width="{iw}" height="{ih}" preserveAspectRatio="xMidYMin slice" clip-path="url(#{clip_id})"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="160 120 704 620" class="{cls}">
+  <defs>
+    <linearGradient id="bell-{uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4fe09a"/>
+      <stop offset="1" stop-color="#0f7a45"/>
+    </linearGradient>
+    <linearGradient id="tent-{uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2bb673"/>
+      <stop offset="1" stop-color="#2bb673" stop-opacity=".35"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <g stroke="url(#tent-{uid})" stroke-width="34" stroke-linecap="round" fill="none">
+      <path d="M 392 565.0 C 348 600.7 436 625.9 392 659.5 C 372 675.5 394 684.7 384 697.3"/>
+      <path d="M 472 569.2 C 436 604.9 508 630.1 472 663.7 C 456 678.8 476 688.1 468 707.8"/>
+      <path d="M 552 569.2 C 588 604.9 516 630.1 552 663.7 C 568 678.8 548 688.1 556 707.8"/>
+      <path d="M 632 565.0 C 676 600.7 588 625.9 632 659.5 C 652 675.5 630 684.7 640 697.3"/>
     </g>
+    <path d="M252 520 C252 320 372 205 512 205 C652 205 772 320 772 520 Q740 578 700 542 Q660 594 620 548 Q580 598 540 550 Q512 584 484 550 Q444 598 404 548 Q364 594 324 542 Q284 578 252 520 Z" fill="url(#bell-{uid})"/>
+    <path d="M338 400 C362 330 420 290 480 276" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="22" stroke-linecap="round"/>
+    <path d="M230 480 C205 62 819 62 794 480" fill="none" stroke="#e9c46a" stroke-width="30" stroke-linecap="round"/>
+    <rect x="190" y="425" width="86" height="150" rx="40" fill="#1c211e" stroke="#e9c46a" stroke-width="16"/>
+    <rect x="748" y="425" width="86" height="150" rx="40" fill="#1c211e" stroke="#e9c46a" stroke-width="16"/>
+    <g fill="none" stroke="#0a3d23" stroke-width="20" stroke-linecap="round">
+      <path d="M392 430 Q422 392 452 430"/>
+      <path d="M572 430 Q602 392 632 430"/>
+      <path d="M446 478 Q512 548 578 478"/>
+    </g>
+    <circle cx="372" cy="486" r="28" fill="#e9c46a" opacity=".52"/>
+    <circle cx="652" cy="486" r="28" fill="#e9c46a" opacity=".52"/>
+  </g>
+</svg>
+"""
+
+
+def grain_svg(w: int, h: int) -> str:
+    return f"""
+<svg class="grain" xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
+  <filter id="noiseFilter">
+    <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch"/>
+  </filter>
+  <rect width="100%" height="100%" filter="url(#noiseFilter)"/>
+</svg>
+"""
+
+
+def ocean_bg_svg(w: int, h: int, uid: str, variant: str = "portrait") -> str:
+    """Organic deep sea-pine underwater layers, sunlit rays, wave contours, and subtle bubbles."""
+    if variant == "portrait":
+        return f"""
+<svg class="bg-ocean" viewBox="0 0 {w} {h}" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ray-{uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ae8ba"/>
+      <stop offset="1" stop-color="#102a20" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <polygon points="{int(w*0.68)},-20 {w+40},-20 {int(w*0.80)},{int(h*0.44)} {int(w*0.46)},{int(h*0.44)}" fill="url(#ray-{uid})" opacity="0.16"/>
+  <polygon points="{int(w*0.46)},-20 {int(w*0.65)},-20 {int(w*0.35)},{int(h*0.40)} {int(w*0.18)},{int(h*0.40)}" fill="url(#ray-{uid})" opacity="0.09"/>
+  <path d="M-40 {int(h*0.41)} C{int(w*0.20)} {int(h*0.37)} {int(w*0.41)} {int(h*0.44)} {int(w*0.66)} {int(h*0.40)} C{int(w*0.82)} {int(h*0.37)} {int(w*0.93)} {int(h*0.39)} {w+40} {int(h*0.40)} L{w+40} {h+40} L-40 {h+40} Z" fill="#143628" fill-opacity="0.72"/>
+  <path d="M-40 {int(h*0.56)} C{int(w*0.23)} {int(h*0.51)} {int(w*0.48)} {int(h*0.59)} {int(w*0.75)} {int(h*0.54)} C{int(w*0.88)} {int(h*0.51)} {int(w*0.96)} {int(h*0.52)} {w+40} {int(h*0.54)} L{w+40} {h+40} L-40 {h+40} Z" fill="#194432" fill-opacity="0.52"/>
+  <path d="M-40 {int(h*0.73)} C{int(w*0.26)} {int(h*0.69)} {int(w*0.51)} {int(h*0.77)} {int(w*0.80)} {int(h*0.72)} C{int(w*0.91)} {int(h*0.70)} {int(w*0.98)} {int(h*0.71)} {w+40} {int(h*0.72)} L{w+40} {h+40} L-40 {h+40} Z" fill="#0d2219" fill-opacity="0.78"/>
+  <path d="M-30 {int(h*0.39)} C{int(w*0.22)} {int(h*0.35)} {int(w*0.42)} {int(h*0.42)} {int(w*0.67)} {int(h*0.37)} C{int(w*0.82)} {int(h*0.35)} {int(w*0.94)} {int(h*0.36)} {w+30} {int(h*0.38)}" stroke="#4fe09a" stroke-opacity="0.22" stroke-width="5" stroke-linecap="round"/>
+  <path d="M-30 {int(h*0.40)} C{int(w*0.22)} {int(h*0.36)} {int(w*0.42)} {int(h*0.43)} {int(w*0.67)} {int(h*0.38)} C{int(w*0.82)} {int(h*0.36)} {int(w*0.94)} {int(h*0.37)} {w+30} {int(h*0.39)}" stroke="#e9c46a" stroke-opacity="0.18" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="{int(w*0.87)}" cy="{int(h*0.165)}" r="18" fill="#e9c46a" fill-opacity="0.32"/>
+  <circle cx="{int(w*0.915)}" cy="{int(h*0.14)}" r="11" fill="#4fe09a" fill-opacity="0.32"/>
+  <circle cx="{int(w*0.83)}" cy="{int(h*0.187)}" r="9" fill="#f4f1e8" fill-opacity="0.22"/>
+  <circle cx="{int(w*0.095)}" cy="{int(h*0.35)}" r="16" fill="#4fe09a" fill-opacity="0.25"/>
+  <circle cx="{int(w*0.135)}" cy="{int(h*0.325)}" r="9" fill="#e9c46a" fill-opacity="0.32"/>
+  <circle cx="{int(w*0.91)}" cy="{int(h*0.455)}" r="14" fill="#4fe09a" fill-opacity="0.22"/>
+</svg>
+"""
+    # Landscape (Mac 1280x800, TV 1920x1080)
+    return f"""
+<svg class="bg-ocean" viewBox="0 0 {w} {h}" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ray-{uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ae8ba"/>
+      <stop offset="1" stop-color="#102a20" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <polygon points="{int(w*0.72)},-20 {w+30},-20 {int(w*0.80)},{int(h*0.82)} {int(w*0.56)},{int(h*0.82)}" fill="url(#ray-{uid})" opacity="0.15"/>
+  <polygon points="{int(w*0.52)},-20 {int(w*0.66)},-20 {int(w*0.44)},{int(h*0.78)} {int(w*0.30)},{int(h*0.78)}" fill="url(#ray-{uid})" opacity="0.08"/>
+  <path d="M-30 {int(h*0.46)} C{int(w*0.24)} {int(h*0.38)} {int(w*0.48)} {int(h*0.52)} {int(w*0.76)} {int(h*0.44)} C{int(w*0.89)} {int(h*0.40)} {int(w*0.96)} {int(h*0.42)} {w+30} {int(h*0.45)} L{w+30} {h+30} L-30 {h+30} Z" fill="#143628" fill-opacity="0.72"/>
+  <path d="M-30 {int(h*0.66)} C{int(w*0.28)} {int(h*0.58)} {int(w*0.56)} {int(h*0.72)} {int(w*0.84)} {int(h*0.64)} C{int(w*0.94)} {int(h*0.60)} {int(w*0.98)} {int(h*0.62)} {w+30} {int(h*0.64)} L{w+30} {h+30} L-30 {h+30} Z" fill="#194432" fill-opacity="0.50"/>
+  <path d="M-30 {int(h*0.43)} C{int(w*0.25)} {int(h*0.35)} {int(w*0.49)} {int(h*0.49)} {int(w*0.77)} {int(h*0.41)} C{int(w*0.89)} {int(h*0.37)} {int(w*0.96)} {int(h*0.39)} {w+30} {int(h*0.42)}" stroke="#4fe09a" stroke-opacity="0.22" stroke-width="3" stroke-linecap="round"/>
+  <path d="M-30 {int(h*0.45)} C{int(w*0.25)} {int(h*0.37)} {int(w*0.49)} {int(h*0.51)} {int(w*0.77)} {int(h*0.43)} C{int(w*0.89)} {int(h*0.39)} {int(w*0.96)} {int(h*0.41)} {w+30} {int(h*0.44)}" stroke="#e9c46a" stroke-opacity="0.18" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="{int(w*0.935)}" cy="{int(h*0.23)}" r="{max(7, int(h*0.011))}" fill="#e9c46a" fill-opacity="0.34"/>
+  <circle cx="{int(w*0.955)}" cy="{int(h*0.18)}" r="{max(5, int(h*0.007))}" fill="#4fe09a" fill-opacity="0.34"/>
+  <circle cx="{int(w*0.045)}" cy="{int(h*0.58)}" r="{max(6, int(h*0.009))}" fill="#4fe09a" fill-opacity="0.24"/>
+  <circle cx="{int(w*0.068)}" cy="{int(h*0.52)}" r="{max(4, int(h*0.006))}" fill="#e9c46a" fill-opacity="0.30"/>
+</svg>
+"""
+
+
+BASE_CSS = """
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.canvas {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(170deg, #102a20 0%, #0b1f17 48%, #091410 100%);
+}
+.bg-ocean {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+.grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.045;
+  mix-blend-mode: overlay;
+}
+/* Titanium iPhone hardware frame */
+.phone-shell {
+  position: relative;
+  border-radius: 108px;
+  padding: 20px;
+  background: linear-gradient(145deg, #4b5650 0%, #202723 32%, #131815 72%, #353f39 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.25),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.8),
+    0 50px 120px rgba(0, 0, 0, 0.65),
+    0 14px 36px rgba(0, 0, 0, 0.45);
+}
+.phone-shell::before {
+  content: "";
+  position: absolute;
+  right: -6px;
+  top: 410px;
+  width: 6px;
+  height: 150px;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(180deg, #434a46, #242826);
+}
+.phone-shell::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 340px;
+  width: 6px;
+  height: 92px;
+  border-radius: 4px 0 0 4px;
+  background: linear-gradient(180deg, #434a46, #242826);
+  box-shadow: 0 120px 0 #2d3330, 0 -92px 0 -1px #363c38;
+}
+.phone-screen-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 90px;
+  overflow: hidden;
+  background: #0d100e;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.85);
+}
+.phone-screen {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+.dynamic-island {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 236px;
+  height: 66px;
+  border-radius: 36px;
+  background: #050605;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  z-index: 5;
+}
+.dynamic-island::after {
+  content: "";
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #233b4a, #080d12 70%);
+}
+"""
+
+
+def prepare_mac_captures(tmp_root: Path) -> Path:
+    """Composite the 4 new flat-vector demo covers into a temp copy of the Mac captures.
+
+    Leaves docs/design/store/captures/Mac untouched while ensuring Mac slides and iPhone Slide 4
+    display the exact same coherent vector album art as iPhone, iPad, and Apple TV.
+    """
+    out_mac = tmp_root / "Mac"
+    cover_files = {
+        "glass": COVERS / "glass-tides.png",
+        "ember": COVERS / "ember-hours.png",
+        "static": COVERS / "static-bloom.png",
+        "field": COVERS / "fieldnotes.png",
+    }
+
+    # Pre-build masked 1024->target tiles per size/radius
+    tile_cache: dict[tuple[str, int, int, str], Path] = {}
+
+    def get_tile(kind: str, w: int, h: int, shape: str) -> Path:
+        key = (kind, w, h, shape)
+        if key in tile_cache:
+            return tile_cache[key]
+        out_tile = tmp_root / f"tile-{kind}-{w}x{h}-{shape}.png"
+        src = cover_files[kind]
+        if shape == "circle":
+            cx, cy = w // 2, h // 2
+            mask_cmd = f"fill black rectangle 0,0 {w},{h} fill white circle {cx},{cy} {cx},1"
+        else:
+            r = int(shape.split("r")[1])
+            mask_cmd = f"fill black rectangle 0,0 {w},{h} fill white roundrectangle 0,0 {w-1},{h-1} {r},{r}"
+        subprocess.run(
+            [
+                "magick",
+                str(src),
+                "-resize", f"{w}x{h}^",
+                "-gravity", "center",
+                "-extent", f"{w}x{h}",
+                "(",
+                "+clone",
+                "-alpha", "extract",
+                "-draw", mask_cmd,
+                ")",
+                "-alpha", "off",
+                "-compose", "CopyOpacity",
+                "-composite",
+                str(out_tile),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        tile_cache[key] = out_tile
+        return out_tile
+
+    # Gold favorite heart badge mask (28x28 circular badge)
+    badge_mask = tmp_root / "heart-badge-mask.png"
+    subprocess.run(
+        [
+            "magick",
+            "-size", "34x34", "xc:black",
+            "-fill", "white",
+            "-draw", "circle 17,17 17,2",
+            str(badge_mask),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+    def patch_image(src_png: Path, dst_png: Path, placements: list[tuple[str, int, int, int, int, str]], badges: list[tuple[int, int]]) -> None:
+        dst_png.parent.mkdir(parents=True, exist_ok=True)
+        cmd = ["magick", str(src_png)]
+        for kind, x, y, w, h, shape in placements:
+            tile = get_tile(kind, w, h, shape)
+            cmd.extend([str(tile), "-geometry", f"+{x}+{y}", "-compose", "Over", "-composite"])
+        # Preserve original circular gold favorite heart badges on top of replaced tiles
+        for idx, (bx, by) in enumerate(badges):
+            badge_crop = tmp_root / f"badge-{dst_png.parent.name}-{dst_png.stem}-{idx}.png"
+            subprocess.run(
+                [
+                    "magick", str(src_png),
+                    "-crop", f"34x34+{bx}+{by}", "+repage",
+                    str(badge_mask), "-alpha", "off", "-compose", "CopyOpacity", "-composite",
+                    str(badge_crop),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            cmd.extend([str(badge_crop), "-geometry", f"+{bx}+{by}", "-compose", "Over", "-composite"])
+        cmd.extend(["-colorspace", "sRGB", "-alpha", "off", "-depth", "8", "-define", "png:color-type=2", str(dst_png)])
+        subprocess.run(cmd, check=True, capture_output=True)
+
+    # Exact pixel coordinates measured across all 6 Mac locales (1280x800)
+    home_placements = [
+        ("glass", 234, 125, 160, 160, "r12"),
+        ("glass", 414, 125, 160, 160, "r12"),
+        ("glass", 594, 125, 160, 160, "r12"),
+        ("glass", 234, 411, 160, 160, "r12"),
+        ("ember", 414, 411, 160, 160, "r12"),
+        ("static", 594, 411, 160, 160, "r12"),
+        ("field", 774, 411, 160, 160, "r12"),
+        ("glass", 146, 716, 55, 55, "r8"),
+    ]
+    home_badges = [(355, 532)]
+
+    albums_placements = [
+        ("ember", 234, 76, 152, 152, "r12"),
+        ("field", 408, 76, 152, 152, "r12"),
+        ("glass", 582, 76, 152, 152, "r12"),
+        ("static", 756, 76, 152, 152, "r12"),
+        ("glass", 146, 716, 55, 55, "r8"),
+    ]
+    albums_badges = [(695, 189)]
+
+    search_placements = [
+        ("glass", 234, 185, 151, 151, "r12"),
+        ("glass", 405, 185, 150, 151, "r12"),
+        ("glass", 576, 185, 150, 151, "r12"),
+        ("glass", 234, 448, 151, 151, "circle"),
+        ("glass", 146, 716, 55, 55, "r8"),
+    ]
+
+    queue_placements = home_placements + [
+        ("glass", 992, 113, 40, 40, "r6"),
+        ("glass", 992, 177, 40, 40, "r6"),
+        ("glass", 992, 241, 40, 40, "r6"),
+    ]
+
+    for cap_loc in sorted(set(CAPTURE_LOCALE.values())):
+        src_dir = CAPTURES / "Mac" / cap_loc
+        dst_dir = out_mac / cap_loc
+        patch_image(src_dir / "01-home.png", dst_dir / "01-home.png", home_placements, home_badges)
+        patch_image(src_dir / "02-albums.png", dst_dir / "02-albums.png", albums_placements, albums_badges)
+        patch_image(src_dir / "03-search.png", dst_dir / "03-search.png", search_placements, [])
+        patch_image(src_dir / "05-queue.png", dst_dir / "05-queue.png", queue_placements, home_badges)
+
+    return out_mac
+
+
+def iphone_header_html(eyebrow: str, line1: str, line2: str, subtitle: str, uid: str, hl_size: int | None = None) -> str:
+    size_attr = f' style="font-size:{hl_size}px"' if hl_size is not None else ""
+    return f"""
+    <div class="header">
+      <div class="eyebrow-row">
+        <span class="eyebrow-line"></span>
+        <span class="eyebrow">{html.escape(eyebrow)}</span>
+      </div>
+      <h1 class="headline"{size_attr}><span class="hl-line">{html.escape(line1)}</span><br><span class="hl-line mint">{html.escape(line2)}</span></h1>
+      <p class="subtitle">{html.escape(subtitle)}</p>
+    </div>
+    <div class="mascot-float">
+      {jelly_svg("mascot", uid)}
+    </div>
     """
 
 
-def render_iphone_slide(locale: str, idx: int, badge: str, headline: str, subtitle: str, out_path: Path) -> None:
+def render_iphone_html(locale: str, idx: int, spec: tuple[str, str, str, str], mac_dir: Path) -> str:
     w, h = 1206, 2622
+    eyebrow, line1, line2, subtitle = spec
     cap_loc = CAPTURE_LOCALE[locale]
     iphone_dir = CAPTURES / "iPhone" / cap_loc
-    mac_dir = CAPTURES / "Mac" / cap_loc
     tv_dir = CAPTURES / "TV" / cap_loc
-    logo_uri = b64_uri(LOGO, "image/svg+xml")
+    uid = f"ip-{locale}-{idx}"
+
+    # Keep line1 well clear of the top-right jellyfish mascot (which starts at x=930px)
+    # and keep line2 on a single clean mint line across all 9 locales.
+    max_hl_len = max(len(line1), len(line2))
+    if len(line1) >= 16 or max_hl_len >= 19:
+        hl_size = 74
+    elif max_hl_len >= 16:
+        hl_size = 84
+    else:
+        hl_size = 96
+
+    extra_css = """
+html, body, .canvas { width: 1206px; height: 2622px; }
+.header {
+  position: relative;
+  z-index: 10;
+  padding: 118px 96px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.eyebrow-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 26px;
+}
+.eyebrow-line {
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: #e9c46a;
+}
+.eyebrow {
+  font-family: "SF Pro Rounded", -apple-system, sans-serif;
+  font-size: 32px;
+  font-weight: 700;
+  color: #e9c46a;
+  letter-spacing: 0.01em;
+}
+.headline {
+  font-family: "SF Pro Rounded", "SF Pro Display", -apple-system, sans-serif;
+  font-size: 94px;
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.032em;
+  color: #f4f1e8;
+  max-width: 820px;
+}
+.hl-line { white-space: nowrap; }
+.headline .mint { color: #5ce5a3; }
+.subtitle {
+  margin-top: 28px;
+  font-size: 38px;
+  font-weight: 450;
+  line-height: 1.36;
+  color: #a9bfb3;
+  max-width: 810px;
+}
+.mascot-float {
+  position: absolute;
+  top: 102px;
+  right: 64px;
+  width: 212px;
+  height: 190px;
+  z-index: 22;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.36));
+}
+.mascot { width: 100%; height: 100%; }
+"""
 
     if idx == 0:
-        # Slide 1: Hero Now Playing (rich single cover, no repeated album art)
         shot = b64_uri(iphone_dir / "03-player.png")
-        body = framed_phone(shot, 108, 560, 990, 2120, "s1")
+        extra_css += """
+.phone-stage {
+  position: absolute; left: 50%; top: 730px;
+  transform: translateX(-50%) rotate(-1.4deg);
+  width: 920px; height: 1980px; z-index: 15;
+}
+.phone-shell { width: 100%; height: 100%; }
+"""
+        body = f"""
+  <div class="phone-stage"><div class="phone-shell"><div class="phone-screen-wrap">
+    <div class="dynamic-island"></div>
+    <img class="phone-screen" src="{shot}" alt="Now Playing"/>
+  </div></div></div>"""
     elif idx == 1:
-        # Slide 2: Offline Downloads on iPhone
         shot = b64_uri(iphone_dir / "05-downloads.png")
-        body = framed_phone(shot, 108, 560, 990, 2120, "s2")
+        extra_css += """
+.phone-stage {
+  position: absolute; left: 50%; top: 730px;
+  transform: translateX(-50%) rotate(1.4deg);
+  width: 920px; height: 1980px; z-index: 15;
+}
+.phone-shell { width: 100%; height: 100%; }
+"""
+        body = f"""
+  <div class="phone-stage"><div class="phone-shell"><div class="phone-screen-wrap">
+    <div class="dynamic-island"></div>
+    <img class="phone-screen" src="{shot}" alt="Offline Downloads"/>
+  </div></div></div>"""
     elif idx == 2:
-        # Slide 3: CarPlay dashboard + Siri voice card + real iPhone Home below
-        cp_title, t_home, t_lib, t_pl, t_search, siri_quote, p_az, p_queue, p_siri = CARPLAY_LABELS[locale]
-        cover_shot = b64_uri(iphone_dir / "03-player.png")
-        home_shot = b64_uri(iphone_dir / "01-home.png")
+        cp_title, t_home, t_lib, t_pl, t_search, siri_quote = CARPLAY_LABELS[locale]
+        cover_uri = b64_uri(COVERS / "glass-tides.png")
+        home_uri = b64_uri(iphone_dir / "01-home.png")
+        logo_uri = b64_uri(LOGO, "image/svg+xml")
+        extra_css += """
+.carplay-card {
+  position: absolute;
+  left: 78px;
+  top: 660px;
+  width: 1050px;
+  height: 492px;
+  border-radius: 42px;
+  background: rgba(17, 26, 21, 0.88);
+  border: 2px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 36px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  padding: 28px 34px;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 22px;
+  padding: 12px 24px;
+}
+.cp-brand { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 700; color: #f4f1e8; }
+.cp-brand img { width: 42px; height: 38px; }
+.cp-tabs { display: flex; align-items: center; gap: 28px; font-size: 23px; font-weight: 600; color: #9db0a5; }
+.cp-tab-active { color: #5ce5a3; font-weight: 700; }
+.cp-main { display: flex; align-items: center; gap: 40px; padding: 6px 8px 4px; }
+.cp-art { width: 324px; height: 324px; border-radius: 26px; object-fit: cover; box-shadow: 0 18px 40px rgba(0,0,0,0.45); }
+.cp-info { flex: 1; }
+.cp-track { font-size: 50px; font-weight: 800; color: #f4f1e8; letter-spacing: -0.02em; }
+.cp-artist { font-size: 32px; font-weight: 500; color: #a9bfb3; margin-top: 6px; }
+.cp-progress { margin-top: 30px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.cp-progress-fill { width: 44%; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #2bb673, #5ce5a3); }
+.cp-controls { margin-top: 32px; display: flex; align-items: center; justify-content: center; gap: 38px; }
+.cp-btn-sm { width: 66px; height: 66px; border-radius: 50%; background: rgba(255, 255, 255, 0.09); display: flex; align-items: center; justify-content: center; }
+.cp-btn-lg { width: 92px; height: 92px; border-radius: 50%; background: #5ce5a3; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px rgba(43, 182, 115, 0.32); }
+.siri-bar {
+  position: absolute;
+  left: 96px;
+  top: 1192px;
+  width: 1014px;
+  height: 112px;
+  border-radius: 32px;
+  background: rgba(20, 32, 26, 0.86);
+  border: 1.5px solid rgba(233, 196, 106, 0.35);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 34px;
+  z-index: 16;
+}
+.siri-orb {
+  width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0;
+  background: radial-gradient(circle at 35% 35%, #8ef5c0 0%, #2bb673 55%, #0f4c2f 100%);
+  box-shadow: 0 0 24px rgba(92, 229, 163, 0.45);
+}
+.siri-text { font-size: 32px; font-weight: 600; color: #f4f1e8; letter-spacing: -0.01em; }
+.phone-companion {
+  position: absolute;
+  left: 50%;
+  top: 1362px;
+  transform: translateX(-50%);
+  width: 850px;
+  height: 1830px;
+  z-index: 15;
+}
+.phone-companion .phone-shell { width: 100%; height: 100%; border-radius: 96px; padding: 18px; }
+.phone-companion .phone-screen-wrap { border-radius: 80px; }
+.phone-companion .dynamic-island { top: 22px; width: 210px; height: 58px; }
+"""
         body = f"""
-        <defs>
-          <clipPath id="cpCoverClip"><rect x="150" y="695" width="330" height="330" rx="28"/></clipPath>
-          <clipPath id="s3Phone"><rect x="164" y="1396" width="878" height="1260" rx="68"/></clipPath>
-        </defs>
-        <!-- CarPlay Head-Unit Display Card -->
-        <g filter="url(#shadow)">
-          <rect x="74" y="555" width="1058" height="585" rx="44" fill="#131815" stroke="#36453c" stroke-width="4"/>
-          <!-- CarPlay top bar -->
-          <rect x="104" y="585" width="998" height="74" rx="24" fill="#1b221e"/>
-          <image href="{logo_uri}" x="126" y="598" width="48" height="48"/>
-          <text x="190" y="632" fill="#f3f5f3" font-family="SF Pro Display,-apple-system,sans-serif" font-size="27" font-weight="700">{html.escape(cp_title)}</text>
-          <rect x="355" y="599" width="142" height="46" rx="23" fill="#2bb673"/>
-          <text x="426" y="630" text-anchor="middle" fill="#0b120e" font-family="SF Pro Text,-apple-system,sans-serif" font-size="23" font-weight="700">{html.escape(t_home)}</text>
-          <text x="580" y="630" text-anchor="middle" fill="#b7c5bc" font-family="SF Pro Text,-apple-system,sans-serif" font-size="23" font-weight="600">{html.escape(t_lib)}</text>
-          <text x="745" y="630" text-anchor="middle" fill="#b7c5bc" font-family="SF Pro Text,-apple-system,sans-serif" font-size="23" font-weight="600">{html.escape(t_pl)}</text>
-          <text x="920" y="630" text-anchor="middle" fill="#b7c5bc" font-family="SF Pro Text,-apple-system,sans-serif" font-size="23" font-weight="600">{html.escape(t_search)}</text>
-          <!-- Real cropped artwork from Now Playing (shifted to crop purely inside the square cover) -->
-          <image href="{cover_shot}" x="112" y="538" width="406" height="884" preserveAspectRatio="xMidYMin slice" clip-path="url(#cpCoverClip)"/>
-          <!-- Track info & CarPlay controls -->
-          <text x="520" y="772" fill="#f3f5f3" font-family="SF Pro Display,-apple-system,sans-serif" font-size="48" font-weight="800">Low Tide</text>
-          <text x="520" y="824" fill="#9fb0a5" font-family="SF Pro Text,-apple-system,sans-serif" font-size="32" font-weight="500">Nova Reyes · Glass Tides</text>
-          <!-- Progress bar -->
-          <rect x="520" y="875" width="540" height="10" rx="5" fill="#29332d"/>
-          <rect x="520" y="875" width="235" height="10" rx="5" fill="#2bb673"/>
-          <!-- Transport buttons -->
-          <circle cx="660" cy="968" r="34" fill="#1e2722"/>
-          <polygon points="670,954 646,968 670,982" fill="#f3f5f3"/>
-          <circle cx="788" cy="968" r="46" fill="#2bb673"/>
-          <rect x="774" y="950" width="10" height="36" rx="3" fill="#0b120e"/>
-          <rect x="792" y="950" width="10" height="36" rx="3" fill="#0b120e"/>
-          <circle cx="916" cy="968" r="34" fill="#1e2722"/>
-          <polygon points="906,954 930,968 906,982" fill="#f3f5f3"/>
-          <!-- Bottom CarPlay feature pills -->
-          <rect x="150" y="1055" width="220" height="46" rx="23" fill="#1c2720" stroke="#2bb673" stroke-opacity="0.45"/>
-          <text x="260" y="1086" text-anchor="middle" fill="#63e2a2" font-family="SF Pro Text,-apple-system,sans-serif" font-size="22" font-weight="700">{html.escape(p_az)}</text>
-          <rect x="392" y="1055" width="248" height="46" rx="23" fill="#1c2720" stroke="#2bb673" stroke-opacity="0.45"/>
-          <text x="516" y="1086" text-anchor="middle" fill="#63e2a2" font-family="SF Pro Text,-apple-system,sans-serif" font-size="22" font-weight="700">{html.escape(p_queue)}</text>
-          <rect x="662" y="1055" width="230" height="46" rx="23" fill="#1c2720" stroke="#e9c46a" stroke-opacity="0.55"/>
-          <text x="777" y="1086" text-anchor="middle" fill="#e9c46a" font-family="SF Pro Text,-apple-system,sans-serif" font-size="22" font-weight="700">{html.escape(p_siri)}</text>
-        </g>
-
-        <!-- Siri voice pill -->
-        <g filter="url(#shadow)">
-          <rect x="94" y="1186" width="1018" height="124" rx="34" fill="#151d18" stroke="#2bb673" stroke-opacity="0.5" stroke-width="2.5"/>
-          <circle cx="164" cy="1248" r="30" fill="#2bb673" fill-opacity="0.22" stroke="#2bb673" stroke-width="3"/>
-          <circle cx="164" cy="1248" r="12" fill="#63e2a2"/>
-          <text x="220" y="1259" fill="#eef4f0" font-family="SF Pro Display,-apple-system,sans-serif" font-size="33" font-weight="600">{html.escape(siri_quote)}</text>
-        </g>
-
-        <!-- Real iPhone companion below -->
-        <g filter="url(#shadow)">
-          <rect x="148" y="1380" width="910" height="1300" rx="82" fill="#1b211e" stroke="#39463e" stroke-width="4"/>
-          <image href="{home_shot}" x="164" y="1396" width="878" height="1908" preserveAspectRatio="xMidYMin slice" clip-path="url(#s3Phone)"/>
-        </g>
-        """
+  <div class="carplay-card">
+    <div class="cp-bar">
+      <div class="cp-brand"><img src="{logo_uri}" alt="Ephyrio"/><span>{html.escape(cp_title)}</span></div>
+      <div class="cp-tabs">
+        <span class="cp-tab-active">{html.escape(t_home)}</span>
+        <span>{html.escape(t_lib)}</span>
+        <span>{html.escape(t_pl)}</span>
+        <span>{html.escape(t_search)}</span>
+      </div>
+    </div>
+    <div class="cp-main">
+      <img class="cp-art" src="{cover_uri}" alt="Glass Tides"/>
+      <div class="cp-info">
+        <div class="cp-track">Low Tide</div>
+        <div class="cp-artist">Nova Reyes · Glass Tides</div>
+        <div class="cp-progress"><div class="cp-progress-fill"></div></div>
+        <div class="cp-controls">
+          <div class="cp-btn-sm"><svg width="24" height="24" viewBox="0 0 24 24"><polygon points="17,5 6,12 17,19" fill="#f4f1e8"/></svg></div>
+          <div class="cp-btn-lg"><svg width="32" height="32" viewBox="0 0 32 32"><rect x="8" y="6" width="5.5" height="20" rx="2" fill="#091410"/><rect x="18.5" y="6" width="5.5" height="20" rx="2" fill="#091410"/></svg></div>
+          <div class="cp-btn-sm"><svg width="24" height="24" viewBox="0 0 24 24"><polygon points="7,5 18,12 7,19" fill="#f4f1e8"/></svg></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="siri-bar">
+    <div class="siri-orb"></div>
+    <div class="siri-text">{html.escape(siri_quote)}</div>
+  </div>
+  <div class="phone-companion"><div class="phone-shell"><div class="phone-screen-wrap">
+    <div class="dynamic-island"></div>
+    <img class="phone-screen" src="{home_uri}" alt="Ephyrio Home"/>
+  </div></div></div>"""
     elif idx == 3:
-        # Slide 4: Universal Apple Ecosystem (real Mac Albums + real Apple TV Now Playing + real iPhone Now Playing)
-        mac_shot = b64_uri(mac_dir / "02-albums.png")
-        tv_shot = b64_uri(tv_dir / "04-player.png")
-        phone_shot = b64_uri(iphone_dir / "03-player.png")
+        mac_uri = b64_uri(mac_dir / cap_loc / "02-albums.png")
+        tv_uri = b64_uri(tv_dir / "04-player.png")
+        phone_uri = b64_uri(iphone_dir / "03-player.png")
+        extra_css += """
+.mac-frame {
+  position: absolute;
+  left: 72px;
+  top: 668px;
+  width: 1062px;
+  height: 664px;
+  border-radius: 28px;
+  padding: 8px;
+  background: linear-gradient(145deg, #4b5650, #1c221f);
+  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.60);
+  z-index: 14;
+}
+.mac-frame img { width: 100%; height: 100%; border-radius: 21px; display: block; object-fit: cover; }
+.tv-frame {
+  position: absolute;
+  left: 72px;
+  top: 1388px;
+  width: 960px;
+  height: 540px;
+  border-radius: 26px;
+  padding: 8px;
+  background: linear-gradient(145deg, #424d47, #191e1b);
+  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.62);
+  z-index: 15;
+}
+.tv-frame img { width: 100%; height: 100%; border-radius: 20px; display: block; object-fit: cover; }
+.mini-phone {
+  position: absolute;
+  right: 54px;
+  top: 1572px;
+  width: 454px;
+  height: 980px;
+  transform: rotate(2deg);
+  z-index: 19;
+}
+.mini-phone .phone-shell { width: 100%; height: 100%; border-radius: 72px; padding: 14px; }
+.mini-phone .phone-screen-wrap { border-radius: 58px; }
+.mini-phone .dynamic-island { top: 16px; width: 120px; height: 34px; border-radius: 20px; }
+.mini-phone .dynamic-island::after { right: 12px; width: 12px; height: 12px; }
+.mini-phone .phone-shell::before, .mini-phone .phone-shell::after { display: none; }
+.eco-list {
+  position: absolute;
+  left: 88px;
+  top: 2005px;
+  width: 570px;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+.eco-item { border-left: 4px solid #e9c46a; padding-left: 24px; }
+.eco-title { font-family: "SF Pro Rounded", sans-serif; font-size: 36px; font-weight: 800; color: #f4f1e8; }
+.eco-desc { font-size: 27px; font-weight: 450; color: #a9bfb3; margin-top: 4px; }
+"""
         body = f"""
-        <defs>
-          <clipPath id="macClip"><rect x="74" y="575" width="1058" height="661" rx="28"/></clipPath>
-          <clipPath id="tvClip"><rect x="74" y="1310" width="1058" height="595" rx="28"/></clipPath>
-          <clipPath id="miniPhoneClip"><rect x="706" y="1684" width="400" height="868" rx="48"/></clipPath>
-        </defs>
-        <!-- Mac real capture -->
-        <g filter="url(#shadow)">
-          <rect x="66" y="567" width="1074" height="677" rx="34" fill="#1b211e" stroke="#3d4b42" stroke-width="3"/>
-          <image href="{mac_shot}" x="74" y="575" width="1058" height="661" clip-path="url(#macClip)"/>
-          <rect x="920" y="1080" width="180" height="44" rx="22" fill="#0d100e" fill-opacity="0.90" stroke="#2bb673" stroke-opacity="0.6"/>
-          <text x="1010" y="1110" text-anchor="middle" fill="#63e2a2" font-family="SF Pro Text,-apple-system,sans-serif" font-size="24" font-weight="700">macOS</text>
-        </g>
-        <!-- Apple TV real capture -->
-        <g filter="url(#shadow)">
-          <rect x="66" y="1302" width="1074" height="611" rx="34" fill="#1b211e" stroke="#3d4b42" stroke-width="3"/>
-          <image href="{tv_shot}" x="74" y="1310" width="1058" height="595" clip-path="url(#tvClip)"/>
-          <rect x="102" y="1834" width="210" height="44" rx="22" fill="#0d100e" fill-opacity="0.86" stroke="#2bb673" stroke-opacity="0.6"/>
-          <text x="207" y="1864" text-anchor="middle" fill="#63e2a2" font-family="SF Pro Text,-apple-system,sans-serif" font-size="24" font-weight="700">Apple TV</text>
-        </g>
-        <!-- Overlapping iPhone capture + ecosystem badges on left -->
-        <g>
-          <rect x="74" y="1988" width="560" height="114" rx="30" fill="#141c17" stroke="#2b3830" stroke-width="2"/>
-          <text x="114" y="2036" fill="#63e2a2" font-family="SF Pro Display,-apple-system,sans-serif" font-size="30" font-weight="800">iPhone &amp; iPad</text>
-          <text x="114" y="2076" fill="#a7b7ad" font-family="SF Pro Text,-apple-system,sans-serif" font-size="24">Offline · CarPlay · Siri · AirPlay</text>
-
-          <rect x="74" y="2132" width="560" height="114" rx="30" fill="#141c17" stroke="#2b3830" stroke-width="2"/>
-          <text x="114" y="2180" fill="#63e2a2" font-family="SF Pro Display,-apple-system,sans-serif" font-size="30" font-weight="800">Mac</text>
-          <text x="114" y="2220" fill="#a7b7ad" font-family="SF Pro Text,-apple-system,sans-serif" font-size="24">Track Table · Drag &amp; Drop · Shortcuts</text>
-
-          <rect x="74" y="2276" width="560" height="114" rx="30" fill="#141c17" stroke="#2b3830" stroke-width="2"/>
-          <text x="114" y="2324" fill="#63e2a2" font-family="SF Pro Display,-apple-system,sans-serif" font-size="30" font-weight="800">Apple TV</text>
-          <text x="114" y="2364" fill="#a7b7ad" font-family="SF Pro Text,-apple-system,sans-serif" font-size="24">Siri Remote · Big-Screen Artwork</text>
-        </g>
-        <g filter="url(#shadow)">
-          <rect x="694" y="1672" width="424" height="892" rx="58" fill="#1b211e" stroke="#44554b" stroke-width="4"/>
-          <image href="{phone_shot}" x="706" y="1684" width="400" height="868" clip-path="url(#miniPhoneClip)"/>
-        </g>
-        """
+  <div class="mac-frame"><img src="{mac_uri}" alt="Ephyrio macOS"/></div>
+  <div class="tv-frame"><img src="{tv_uri}" alt="Ephyrio Apple TV"/></div>
+  <div class="eco-list">
+    <div class="eco-item"><div class="eco-title">iPhone &amp; iPad</div><div class="eco-desc">Offline · CarPlay · Siri · AirPlay</div></div>
+    <div class="eco-item"><div class="eco-title">Mac</div><div class="eco-desc">Track Table · Drag &amp; Drop · Shortcuts</div></div>
+    <div class="eco-item"><div class="eco-title">Apple TV</div><div class="eco-desc">Siri Remote · Big-Screen Artwork</div></div>
+  </div>
+  <div class="mini-phone"><div class="phone-shell"><div class="phone-screen-wrap">
+    <div class="dynamic-island"></div>
+    <img class="phone-screen" src="{phone_uri}" alt="Ephyrio iPhone"/>
+  </div></div></div>"""
     else:
-        # Slide 5: Queue + Search
-        queue_shot = b64_uri(iphone_dir / "04-queue.png")
-        search_shot = b64_uri(iphone_dir / "02-search.png")
-        body = (
-            framed_phone(search_shot, 48, 680, 680, 1480, "s5a")
-            + framed_phone(queue_shot, 420, 560, 740, 1610, "s5b")
-        )
+        search_uri = b64_uri(iphone_dir / "02-search.png")
+        queue_uri = b64_uri(iphone_dir / "04-queue.png")
+        extra_css += """
+.phone-back {
+  position: absolute; left: 44px; top: 820px; width: 675px; height: 1460px;
+  transform: rotate(-3deg); z-index: 12;
+}
+.phone-front {
+  position: absolute; right: 38px; top: 750px; width: 785px; height: 1700px;
+  transform: rotate(2deg); z-index: 18;
+}
+.phone-back .phone-shell { width: 100%; height: 100%; border-radius: 90px; padding: 16px; }
+.phone-back .phone-screen-wrap { border-radius: 76px; }
+.phone-back .dynamic-island { top: 20px; width: 176px; height: 50px; }
+.phone-front .phone-shell { width: 100%; height: 100%; border-radius: 98px; padding: 18px; }
+.phone-front .phone-screen-wrap { border-radius: 82px; }
+.phone-front .dynamic-island { top: 22px; width: 198px; height: 56px; }
+"""
+        body = f"""
+  <div class="phone-back"><div class="phone-shell"><div class="phone-screen-wrap">
+    <div class="dynamic-island"></div>
+    <img class="phone-screen" src="{search_uri}" alt="Instant Search"/>
+  </div></div></div>
+  <div class="phone-front"><div class="phone-shell"><div class="phone-screen-wrap">
+    <div class="dynamic-island"></div>
+    <img class="phone-screen" src="{queue_uri}" alt="Live Queue"/>
+  </div></div></div>"""
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-    {backdrop_defs(w, h)}
-    {phone_header(badge, headline, subtitle, w)}
-    {body}
-    </svg>"""
-    render_svg_to_rgb_png(svg, out_path, w, h)
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}{extra_css}</style></head>
+<body><div class="canvas">
+  {ocean_bg_svg(w, h, uid, "portrait")}
+  {iphone_header_html(eyebrow, line1, line2, subtitle, uid, hl_size)}
+  {body}
+  {grain_svg(w, h)}
+</div></body></html>"""
 
 
-def render_ipad_slide(locale: str, idx: int, badge: str, headline: str, subtitle: str, out_path: Path) -> None:
+def render_ipad_html(locale: str, idx: int, spec: tuple[str, str, str, str]) -> str:
     w, h = 2064, 2752
+    eyebrow, line1, line2, subtitle = spec
     cap_loc = CAPTURE_LOCALE[locale]
     files = ["01-home.png", "03-player.png", "05-downloads.png", "02-search.png", "04-queue.png"]
-    shot = b64_uri(CAPTURES / "iPad" / cap_loc / files[idx])
-    cx = w // 2
-    badge_w = max(460, len(badge) * 23 + 100)
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-    {backdrop_defs(w, h)}
-    <rect x="{cx - badge_w // 2}" y="92" width="{badge_w}" height="64" rx="32" fill="#16241c" stroke="#2bb673" stroke-opacity="0.55" stroke-width="2.5"/>
-    <text x="{cx}" y="134" text-anchor="middle" fill="#63e2a2" font-family="SF Pro Display,-apple-system,sans-serif" font-size="30" font-weight="700" letter-spacing="2.4">{html.escape(badge)}</text>
-    <text x="{cx}" y="256" text-anchor="middle" fill="#f3f5f3" font-family="SF Pro Display,-apple-system,sans-serif" font-size="102" font-weight="800">{html.escape(headline)}</text>
-    <text x="{cx}" y="336" text-anchor="middle" fill="#9fb0a5" font-family="SF Pro Text,-apple-system,sans-serif" font-size="44" font-weight="500">{html.escape(subtitle)}</text>
-    <defs><clipPath id="ipadClip"><rect x="192" y="454" width="1680" height="2240" rx="54"/></clipPath></defs>
-    <g filter="url(#shadow)">
-      <rect x="170" y="432" width="1724" height="2284" rx="68" fill="#1b211e" stroke="#3c4a41" stroke-width="5"/>
-      <image href="{shot}" x="192" y="454" width="1680" height="2240" clip-path="url(#ipadClip)"/>
-    </g>
-    </svg>"""
-    render_svg_to_rgb_png(svg, out_path, w, h)
+    shot_uri = b64_uri(CAPTURES / "iPad" / cap_loc / files[idx])
+    uid = f"ipad-{locale}-{idx}"
+    tilt = "-0.8deg" if idx % 2 == 0 else "0.8deg"
+
+    extra_css = f"""
+html, body, .canvas {{ width: 2064px; height: 2752px; }}
+.header {{
+  position: relative;
+  z-index: 10;
+  padding: 112px 132px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}}
+.eyebrow-row {{ display: flex; align-items: center; gap: 22px; margin-bottom: 28px; }}
+.eyebrow-line {{ width: 54px; height: 6px; border-radius: 3px; background: #e9c46a; }}
+.eyebrow {{
+  font-family: "SF Pro Rounded", -apple-system, sans-serif;
+  font-size: 38px; font-weight: 700; color: #e9c46a;
+}}
+.headline {{
+  font-family: "SF Pro Rounded", "SF Pro Display", -apple-system, sans-serif;
+  font-size: 116px; font-weight: 800; line-height: 1.04; letter-spacing: -0.032em;
+  color: #f4f1e8; max-width: 1460px;
+}}
+.headline .mint {{ color: #5ce5a3; }}
+.subtitle {{
+  margin-top: 28px; font-size: 46px; font-weight: 450; line-height: 1.34;
+  color: #a9bfb3; max-width: 1380px;
+}}
+.mascot-float {{
+  position: absolute; top: 106px; right: 116px; width: 310px; height: 276px;
+  z-index: 20; transform: rotate(-8deg);
+  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.36));
+}}
+.mascot {{ width: 100%; height: 100%; }}
+.ipad-stage {{
+  position: absolute; left: 50%; top: 688px;
+  transform: translateX(-50%) rotate({tilt});
+  width: 1620px; height: 2145px; z-index: 15;
+}}
+.ipad-shell {{
+  width: 100%; height: 100%; border-radius: 68px; padding: 24px;
+  background: linear-gradient(145deg, #4b5650 0%, #202723 32%, #131815 72%, #353f39 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.25),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.8),
+    0 55px 125px rgba(0, 0, 0, 0.65);
+}}
+.ipad-screen-wrap {{
+  width: 100%; height: 100%; border-radius: 46px; overflow: hidden;
+  background: #0d100e; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.85);
+}}
+.ipad-screen {{ width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }}
+"""
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}{extra_css}</style></head>
+<body><div class="canvas">
+  {ocean_bg_svg(w, h, uid, "portrait")}
+  {iphone_header_html(eyebrow, line1, line2, subtitle, uid)}
+  <div class="ipad-stage"><div class="ipad-shell"><div class="ipad-screen-wrap">
+    <img class="ipad-screen" src="{shot_uri}" alt="Ephyrio iPad"/>
+  </div></div></div>
+  {grain_svg(w, h)}
+</div></body></html>"""
 
 
-def render_landscape_slide(family: str, locale: str, idx: int, badge: str, headline: str, subtitle: str, out_path: Path) -> None:
+def render_landscape_html(family: str, locale: str, idx: int, spec: tuple[str, str, str, str], mac_dir: Path) -> str:
+    eyebrow, line1, line2, subtitle = spec
     cap_loc = CAPTURE_LOCALE[locale]
+    uid = f"{family.lower()}-{locale}-{idx}"
     if family == "Mac":
         w, h = 1280, 800
         files = ["01-home.png", "02-albums.png", "03-search.png", "05-queue.png"]
-        shot = b64_uri(CAPTURES / "Mac" / cap_loc / files[idx])
-        img_x, img_y, img_w, img_h = 176, 186, 928, 580
-        title_size, sub_size, badge_size = 44, 21, 14
-        badge_y, title_y, sub_y = 26, 108, 146
+        shot_uri = b64_uri(mac_dir / cap_loc / files[idx])
+        pad_top, pad_x = 34, 72
+        eb_size, hl_size, sub_size = 18, 42, 20
+        jelly_w, jelly_h, jelly_top, jelly_right = 114, 102, 28, 70
+        frame_top, frame_w, frame_h, frame_rad, frame_pad = 196, 900, 562, 20, 8
     else:
         w, h = 1920, 1080
         files = ["04-player.png", "01-home.png", "05-queue.png"]
-        shot = b64_uri(CAPTURES / "TV" / cap_loc / files[idx])
-        img_x, img_y, img_w, img_h = 170, 268, 1580, 888
-        title_size, sub_size, badge_size = 66, 30, 20
-        badge_y, title_y, sub_y = 44, 160, 214
+        shot_uri = b64_uri(CAPTURES / "TV" / cap_loc / files[idx])
+        pad_top, pad_x = 50, 110
+        eb_size, hl_size, sub_size = 24, 62, 28
+        jelly_w, jelly_h, jelly_top, jelly_right = 166, 148, 42, 104
+        frame_top, frame_w, frame_h, frame_rad, frame_pad = 254, 1420, 799, 26, 10
 
-    cx = w // 2
-    badge_h = int(badge_size * 2.3)
-    badge_w = max(240, int(len(badge) * badge_size * 0.78) + 64)
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-    {backdrop_defs(w, h, glow_cy="12%")}
-    <rect x="{cx - badge_w // 2}" y="{badge_y}" width="{badge_w}" height="{badge_h}" rx="{badge_h // 2}" fill="#16241c" stroke="#2bb673" stroke-opacity="0.55" stroke-width="2"/>
-    <text x="{cx}" y="{badge_y + int(badge_h * 0.68)}" text-anchor="middle" fill="#63e2a2" font-family="SF Pro Display,-apple-system,sans-serif" font-size="{badge_size}" font-weight="700" letter-spacing="1.8">{html.escape(badge)}</text>
-    <text x="{cx}" y="{title_y}" text-anchor="middle" fill="#f3f5f3" font-family="SF Pro Display,-apple-system,sans-serif" font-size="{title_size}" font-weight="800">{html.escape(headline)}</text>
-    <text x="{cx}" y="{sub_y}" text-anchor="middle" fill="#9fb0a5" font-family="SF Pro Text,-apple-system,sans-serif" font-size="{sub_size}" font-weight="500">{html.escape(subtitle)}</text>
-    <defs><clipPath id="landClip"><rect x="{img_x}" y="{img_y}" width="{img_w}" height="{img_h}" rx="20"/></clipPath></defs>
-    <g filter="url(#shadow)">
-      <rect x="{img_x - 8}" y="{img_y - 8}" width="{img_w + 16}" height="{img_h + 16}" rx="26" fill="#1b211e" stroke="#3c4a41" stroke-width="3"/>
-      <image href="{shot}" x="{img_x}" y="{img_y}" width="{img_w}" height="{img_h}" clip-path="url(#landClip)"/>
-    </g>
-    </svg>"""
-    render_svg_to_rgb_png(svg, out_path, w, h)
+    extra_css = f"""
+html, body, .canvas {{ width: {w}px; height: {h}px; }}
+.header {{
+  position: relative; z-index: 10;
+  padding: {pad_top}px {pad_x}px 0;
+  display: flex; flex-direction: column; align-items: flex-start;
+}}
+.eyebrow-row {{ display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }}
+.eyebrow-line {{ width: 32px; height: 3.5px; border-radius: 2px; background: #e9c46a; }}
+.eyebrow {{
+  font-family: "SF Pro Rounded", -apple-system, sans-serif;
+  font-size: {eb_size}px; font-weight: 700; color: #e9c46a;
+}}
+.headline {{
+  font-family: "SF Pro Rounded", "SF Pro Display", -apple-system, sans-serif;
+  font-size: {hl_size}px; font-weight: 800; line-height: 1.08; letter-spacing: -0.028em;
+  color: #f4f1e8; max-width: {w - pad_x * 2 - jelly_w - 40}px;
+}}
+.headline .mint {{ color: #5ce5a3; }}
+.subtitle {{
+  margin-top: 8px; font-size: {sub_size}px; font-weight: 450; line-height: 1.3;
+  color: #a9bfb3; max-width: {w - pad_x * 2 - jelly_w - 40}px;
+}}
+.mascot-float {{
+  position: absolute; top: {jelly_top}px; right: {jelly_right}px;
+  width: {jelly_w}px; height: {jelly_h}px;
+  z-index: 20; transform: rotate(-8deg);
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.36));
+}}
+.mascot {{ width: 100%; height: 100%; }}
+.stage {{
+  position: absolute; left: 50%; top: {frame_top}px;
+  transform: translateX(-50%);
+  width: {frame_w}px; height: {frame_h}px;
+  z-index: 15;
+  border-radius: {frame_rad}px;
+  padding: {frame_pad}px;
+  background: linear-gradient(145deg, #4b5650 0%, #202723 34%, #131815 74%, #353f39 100%);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.24),
+    0 34px 80px rgba(0, 0, 0, 0.62);
+}}
+.stage img {{
+  width: 100%; height: 100%;
+  border-radius: {frame_rad - 6}px;
+  display: block; object-fit: cover;
+}}
+"""
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}{extra_css}</style></head>
+<body><div class="canvas">
+  {ocean_bg_svg(w, h, uid, "landscape")}
+  <div class="header">
+    <div class="eyebrow-row"><span class="eyebrow-line"></span><span class="eyebrow">{html.escape(eyebrow)}</span></div>
+    <h1 class="headline">{html.escape(line1)}<span class="mint">{html.escape(line2)}</span></h1>
+    <p class="subtitle">{html.escape(subtitle)}</p>
+  </div>
+  <div class="mascot-float">{jelly_svg("mascot", uid)}</div>
+  <div class="stage"><img src="{shot_uri}" alt="Ephyrio {family}"/></div>
+  {grain_svg(w, h)}
+</div></body></html>"""
+
+
+def render_html_to_rgb_png(html_text: str, out_png: Path, width: int, height: int) -> None:
+    with tempfile.TemporaryDirectory(prefix="ephyrio-mkt-") as tmp:
+        tmp_p = Path(tmp)
+        html_file = tmp_p / "slide.html"
+        raw_png = tmp_p / "raw.png"
+        html_file.write_text(html_text, encoding="utf-8")
+        subprocess.run(
+            [
+                CHROME,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--hide-scrollbars",
+                "--force-device-scale-factor=1",
+                f"--window-size={width},{height}",
+                f"--screenshot={raw_png}",
+                html_file.as_uri(),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=60,
+        )
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            [
+                "magick",
+                str(raw_png),
+                "-crop", f"{width}x{height}+0+0",
+                "+repage",
+                "-colorspace", "sRGB",
+                "-alpha", "off",
+                "-depth", "8",
+                "-define", "png:color-type=2",
+                str(out_png),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=60,
+        )
+    raw = out_png.read_bytes()
+    rw, rh, depth, color = struct.unpack(">IIBB", raw[16:26])
+    assert (rw, rh) == (width, height) and depth == 8 and color == 2, (
+        f"Bad PNG {out_png}: {rw}x{rh} d={depth} c={color}"
+    )
 
 
 def build(output: Path, locales: list[str]) -> None:
-    for tool in ("rsvg-convert", "magick"):
-        if not shutil.which(tool):
-            raise SystemExit(f"Missing required tool: {tool}")
+    if not Path(CHROME).exists():
+        raise SystemExit(f"Missing Google Chrome: {CHROME}")
+    if not shutil.which("magick"):
+        raise SystemExit("Missing required tool: magick")
     output.mkdir(parents=True, exist_ok=True)
-    cards = []
-    total = 0
 
-    for locale in locales:
-        spec = SLIDES[locale]
-        for idx, (badge, headline, subtitle) in enumerate(spec["iPhone"]):
-            rel = Path("iPhone") / locale / f"{idx + 1:02d}-marketing.png"
-            render_iphone_slide(locale, idx, badge, headline, subtitle, output / rel)
-            cards.append((locale, "iPhone", rel.as_posix()))
-            total += 1
-        for idx, (badge, headline, subtitle) in enumerate(spec["iPad"]):
-            rel = Path("iPad") / locale / f"{idx + 1:02d}-marketing.png"
-            render_ipad_slide(locale, idx, badge, headline, subtitle, output / rel)
-            cards.append((locale, "iPad", rel.as_posix()))
-            total += 1
-        for idx, (badge, headline, subtitle) in enumerate(spec["Mac"]):
-            rel = Path("Mac") / locale / f"{idx + 1:02d}-marketing.png"
-            render_landscape_slide("Mac", locale, idx, badge, headline, subtitle, output / rel)
-            cards.append((locale, "Mac", rel.as_posix()))
-            total += 1
-        for idx, (badge, headline, subtitle) in enumerate(spec["TV"]):
-            rel = Path("TV") / locale / f"{idx + 1:02d}-marketing.png"
-            render_landscape_slide("TV", locale, idx, badge, headline, subtitle, output / rel)
-            cards.append((locale, "TV", rel.as_posix()))
-            total += 1
+    with tempfile.TemporaryDirectory(prefix="ephyrio-mac-tiles-") as mac_tmp:
+        mac_dir = prepare_mac_captures(Path(mac_tmp))
+        jobs: list[tuple[str, str, Path, str, int, int]] = []
 
+        for locale in locales:
+            spec = SLIDES[locale]
+            for idx, row in enumerate(spec["iPhone"]):
+                rel = Path("iPhone") / locale / f"{idx + 1:02d}-marketing.png"
+                jobs.append((locale, "iPhone", output / rel, render_iphone_html(locale, idx, row, mac_dir), 1206, 2622))
+            for idx, row in enumerate(spec["iPad"]):
+                rel = Path("iPad") / locale / f"{idx + 1:02d}-marketing.png"
+                jobs.append((locale, "iPad", output / rel, render_ipad_html(locale, idx, row), 2064, 2752))
+            for idx, row in enumerate(spec["Mac"]):
+                rel = Path("Mac") / locale / f"{idx + 1:02d}-marketing.png"
+                jobs.append((locale, "Mac", output / rel, render_landscape_html("Mac", locale, idx, row, mac_dir), 1280, 800))
+            for idx, row in enumerate(spec["TV"]):
+                rel = Path("TV") / locale / f"{idx + 1:02d}-marketing.png"
+                jobs.append((locale, "TV", output / rel, render_landscape_html("TV", locale, idx, row, mac_dir), 1920, 1080))
+
+        workers = min(4, os.cpu_count() or 4)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {
+                pool.submit(render_html_to_rgb_png, html_txt, out_p, w, h): (loc, fam, out_p)
+                for loc, fam, out_p, html_txt, w, h in jobs
+            }
+            done = 0
+            for fut in as_completed(futures):
+                fut.result()
+                done += 1
+                if done % 25 == 0 or done == len(jobs):
+                    print(f"Rendered {done}/{len(jobs)} marketing screenshots...", flush=True)
+
+    cards = [
+        (loc, fam, out_p.relative_to(output).as_posix())
+        for loc, fam, out_p, _, _, _ in jobs
+    ]
     items_html = "".join(
         f'<figure><a href="{rel}"><img src="{rel}" loading="lazy"></a><figcaption>{fam} · {loc} · {Path(rel).name}</figcaption></figure>'
         for loc, fam, rel in cards
     )
     (output / "index.html").write_text(
         "<!doctype html><meta charset='utf-8'><title>Ephyrio Marketing Screenshots</title>"
-        "<style>body{font:15px -apple-system,sans-serif;background:#0d100e;color:#f3f5f3;margin:32px}"
+        "<style>body{font:15px -apple-system,sans-serif;background:#091410;color:#f4f1e8;margin:32px}"
         ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}"
-        "figure{margin:0;background:#141815;padding:12px;border-radius:12px;border:1px solid #28302b}"
-        "img{width:100%;height:auto;border-radius:8px;display:block}figcaption{margin-top:8px;color:#8f9a93;font-size:13px}</style>"
-        f"<h1>Ephyrio App Store Marketing Screenshots ({total} images)</h1><div class='grid'>{items_html}</div>",
+        "figure{margin:0;background:#10231b;padding:12px;border-radius:14px;border:1px solid #1f3c2f}"
+        "img{width:100%;height:auto;border-radius:8px;display:block}figcaption{margin-top:8px;color:#a9bfb3;font-size:13px}</style>"
+        f"<h1>Ephyrio App Store Marketing Screenshots ({len(jobs)} images)</h1><div class='grid'>{items_html}</div>",
         encoding="utf-8",
     )
-    print(f"Rendered {total} opaque RGB marketing screenshots into {output}", flush=True)
+    print(f"Rendered {len(jobs)} opaque RGB marketing screenshots into {output}", flush=True)
 
 
 if __name__ == "__main__":
