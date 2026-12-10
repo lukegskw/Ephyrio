@@ -1,12 +1,12 @@
 # Publication handoff
 
 Ephyrio 1.0 (1), App Store Connect **6835109205**, bundle **com.gigliodev.ephyrio**. The first release is free.
-The owner reports all three builds in TestFlight. Current owner-reported review state: iOS 1.0 is ready for
-distribution; macOS 1.0 was rejected under Guideline 4.1(c) for the English (US) subtitle `Your Jellyfin music
-player`; the last shared App Store Connect view showed tvOS awaiting review. The owner selected replacement
-subtitles, now in [METADATA.draft.json](METADATA.draft.json). This repository update does not change App Store
-Connect. Update the metadata there and resubmit the rejected Mac version; verify the current tvOS state before
-responding to that review. No public release is confirmed.
+The owner reports all three builds in TestFlight and that the iOS and tvOS versions are released. macOS 1.0 (1) was
+rejected on 2026-12-10 under Guideline 5.2.5 because the shared App Store subtitle included `CarPlay` (`CarPlay, Offline & TV Player`
+and localized equivalents). The owner selected replacement subtitles (`Stream Your Own Library` and localized equivalents across
+all nine store locales), now in [METADATA.draft.json](METADATA.draft.json). This repository update does not change App Store
+Connect. Update the shared subtitle across all active localizations in App Information and resubmit the rejected Mac
+version (metadata-only; no new build is required).
 
 ## 1. Populate the demo server
 
@@ -105,12 +105,11 @@ actual app preview. Social graphics contain no App Store badge or availability c
 
 ## 4. Complete the owner-only store information
 
-The owner has submitted the platform versions for review. The latest reported iOS state is **Ready for Distribution**;
-macOS 1.0 is **Rejected** for Guideline 4.1(c); the last shared status view showed tvOS **Waiting for Review**.
-Check App Store Connect for current status. CarPlay belongs to iOS. For the Mac rejection, update the shared subtitle
-in every store locale using [METADATA.draft.json](METADATA.draft.json), then resubmit the Mac version. The selected
-English (US) text is `Music from your own server`. Keep review recordings/account notes in their platform review
-information; they are separate from public App Store product-page previews.
+The owner reports that the iOS and tvOS versions are released, while macOS 1.0 (1) was rejected on 2026-12-10 under
+Guideline 5.2.5 for `CarPlay` in the shared subtitle. CarPlay belongs to iOS. For the Mac rejection, update the shared
+subtitle in every active store locale using [METADATA.draft.json](METADATA.draft.json), then resubmit the Mac version
+(metadata-only; no new binary is required). The selected English (US) text is `Stream Your Own Library`. Keep review
+recordings/account notes in their platform review information; they are separate from public App Store product-page previews.
 
 Complete the forms in this order:
 

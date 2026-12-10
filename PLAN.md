@@ -23,7 +23,7 @@
 
 ---
 
-## 0.1 Current state (updated 2026-11-21)
+## 0.1 Current state (updated 2026-12-10)
 
 **Latest owner decision:** all implemented functional corrections are accepted. The owner created **Ephyrio** in
 App Store Connect with bundle **com.gigliodev.ephyrio** and Apple ID **6835109205**, and explicitly requests the new
@@ -34,10 +34,11 @@ Release archive is built. All three platforms now pass Apple validation. An orig
 ZIP, 120 localized native screenshots, twelve promotional graphics, three header/search/universal creative assets and
 eighteen platform copy sets are prepared. Original screenshot PNGs/SVG design sources are versioned; the kit can be
 rebuilt offline with scripts/rebuild-release-materials.py. The owner reports all three builds in TestFlight. Current
-review status: iOS 1.0 ready for distribution; macOS 1.0 rejected under Guideline 4.1(c) because its English (US)
-subtitle named Jellyfin; the last shared App Store Connect view showed tvOS awaiting review. The owner selected new
-localized subtitles, now in docs/release/METADATA.draft.json; App Store Connect still needs the update and Mac
-resubmission. Public release is not confirmed.
+review status: iOS and tvOS versions are released; macOS 1.0 (1) was rejected on 2026-12-10 under Guideline 5.2.5
+because the shared App Store subtitle included CarPlay terms. The owner selected trademark-free, library-focused
+subtitles ("Stream Your Own Library" and localized equivalents across all nine store locales), now in
+docs/release/METADATA.draft.json; App Store Connect still needs the shared subtitle update across all active
+localizations and Mac resubmission (no new build required).
 The demo wizard/Music library are configured, and all 21 media files now match on the mounted NAS by SHA-256.
 The owner had reported the demo server offline; a read-only endpoint request returned HTTP 200 on November 18, but
 credentials and playback were not checked. Recheck before the next review.
@@ -76,9 +77,10 @@ intact, without an automatic credential/download migration. The new development 
 4. Owner reviews all 120 native screenshots, twelve promotional graphics and six-language copy. App Review demo
    recordings are separate from optional App Store product-page previews. Latest complete Core runs pass; prior
    HAL35 failures and the unestablished cause stay documented.
-5. Update the localized subtitle in App Store Connect, resubmit the rejected Mac version, and check the current tvOS
-   review state. Complete any remaining owner copyright/private contact/trader/territory/privacy/rating declarations.
-   iOS is reported ready for distribution; no public release is confirmed. Support/privacy pages are ready.
+5. Update the shared localized subtitle across all active locales in App Store Connect (`Stream Your Own Library` and
+   localized equivalents in docs/release/METADATA.draft.json), then resubmit the rejected macOS 1.0 (1) version
+   (metadata-only; iOS and tvOS are already released). Complete any remaining owner copyright/private
+   contact/trader/territory/privacy/rating declarations. Support/privacy pages are ready.
 6. First release free; Phase 7 subscriptions and optional TV Top Shelf stay deferred. Preserve the accepted player.
 
 ### Launch timing (P3.10, closed by the owner 2026-11-13)
