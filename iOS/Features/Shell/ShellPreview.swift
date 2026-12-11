@@ -5,6 +5,7 @@ import JellyCore
 /// Local, silent fixtures for previews and opt-in UI tests. Never signs in or creates AppEnvironment.
 struct ShellPreview: View {
     @State private var player: PlayerEngine
+    @State private var lyrics: LyricsModel
     @State private var autoplay: AutoplayService?
     @State private var home: HomeModel
     @State private var library: LibraryModel
@@ -25,6 +26,7 @@ struct ShellPreview: View {
         let player = Self.player(queued: queued)
         _streaming = State(initialValue: streaming)
         _player = State(initialValue: player)
+        _lyrics = State(initialValue: Self.previewLyrics())
         if ProcessInfo.processInfo.arguments.contains("--autoplay-fixture") {
             _autoplay = State(initialValue: AutoplayService(engine: player, isEnabled: { streaming.autoplay }) { seed in
                 ComponentPreviewData.tracks.filter { $0.id != seed.id }
@@ -54,10 +56,10 @@ struct ShellPreview: View {
         if signedOut {
             Text(L10n.text("Signed out")).ephyrioTheme()
         } else {
-            AppShell(player: player, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
+            AppShell(player: player, lyrics: lyrics, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
                      settings: SettingsContext(streaming: streaming, userName: "lucas", serverAddress: "https://jellyfin.example",
                                                appVersion: "1.0 (1)", cacheBytes: { cacheBytes },
-                                               clearCaches: { cacheBytes = 0; await home.clearAndReload() }, clearRecentSearches: {}),
+                                               clearCaches: { cacheBytes = 0; lyrics.clearCache(); await home.clearAndReload() }, clearRecentSearches: {}),
                      favorite: { id, wanted in player.setFavorite(wanted, forTrackID: id); return true }, play: { request in
                 switch request {
                 case .track(let track): player.play([track])
@@ -96,6 +98,7 @@ struct ShellPreview: View {
                 return true
             }, signOut: {
                 player.stop()
+                lyrics.invalidate()
                 home.clear()
                 library.invalidate()
                 search.invalidate()
@@ -125,6 +128,34 @@ struct ShellPreview: View {
             if StoreCaptureMode.isActive { player.pause() }
         }
         return player
+    }
+
+    static func previewLyrics() -> LyricsModel {
+        LyricsModel { trackID in
+            switch trackID {
+            case "low-tide":
+                return TrackLyrics(lines: [
+                    LyricsLine(id: 0, startTime: 12, text: "Salt on the pier as the evening slows"),
+                    LyricsLine(id: 1, startTime: 34, text: "Harbor lights flicker in tidal rows"),
+                    LyricsLine(id: 2, startTime: 60, text: "Drift past the buoys where the currents bend"),
+                    LyricsLine(id: 3, startTime: 88, text: "Hold onto the echo before it ends"),
+                    LyricsLine(id: 4, startTime: 112, text: "Low tide draws a quiet line in sand"),
+                    LyricsLine(id: 5, startTime: 135, text: "Moonlight settles on an open hand"),
+                    LyricsLine(id: 6, startTime: 158, text: "Stay till the morning turns the silver blue"),
+                    LyricsLine(id: 7, startTime: 178, text: "Every wave carries what we used to know"),
+                    LyricsLine(id: 8, startTime: 195, text: "Out beyond the breakwater, soft and slow"),
+                ])
+            case "glass-tides":
+                return TrackLyrics(lines: [
+                    LyricsLine(id: 0, text: "Glass tides rise beneath the northern sky"),
+                    LyricsLine(id: 1, text: "Reflections shimmer as the boats drift by"),
+                    LyricsLine(id: 2, text: "No clock can measure how the waters gleam"),
+                    LyricsLine(id: 3, text: "Stillness lingers like an autumn dream"),
+                ])
+            default:
+                return nil
+            }
+        }
     }
 }
 

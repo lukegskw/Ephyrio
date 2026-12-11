@@ -22,7 +22,9 @@ struct RootView: View {
         Group {
             if let session = auth.session {
                 #if os(iOS)
-                AppShell(player: AppEnvironment.shared.player, home: AppEnvironment.shared.homeModel(for: session),
+                AppShell(player: AppEnvironment.shared.player,
+                         lyrics: AppEnvironment.shared.lyricsModel(for: session),
+                         home: AppEnvironment.shared.homeModel(for: session),
                          library: AppEnvironment.shared.libraryModel(for: session),
                          search: AppEnvironment.shared.searchModel(for: session),
                          details: AppEnvironment.shared.detailsProvider(for: session),

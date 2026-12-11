@@ -6,7 +6,10 @@ import JellyCore
 /// AirPlay and the queue (drag to reorder, swipe to remove, tap to jump). Everything goes through the shared engine.
 struct NowPlayingView: View {
     let player: PlayerEngine
+    let lyrics: LyricsModel
     let close: () -> Void
+
+    private enum Panel: Equatable { case artwork, queue, lyrics }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -14,25 +17,33 @@ struct NowPlayingView: View {
 
     @Environment(\.artworkStore) private var store
     @State private var wash: Color?
-    @State private var showsQueue: Bool = {
+    @State private var panel: Panel = {
         #if DEBUG
-        return StoreCaptureMode.isActive && StoreCaptureMode.scene == "queue"
-        #else
-        return false
+        if StoreCaptureMode.isActive {
+            if StoreCaptureMode.scene == "queue" { return .queue }
+            if StoreCaptureMode.scene == "lyrics" { return .lyrics }
+        }
         #endif
+        return .artwork
     }()
 
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            if showsQueue {
+            switch panel {
+            case .queue:
                 QueueList(player: player)
-            } else if dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact {
-                ScrollView { artworkAndTitle }.accessibilityIdentifier("nowPlaying.scroll")
-            } else {
-                artworkAndTitle
+            case .lyrics:
+                compactTrackHeader
+                LyricsPanelView(player: player, lyrics: lyrics)
+            case .artwork:
+                if dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact {
+                    ScrollView { artworkAndTitle }.accessibilityIdentifier("nowPlaying.scroll")
+                } else {
+                    artworkAndTitle
+                }
+                Spacer(minLength: 8)
             }
-            Spacer(minLength: 8)
             ScrubBar(player: player).padding(.horizontal, 28)
             transport.padding(.top, 8)
             bottomBar.padding(.horizontal, 36).padding(.vertical, 14)
@@ -49,8 +60,15 @@ struct NowPlayingView: View {
             guard let image = player.currentTrack?.image, let store else { return }
             wash = await store.washColor(for: image, width: 600).map(\.color)
         }
+        .task(id: lyricsLoadKey) {
+            if let id = lyricsLoadKey { lyrics.load(for: id) }
+        }
         .onChange(of: player.currentTrack == nil) { _, empty in if empty { close() } }
         // No identifier on this container: it would replace the identifiers of everything inside it.
+    }
+
+    private var lyricsLoadKey: String? {
+        panel == .lyrics ? player.currentTrack?.id : nil
     }
 
     // MARK: Pieces
@@ -63,7 +81,7 @@ struct NowPlayingView: View {
             .accessibilityLabel(L10n.text("Close"))
             .accessibilityIdentifier("nowPlaying.close")
             Spacer()
-            Text(showsQueue ? L10n.text("Queue") : L10n.text("Now Playing"))
+            Text(topBarTitle)
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -79,6 +97,36 @@ struct NowPlayingView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, verticalSizeClass == .compact ? 10 : 20)
+    }
+
+    @ViewBuilder
+    private var compactTrackHeader: some View {
+        if let track = player.currentTrack {
+            HStack(spacing: 12) {
+                ArtworkView(image: track.image, cornerRadius: 8, pixelWidth: 160)
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(track.title).font(.subheadline.bold()).lineLimit(1)
+                        .accessibilityIdentifier("nowPlaying.title")
+                    Text(track.artistName).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                        .accessibilityIdentifier("nowPlaying.artist")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button { actions.setFavorite(track.id, !track.isFavorite) } label: {
+                    Image(systemName: track.isFavorite ? "heart.fill" : "heart")
+                        .font(.title3)
+                        .foregroundStyle(track.isFavorite ? Theme.gold : Theme.text)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(track.isFavorite ? L10n.text("Remove from favorites") : L10n.text("Add to favorites"))
+                .accessibilityIdentifier("nowPlaying.favorite")
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 8)
+            .padding(.bottom, 4)
+        }
     }
 
     @ViewBuilder
@@ -142,20 +190,39 @@ struct NowPlayingView: View {
 
     private var bottomBar: some View {
         HStack {
+            Button { panel = panel == .lyrics ? .artwork : .lyrics } label: {
+                Image(systemName: panel == .lyrics ? "quote.bubble.fill" : "quote.bubble")
+                    .font(.title3)
+                    .foregroundStyle(panel == .lyrics ? Theme.accent : Theme.text)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(L10n.text("Lyrics"))
+            .accessibilityValue(panel == .lyrics ? L10n.text("Shown") : L10n.text("Hidden"))
+            .accessibilityIdentifier("nowPlaying.lyrics")
+            Spacer()
             AirPlayButton()
                 .frame(width: 44, height: 44)
                 .accessibilityLabel(L10n.text("AirPlay"))
                 .accessibilityIdentifier("nowPlaying.airplay")
             Spacer()
-            Button { showsQueue.toggle() } label: {
+            Button { panel = panel == .queue ? .artwork : .queue } label: {
                 Image(systemName: "list.bullet").font(.title3)
-                    .foregroundStyle(showsQueue ? Theme.accent : Theme.text)
+                    .foregroundStyle(panel == .queue ? Theme.accent : Theme.text)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(L10n.text("Queue"))
-            .accessibilityValue(showsQueue ? L10n.text("Shown") : L10n.text("Hidden"))
+            .accessibilityValue(panel == .queue ? L10n.text("Shown") : L10n.text("Hidden"))
             .accessibilityIdentifier("nowPlaying.queue")
+        }
+    }
+
+    private var topBarTitle: String {
+        switch panel {
+        case .artwork: L10n.text("Now Playing")
+        case .queue: L10n.text("Queue")
+        case .lyrics: L10n.text("Lyrics")
         }
     }
 

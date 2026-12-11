@@ -215,6 +215,58 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["nowPlaying.title"].waitForExistence(timeout: 5), "tapping still opens the player")
     }
 
+    func testSyncedLyricsHighlightsCurrentLineAndTappingALineSeeksTheEngine() {
+        let app = openPlayer()
+        let lyricsButton = app.buttons["nowPlaying.lyrics"]
+        XCTAssertTrue(lyricsButton.waitForExistence(timeout: 3))
+        lyricsButton.tap()
+        XCTAssertTrue(waitForValue(lyricsButton, "Shown"))
+
+        let activeLine = app.buttons["nowPlaying.lyrics.line.3"]
+        XCTAssertTrue(activeLine.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForValue(activeLine, "Current line"))
+
+        let targetLine = app.buttons["nowPlaying.lyrics.line.6"]
+        XCTAssertTrue(targetLine.waitForExistence(timeout: 3))
+        if !targetLine.isHittable {
+            app.swipeUp()
+        }
+        targetLine.tap()
+
+        XCTAssertTrue(app.staticTexts["nowPlaying.elapsed"].wait(for: \.label, toEqual: "2:38", timeout: 3))
+        XCTAssertTrue(waitForValue(targetLine, "Current line"))
+
+        app.buttons["nowPlaying.close"].tap()
+        let progress = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Playback progress'")).firstMatch
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        let engineClock = (progress.value as? String ?? "").components(separatedBy: " of ").first ?? ""
+        XCTAssertEqual(engineClock, "2:38", "tapping a lyric line must seek the engine; saw \(progress.value ?? "nothing")")
+    }
+
+    func testLyricsSwitchesBetweenUnsyncedUnavailableAndQueueMutuallyExclusively() {
+        let app = openPlayer()
+        let lyricsButton = app.buttons["nowPlaying.lyrics"]
+        let queueButton = app.buttons["nowPlaying.queue"]
+
+        lyricsButton.tap()
+        XCTAssertTrue(waitForValue(lyricsButton, "Shown"))
+        queueButton.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["nowPlaying.queueList"].waitForExistence(timeout: 3))
+        XCTAssertTrue(waitForValue(lyricsButton, "Hidden"))
+
+        lyricsButton.tap()
+        XCTAssertTrue(waitForValue(queueButton, "Hidden"))
+        XCTAssertTrue(app.buttons["nowPlaying.lyrics.line.3"].waitForExistence(timeout: 3))
+
+        app.buttons["nowPlaying.next"].tap()
+        XCTAssertTrue(app.staticTexts["nowPlaying.title"].wait(for: \.label, toEqual: "Glass Tides", timeout: 3))
+        XCTAssertTrue(app.staticTexts["nowPlaying.lyrics.unsynced"].waitForExistence(timeout: 3))
+
+        app.buttons["nowPlaying.next"].tap()
+        XCTAssertTrue(app.staticTexts["nowPlaying.title"].wait(for: \.label, toEqual: "Harbor Lights over the Northern Coast", timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["nowPlaying.lyrics.unavailable"].waitForExistence(timeout: 3))
+    }
+
     // MARK: Helpers
 
     private func clockSeconds(_ text: String) -> Double {
