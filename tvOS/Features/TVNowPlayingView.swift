@@ -231,9 +231,6 @@ private struct TVLyricsView: View {
                     .accessibilityIdentifier("tv.lyrics.elapsed")
             }
             Spacer(minLength: 16)
-            Button(L10n.text("Done")) { dismiss() }
-                .jellySecondaryButton()
-                .accessibilityIdentifier("tv.lyrics.done")
         }
         .frame(width: 380, alignment: .leading)
     }
