@@ -318,4 +318,33 @@ import XCTest
         focus(toggleMode, in: app)
         XCTAssertTrue(toggleMode.hasFocus)
     }
+
+    func testLyricsOpensHighlightsAndSelectingALineSeeksThePlayer() {
+        let app = launch(tab: "nowPlaying")
+        let lyricsButton = app.buttons["tv.player.lyrics"]
+        XCTAssertTrue(lyricsButton.waitForExistence(timeout: 5), app.debugDescription)
+        focus(lyricsButton, in: app, attempts: 20)
+        remote.press(.select)
+
+        let targetLine = app.buttons["tv.lyrics.line.3"]
+        XCTAssertTrue(targetLine.waitForExistence(timeout: 5), app.debugDescription)
+        focus(targetLine, in: app, attempts: 20)
+        remote.press(.select)
+
+        let elapsed = app.staticTexts["tv.lyrics.elapsed"]
+        XCTAssertTrue(elapsed.waitForExistence(timeout: 3))
+        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "1:28"), object: elapsed)
+        XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 3), .completed, "elapsed=\(elapsed.label)")
+        XCTAssertEqual(targetLine.value as? String, "Current line")
+
+        let lyricsShot = XCTAttachment(screenshot: app.screenshot())
+        lyricsShot.name = "tvOS Synced Lyrics"
+        lyricsShot.lifetime = .keepAlways
+        add(lyricsShot)
+
+        remote.press(.menu)
+        let position = app.buttons["tv.player.position"]
+        XCTAssertTrue(position.waitForExistence(timeout: 5))
+        XCTAssertTrue(position.label.contains("1:28"), "position=\(position.label)")
+    }
 }

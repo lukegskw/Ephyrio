@@ -11,6 +11,7 @@ import JellyCore
     let library: LibraryModel
     let search: SearchModel
     let details: DetailsProvider
+    let lyrics: LyricsModel
     let streaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
     private let tracks: [Track]
 
@@ -52,6 +53,7 @@ import JellyCore
         }
         if StoreCaptureMode.isActive && StoreCaptureMode.scene == "search" { search.setQuery("Nova"); search.submit() }
         player = PlayerEngine(backend: TVSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
+        lyrics = Self.makePreviewLyrics()
         if !ProcessInfo.processInfo.arguments.contains("--tv-empty-queue") { player.play(tracks); player.pause() }
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--tv-query"),
            ProcessInfo.processInfo.arguments.indices.contains(index + 1) {
@@ -78,9 +80,37 @@ import JellyCore
             }
             return self.player.currentTrack != nil
         }, favorite: { [weak self] id, wanted in self?.player.setFavorite(wanted, forTrackID: id); return true },
-                  clearCaches: { [home] in await home.clearAndReload() }, signOut: { [weak self] in
-            self?.player.stop(); self?.home.invalidate(); self?.library.invalidate(); self?.search.invalidate(); self?.signedIn = false
-        }, librarySync: LibrarySyncStatus(), synchronize: {})
+                  clearCaches: { [home, lyrics] in lyrics.clearCache(); await home.clearAndReload() }, signOut: { [weak self] in
+            self?.player.stop(); self?.lyrics.invalidate(); self?.home.invalidate(); self?.library.invalidate(); self?.search.invalidate(); self?.signedIn = false
+        }, librarySync: LibrarySyncStatus(), synchronize: {}, lyrics: lyrics)
+    }
+
+    private static func makePreviewLyrics() -> LyricsModel {
+        LyricsModel { trackID in
+            switch trackID {
+            case "low-tide":
+                return TrackLyrics(lines: [
+                    LyricsLine(id: 0, startTime: 12, text: "Salt on the pier as the evening slows"),
+                    LyricsLine(id: 1, startTime: 34, text: "Harbor lights flicker in tidal rows"),
+                    LyricsLine(id: 2, startTime: 60, text: "Drift past the buoys where the currents bend"),
+                    LyricsLine(id: 3, startTime: 88, text: "Hold onto the echo before it ends"),
+                    LyricsLine(id: 4, startTime: 112, text: "Low tide draws a quiet line in sand"),
+                    LyricsLine(id: 5, startTime: 135, text: "Moonlight settles on an open hand"),
+                    LyricsLine(id: 6, startTime: 158, text: "Stay till the morning turns the silver blue"),
+                    LyricsLine(id: 7, startTime: 178, text: "Every wave carries what we used to know"),
+                    LyricsLine(id: 8, startTime: 195, text: "Out beyond the breakwater, soft and slow"),
+                ])
+            case "glass-tides":
+                return TrackLyrics(lines: [
+                    LyricsLine(id: 0, text: "Glass tides rise beneath the northern sky"),
+                    LyricsLine(id: 1, text: "Reflections shimmer as the boats drift by"),
+                    LyricsLine(id: 2, text: "No clock can measure how the waters gleam"),
+                    LyricsLine(id: 3, text: "Stillness lingers like an autumn dream"),
+                ])
+            default:
+                return nil
+            }
+        }
     }
 }
 

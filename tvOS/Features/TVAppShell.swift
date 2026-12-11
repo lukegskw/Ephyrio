@@ -19,6 +19,7 @@ import JellyCore
     var librarySync: LibrarySyncStatus? = nil
     var synchronize: (@MainActor () async -> Void)? = nil
     var refreshFavorite: @MainActor (String) async -> Void = { _ in }
+    var lyrics: LyricsModel = LyricsModel { _ in nil }
 
     static func live(session: UserSession) -> TVContext {
         let environment = AppEnvironment.shared
@@ -33,7 +34,8 @@ import JellyCore
                          },
                          clearCaches: { await environment.clearCaches() }, signOut: { await environment.signOut() }, librarySync: environment.librarySync,
                          synchronize: { await environment.synchronizeLibrary(full: true) },
-                         refreshFavorite: { await environment.refreshFavorite(id: $0, for: session) })
+                         refreshFavorite: { await environment.refreshFavorite(id: $0, for: session) },
+                         lyrics: environment.lyricsModel(for: session))
     }
 }
 

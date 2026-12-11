@@ -12,8 +12,9 @@ struct TVNowPlayingView: View {
     }()
     @State private var favoritePending = false
     @State private var favoriteFailed = false
+    @State private var showsLyrics = false
     @FocusState private var focus: Control?
-    private enum Control: Hashable { case play, timeline, queue }
+    private enum Control: Hashable { case play, timeline, queue, lyrics }
     private var player: PlayerEngine { context.player }
 
     var body: some View {
@@ -90,6 +91,10 @@ struct TVNowPlayingView: View {
                                 }
                                 .buttonStyle(EphyrioFocusButtonStyle(emphasis: .standard, isActive: track.isFavorite, activeForeground: Theme.gold))
                                 .disabled(favoritePending)
+                                Button(L10n.text("Lyrics"), systemImage: "quote.bubble") { showsLyrics = true }
+                                    .jellySecondaryButton()
+                                    .focused($focus, equals: .lyrics)
+                                    .accessibilityIdentifier("tv.player.lyrics")
                             }
                             if player.isBuffering {
                                 Text(L10n.text("Buffering…")).font(.caption).foregroundStyle(Theme.muted)
@@ -104,6 +109,7 @@ struct TVNowPlayingView: View {
             }
         }
         .sheet(isPresented: $showsQueue) { TVQueueView(player: player) }
+        .sheet(isPresented: $showsLyrics) { TVLyricsView(player: player, lyrics: context.lyrics) }
         .task(id: player.currentTrack?.id) {
             if let id = player.currentTrack?.id { await context.refreshFavorite(id) }
         }
@@ -169,5 +175,220 @@ private struct TVQueueView: View {
             }.navigationTitle(L10n.text("Queue (\(player.queueItems.count))"))
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("Done")) { dismiss() }.jellySecondaryButton() } }
         }.ephyrioTheme().onExitCommand { dismiss() }
+    }
+}
+
+private struct TVLyricsView: View {
+    let player: PlayerEngine
+    let lyrics: LyricsModel
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focusedLine: Int?
+
+    var body: some View {
+        ZStack {
+            if let track = player.currentTrack {
+                ArtworkView(image: track.image, cornerRadius: 0)
+                    .blur(radius: 75)
+                    .opacity(0.20)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+            }
+            HStack(alignment: .top, spacing: 64) {
+                sidebar
+                lyricsContent
+            }
+            .padding(.horizontal, 80)
+            .padding(.vertical, 56)
+        }
+        .task(id: player.currentTrack?.id) {
+            if let id = player.currentTrack?.id {
+                lyrics.load(for: id)
+            }
+        }
+        .ephyrioTheme()
+        .onExitCommand { dismiss() }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if let track = player.currentTrack {
+                ArtworkView(image: track.image, cornerRadius: 20, pixelWidth: 900)
+                    .frame(width: 320, height: 320)
+                    .accessibilityHidden(true)
+                Text(track.title)
+                    .font(.title3.bold())
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(2)
+                Text(track.artistName)
+                    .font(.callout)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+                Text("\(clock(player.elapsed)) / \(clock(player.duration))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("tv.lyrics.elapsed")
+            }
+            Spacer(minLength: 16)
+            Button(L10n.text("Done")) { dismiss() }
+                .jellySecondaryButton()
+                .accessibilityIdentifier("tv.lyrics.done")
+        }
+        .frame(width: 380, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var lyricsContent: some View {
+        switch lyrics.state {
+        case .idle, .loading:
+            VStack(spacing: 16) {
+                ProgressView()
+                Text(L10n.text("Loading lyrics…"))
+                    .font(.title3)
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("tv.lyrics.loading")
+
+        case .unavailable:
+            ContentUnavailableView(
+                L10n.text("No lyrics available"),
+                systemImage: "quote.bubble",
+                description: Text(L10n.text("Lyrics from your Jellyfin server appear here when available."))
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("tv.lyrics.unavailable")
+
+        case .failed(_, let message):
+            VStack(spacing: 20) {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.largeTitle)
+                    .foregroundStyle(Theme.gold)
+                    .accessibilityHidden(true)
+                Text(L10n.key(message))
+                    .font(.title3)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                Button(L10n.text("Retry")) { lyrics.retry() }
+                    .jellySecondaryButton()
+                    .accessibilityIdentifier("tv.lyrics.retry")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+        case .loaded(_, let trackLyrics):
+            if trackLyrics.isSynced {
+                syncedList(trackLyrics)
+            } else {
+                unsyncedList(trackLyrics)
+            }
+        }
+    }
+
+    private func syncedList(_ trackLyrics: TrackLyrics) -> some View {
+        let activeIndex = trackLyrics.activeLineIndex(at: player.elapsed)
+        return ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(trackLyrics.lines) { line in
+                        let isActive = activeIndex == line.id
+                        Button {
+                            if let start = line.startTime {
+                                Task { await player.seek(to: start) }
+                            }
+                        } label: {
+                            Text(line.text)
+                                .font(.title2.bold())
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(TVLyricLineButtonStyle(isActive: isActive, reduceMotion: reduceMotion))
+                        .id(line.id)
+                        .focused($focusedLine, equals: line.id)
+                        .accessibilityLabel(line.text)
+                        .accessibilityValue(isActive ? L10n.text("Current line") : "")
+                        .accessibilityHint(L10n.text("Jump to this line"))
+                        .accessibilityIdentifier("tv.lyrics.line.\(line.id)")
+                    }
+                }
+                .padding(.vertical, 32)
+                .padding(.horizontal, 12)
+            }
+            .onAppear {
+                if let target = activeIndex {
+                    scrollTo(target, proxy: proxy, animated: false)
+                }
+            }
+            .onChange(of: activeIndex) { _, target in
+                guard focusedLine == nil, let target else { return }
+                scrollTo(target, proxy: proxy, animated: !reduceMotion)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func unsyncedList(_ trackLyrics: TrackLyrics) -> some View {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(L10n.text("Unsynced lyrics"))
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("tv.lyrics.unsynced")
+                ForEach(trackLyrics.lines) { line in
+                    Text(line.text)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Theme.text.opacity(0.92))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.vertical, 24)
+        }
+        .focusable()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func scrollTo(_ lineID: Int, proxy: ScrollViewProxy, animated: Bool) {
+        let anchor = UnitPoint(x: 0.5, y: 0.30)
+        if animated {
+            withAnimation(.easeInOut(duration: 0.35)) {
+                proxy.scrollTo(lineID, anchor: anchor)
+            }
+        } else {
+            proxy.scrollTo(lineID, anchor: anchor)
+        }
+    }
+
+    private func clock(_ seconds: TimeInterval) -> String {
+        let value = seconds.isFinite ? Int(max(seconds, 0)) : 0
+        return String(format: "%d:%02d", value / 60, value % 60)
+    }
+}
+
+private struct TVLyricLineButtonStyle: ButtonStyle {
+    let isActive: Bool
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        BodyView(configuration: configuration, isActive: isActive, reduceMotion: reduceMotion)
+    }
+
+    private struct BodyView: View {
+        let configuration: Configuration
+        let isActive: Bool
+        let reduceMotion: Bool
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .foregroundStyle(isFocused ? Theme.onAccent : (isActive ? Theme.text : Theme.text.opacity(0.45)))
+                .background(
+                    isFocused ? Theme.accent : (isActive ? Theme.ink3 : Color.clear),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                )
+                .scaleEffect(isFocused ? 1.02 : 1.0, anchor: .leading)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isFocused)
+        }
     }
 }
