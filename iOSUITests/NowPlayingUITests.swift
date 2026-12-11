@@ -271,10 +271,16 @@ final class NowPlayingUITests: XCTestCase {
         let app = openPlayer()
         app.buttons["nowPlaying.devices"].tap()
 
-        XCTAssertTrue(app.buttons["devices.local"].waitForExistence(timeout: 3))
+        let local = app.buttons["devices.local"]
+        XCTAssertTrue(local.waitForExistence(timeout: 3))
         let livingRoom = app.buttons["devices.cast.cast-living"]
         XCTAssertTrue(livingRoom.waitForExistence(timeout: 3))
-        XCTAssertTrue(app.descendants(matching: .any)["nowPlaying.airplay"].waitForExistence(timeout: 3))
+        let airplay = app.descendants(matching: .any)["nowPlaying.airplay"]
+        XCTAssertTrue(airplay.waitForExistence(timeout: 3))
+
+        XCTAssertEqual(local.frame.height, livingRoom.frame.height, accuracy: 4)
+        XCTAssertEqual(local.frame.height, airplay.frame.height, accuracy: 4)
+        XCTAssertGreaterThanOrEqual(airplay.frame.width, local.frame.width * 0.85)
 
         livingRoom.tap()
         let disconnect = app.buttons["devices.cast.disconnect"]

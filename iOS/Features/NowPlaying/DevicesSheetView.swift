@@ -4,6 +4,8 @@ import UIKit
 
 /// Unified Spotify-style device picker combining This iPhone/iPad, Chromecast devices, and AirPlay & Bluetooth.
 struct DevicesSheetView: View {
+    private static let deviceRowMinHeight: CGFloat = 64
+
     let chromecast: ChromecastService
     let isOnline: Bool
     let close: () -> Void
@@ -32,7 +34,12 @@ struct DevicesSheetView: View {
                                     .foregroundStyle(Theme.accent)
                             }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
+                    .listRowInsets(EdgeInsets())
                     .listRowBackground(Theme.ink2)
                     .accessibilityIdentifier("devices.local")
                 }
@@ -42,6 +49,10 @@ struct DevicesSheetView: View {
                         Label(L10n.text("Connect to Wi-Fi to cast from your Jellyfin server."), systemImage: "wifi.slash")
                             .font(.subheadline)
                             .foregroundStyle(Theme.muted)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+                            .listRowInsets(EdgeInsets())
                             .listRowBackground(Theme.ink2)
                             .accessibilityIdentifier("devices.offlineWarning")
                     }
@@ -53,6 +64,10 @@ struct DevicesSheetView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(Theme.muted)
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+                        .listRowInsets(EdgeInsets())
                         .listRowBackground(Theme.ink2)
                         .accessibilityIdentifier("devices.scanning")
                     } else {
@@ -86,8 +101,13 @@ struct DevicesSheetView: View {
                                         ProgressView().tint(Theme.text)
                                     }
                                 }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
                             .disabled(!isOnline && !isSelected)
+                            .listRowInsets(EdgeInsets())
                             .listRowBackground(Theme.ink2)
                             .accessibilityIdentifier("devices.cast.\(device.id)")
 
@@ -107,11 +127,21 @@ struct DevicesSheetView: View {
                                     .accessibilityLabel(L10n.text("Volume"))
                                     .accessibilityIdentifier("devices.cast.volume")
                                 }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight)
+                                .listRowInsets(EdgeInsets())
                                 .listRowBackground(Theme.ink2)
 
-                                Button(L10n.text("Disconnect"), role: .destructive) {
+                                Button(role: .destructive) {
                                     chromecast.disconnect()
+                                } label: {
+                                    Text(L10n.text("Disconnect"))
+                                        .padding(.horizontal, 16)
+                                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                        .contentShape(Rectangle())
                                 }
+                                .listRowInsets(EdgeInsets())
                                 .listRowBackground(Theme.ink2)
                                 .accessibilityIdentifier("devices.cast.disconnect")
                             }
@@ -133,14 +163,23 @@ struct DevicesSheetView: View {
                             .foregroundStyle(Theme.text)
                             .frame(width: 28)
                         Text(L10n.text("AirPlay & Bluetooth"))
-                            .font(.body)
+                            .font(.body.weight(.semibold))
                             .foregroundStyle(Theme.text)
                         Spacer()
-                        AirPlayButton()
-                            .frame(width: 44, height: 44)
-                            .accessibilityLabel(L10n.text("AirPlay"))
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .overlay {
+                        AirPlayFullRowOverlay()
+                            .accessibilityLabel(L10n.text("AirPlay & Bluetooth"))
                             .accessibilityIdentifier("nowPlaying.airplay")
                     }
+                    .listRowInsets(EdgeInsets())
                     .listRowBackground(Theme.ink2)
                 }
             }
@@ -159,15 +198,55 @@ struct DevicesSheetView: View {
     }
 }
 
-/// System route picker (AirPlay and Bluetooth outputs).
-struct AirPlayButton: UIViewRepresentable {
-    func makeUIView(context: Context) -> AVRoutePickerView {
-        let picker = AVRoutePickerView()
-        picker.tintColor = UIColor(Theme.text)
-        picker.activeTintColor = UIColor(Theme.accent)
-        picker.prioritizesVideoDevices = false
-        return picker
+/// Invisible full-row overlay routing any tap across the entire AirPlay card to the native `AVRoutePickerView`.
+private struct AirPlayFullRowOverlay: UIViewRepresentable {
+    func makeUIView(context: Context) -> FullRowRoutePickerContainer {
+        FullRowRoutePickerContainer()
     }
 
-    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
+    func updateUIView(_ view: FullRowRoutePickerContainer, context: Context) {}
+}
+
+private final class FullRowRoutePickerContainer: UIView {
+    private let picker = AVRoutePickerView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        picker.prioritizesVideoDevices = false
+        // Keep the system control hit-testable while displaying the unified SwiftUI row underneath.
+        picker.alpha = 0.02
+        addSubview(picker)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        picker.frame = bounds
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard !isHidden, isUserInteractionEnabled, bounds.contains(point) else {
+            return nil
+        }
+        if let button = Self.firstButton(in: picker) {
+            return button
+        }
+        return picker.hitTest(convert(point, to: picker), with: event) ?? picker
+    }
+
+    private static func firstButton(in view: UIView) -> UIButton? {
+        if let button = view as? UIButton {
+            return button
+        }
+        for subview in view.subviews {
+            if let found = firstButton(in: subview) {
+                return found
+            }
+        }
+        return nil
+    }
 }
