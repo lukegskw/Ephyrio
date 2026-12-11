@@ -10,15 +10,59 @@ struct TVSearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 36) {
                 if model.phase == .idle {
-                    Text(L10n.text("Find songs, albums, artists and playlists.")).font(.title2).padding(.horizontal, 70)
-                    if !model.recents.isEmpty {
-                        HStack {
-                            Text(L10n.text("Recent searches")).font(.title2.bold())
-                            Spacer()
-                            Button(L10n.text("Clear")) { model.clearRecents() }.jellySecondaryButton()
-                        }.padding(.horizontal, 70)
-                        ForEach(model.recents, id: \.self) { term in
-                            Button(term) { model.useRecent(term) }.jellySecondaryButton().padding(.horizontal, 70)
+                    if model.recents.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.title3)
+                                .foregroundStyle(Theme.muted)
+                                .accessibilityHidden(true)
+                            Text(L10n.text("Search your music"))
+                                .font(.headline)
+                                .foregroundStyle(Theme.text)
+                            Text(L10n.text("Find songs, albums, artists and playlists."))
+                                .font(.callout)
+                                .foregroundStyle(Theme.muted)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 70)
+                        .padding(.top, 48)
+                        .accessibilityIdentifier("tv.search.prompt")
+                    } else {
+                        VStack(alignment: .leading, spacing: 18) {
+                            HStack(alignment: .center) {
+                                Text(L10n.text("Recent searches"))
+                                    .font(.headline)
+                                    .foregroundStyle(Theme.muted)
+                                Spacer()
+                                Button(L10n.text("Clear")) { model.clearRecents() }
+                                    .jellyCompactButton()
+                                    .accessibilityIdentifier("tv.search.clearRecents")
+                            }
+                            .padding(.horizontal, 70)
+                            ScrollView(.horizontal) {
+                                LazyHStack(spacing: 20) {
+                                    ForEach(Array(model.recents.enumerated()), id: \.element) { index, term in
+                                        Button {
+                                            model.useRecent(term)
+                                        } label: {
+                                            HStack(spacing: 12) {
+                                                Image(systemName: "clock.arrow.circlepath")
+                                                    .font(.callout)
+                                                    .opacity(0.75)
+                                                Text(term)
+                                                    .lineLimit(1)
+                                            }
+                                        }
+                                        .jellySecondaryButton()
+                                        .accessibilityIdentifier("tv.search.recent.\(index)")
+                                    }
+                                }
+                                .padding(.horizontal, 70)
+                                .padding(.vertical, 16)
+                            }
+                            .scrollClipDisabled()
+                            .focusSection()
                         }
                     }
                 } else {

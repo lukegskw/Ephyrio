@@ -76,7 +76,8 @@ struct EphyrioFocusButtonStyle: ButtonStyle {
             configuration.label
                 .font(emphasis == .compact ? .callout : .body)
                 .fontWeight(isFocused || emphasis == .prominent ? .semibold : .medium)
-                .frame(maxWidth: emphasis == .row ? .infinity : nil, alignment: .leading)
+                .frame(width: emphasis == .iconCircle ? 88 : nil, height: emphasis == .iconCircle ? 88 : nil)
+                .frame(maxWidth: emphasis == .row ? .infinity : nil, alignment: emphasis == .row ? .leading : .center)
                 .foregroundStyle(foregroundColor)
                 .padding(.horizontal, paddingX)
                 .padding(.vertical, paddingY)
@@ -90,7 +91,7 @@ struct EphyrioFocusButtonStyle: ButtonStyle {
 
         private var paddingX: CGFloat {
             switch emphasis {
-            case .iconCircle: 22
+            case .iconCircle: 0
             case .compact: 20
             case .row: 28
             case .standard, .prominent: 28
@@ -98,7 +99,7 @@ struct EphyrioFocusButtonStyle: ButtonStyle {
         }
         private var paddingY: CGFloat {
             switch emphasis {
-            case .iconCircle: 16
+            case .iconCircle: 0
             case .compact: 8
             case .row: 18
             case .standard, .prominent: 14

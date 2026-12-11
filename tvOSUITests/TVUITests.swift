@@ -1,6 +1,67 @@
 import XCTest
 
 @MainActor final class TVUITests: XCTestCase {
+    func testSettingsBackButtonReturnsFocusToSettingsTab() {
+        let app = launch(tab: "settings")
+        let quality = app.buttons["tv.settings.quality"]
+        XCTAssertTrue(quality.waitForExistence(timeout: 5))
+        focus(quality, in: app)
+        XCTAssertTrue(quality.hasFocus)
+
+        remote.press(.menu)
+        let settingsTab = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settingsTab.wait(for: \.hasFocus, toEqual: true, timeout: 3), app.debugDescription)
+
+        focus(app.buttons["tv.settings.signout"], in: app, attempts: 24)
+        remote.press(.menu)
+        XCTAssertTrue(settingsTab.wait(for: \.hasFocus, toEqual: true, timeout: 3), app.debugDescription)
+    }
+
+    func testSearchIdleSeparatesRecentSearchesFromEmptyPrompt() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing-tv", "--tv-tab", "search", "--tv-recents"]
+        app.launchEnglishFixture()
+
+        XCTAssertTrue(app.staticTexts["Recent searches"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["tv.search.recent.0"].exists)
+        XCTAssertFalse(app.staticTexts["Find songs, albums, artists and playlists."].exists)
+        let recentsShot = XCTAttachment(screenshot: app.screenshot())
+        recentsShot.name = "tvOS Search idle with recent searches"
+        recentsShot.lifetime = .keepAlways
+        add(recentsShot)
+
+        let clear = app.buttons["tv.search.clearRecents"]
+        focus(clear, in: app)
+        remote.press(.select)
+
+        XCTAssertTrue(app.staticTexts["Find songs, albums, artists and playlists."].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Recent searches"].waitForNonExistence(timeout: 3))
+        let emptyShot = XCTAttachment(screenshot: app.screenshot())
+        emptyShot.name = "tvOS Search idle empty prompt"
+        emptyShot.lifetime = .keepAlways
+        add(emptyShot)
+    }
+
+    func testArtistCardsShowCircularArtworkWhileMixAndAlbumCardsStaySquare() {
+        let app = launch(tab: "home")
+        let artist = app.buttons["tv.item.artist-nova"]
+        XCTAssertTrue(artist.waitForExistence(timeout: 5), app.debugDescription)
+        focus(artist, in: app, attempts: 28)
+        XCTAssertTrue(artist.hasFocus)
+        let homeArtistsShot = XCTAttachment(screenshot: app.screenshot())
+        homeArtistsShot.name = "tvOS Home Your Artists circular and Made for You square"
+        homeArtistsShot.lifetime = .keepAlways
+        add(homeArtistsShot)
+
+        remote.press(.select)
+        let play = app.buttons["tv.detail.play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5), app.debugDescription)
+        let detailShot = XCTAttachment(screenshot: app.screenshot())
+        detailShot.name = "tvOS Artist detail circular header"
+        detailShot.lifetime = .keepAlways
+        add(detailShot)
+    }
+
     func testSettingsCanReturnToTabsAfterNavigatingToTheLastRow() {
         let app = launch(tab: "settings")
         let sync = app.buttons["tv.settings.sync"]
@@ -101,8 +162,15 @@ import XCTest
         let app = launch(tab: "nowPlaying")
         let playPause = app.buttons["tv.player.playPause"]
         XCTAssertTrue(playPause.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(playPause.frame.width, 80)
+        XCTAssertGreaterThanOrEqual(playPause.frame.height, 80)
+        XCTAssertLessThanOrEqual(abs(playPause.frame.width - playPause.frame.height), 2)
         XCTAssertEqual(playPause.label, "Play")
         focus(playPause, in: app)
+        let focusedPlayer = XCTAttachment(screenshot: app.screenshot())
+        focusedPlayer.name = "tvOS Now Playing circular transport controls"
+        focusedPlayer.lifetime = .keepAlways
+        add(focusedPlayer)
         remote.press(.playPause)
         XCTAssertTrue(playPause.wait(for: \.label, toEqual: "Pause", timeout: 3))
         remote.press(.playPause)

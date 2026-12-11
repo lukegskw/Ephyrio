@@ -34,9 +34,9 @@ private struct TVMixLabel: View {
                 .frame(width: 220, height: 220)
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "dot.radiowaves.left.and.right")
-                        .font(.callout.weight(.semibold))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(Theme.accent)
-                        .padding(10)
+                        .frame(width: 48, height: 48)
                         .background(Theme.ink2.opacity(0.92), in: Circle())
                         .overlay { Circle().strokeBorder(Theme.line, lineWidth: 1) }
                         .padding(12)
@@ -55,19 +55,81 @@ private struct TVMixLabel: View {
     }
 }
 
+/// Circular artist avatar so artist cards match iOS/macOS instead of using tvOS's rectangular card plate.
+struct TVArtistLabel: View {
+    let entry: LibraryEntry
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ArtworkView(image: entry.tvImage, cornerRadius: 0, placeholderSymbol: "person.fill")
+                .frame(width: 220, height: 220)
+                .clipShape(Circle())
+                .overlay {
+                    Circle()
+                        .strokeBorder(isFocused ? Theme.accent : Theme.line.opacity(0.7), lineWidth: isFocused ? 5 : 1.5)
+                }
+                .shadow(color: isFocused ? Theme.accent.opacity(0.45) : .black.opacity(0.35),
+                        radius: isFocused ? 20 : 10, y: isFocused ? 10 : 4)
+            Text(entry.tvTitle)
+                .font(.headline)
+                .foregroundStyle(isFocused ? Theme.accent : Theme.text)
+                .lineLimit(1)
+            Text(entry.tvSubtitle)
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+        }
+        .frame(width: 220, height: 340, alignment: .top)
+        .padding(12)
+    }
+}
+
+/// Custom button style for circular artist cards, suppressing tvOS's rectangular card plate and plain white focus plate.
+private struct TVArtistCardButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        BodyView(configuration: configuration)
+    }
+
+    private struct BodyView: View {
+        let configuration: Configuration
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed ? 0.97 : (isFocused ? 1.06 : 1.0))
+                .animation(.easeOut(duration: 0.16), value: isFocused)
+                .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+        }
+    }
+}
+
 struct TVMediaLink: View {
     let entry: LibraryEntry
     let request: (PlaybackRequest) -> Void
     var body: some View {
         Group {
             switch entry {
-            case .track(let track): Button { request(.track(track)) } label: { TVMediaLabel(entry: entry) }
+            case .track(let track):
+                Button { request(.track(track)) } label: { TVMediaLabel(entry: entry) }
+                    .buttonStyle(.card)
             case .genre(let genre):
-                NavigationLink(value: TVRoute.library(LibraryContent(kind: .albums, genreID: genre.id))) { TVMediaLabel(entry: entry) }
-            default: NavigationLink(value: TVRoute.item(entry)) { TVMediaLabel(entry: entry) }
+                NavigationLink(value: TVRoute.library(LibraryContent(kind: .albums, genreID: genre.id))) {
+                    TVMediaLabel(entry: entry)
+                }
+                .buttonStyle(.card)
+            case .artist:
+                NavigationLink(value: TVRoute.item(entry)) {
+                    TVArtistLabel(entry: entry)
+                }
+                .buttonStyle(TVArtistCardButtonStyle())
+            default:
+                NavigationLink(value: TVRoute.item(entry)) {
+                    TVMediaLabel(entry: entry)
+                }
+                .buttonStyle(.card)
             }
         }
-        .buttonStyle(.card)
         .accessibilityIdentifier("tv.item.\(entry.id)")
     }
 }
@@ -259,7 +321,14 @@ struct TVDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
                 HStack(spacing: 50) {
-                    ArtworkView(image: entry.tvImage).frame(width: 300, height: 300)
+                    if case .artist = entry {
+                        ArtworkView(image: entry.tvImage, cornerRadius: 0, placeholderSymbol: entry.tvSymbol)
+                            .frame(width: 300, height: 300)
+                            .clipShape(Circle())
+                    } else {
+                        ArtworkView(image: entry.tvImage, cornerRadius: 18, placeholderSymbol: entry.tvSymbol)
+                            .frame(width: 300, height: 300)
+                    }
                     VStack(alignment: .leading, spacing: 24) {
                         Text(entry.tvTitle).font(.largeTitle.bold())
                         Text(entry.tvSubtitle).foregroundStyle(Theme.muted)

@@ -42,7 +42,10 @@ import JellyCore
         }, loadOffset: { _, _ in 0 })
         details = DetailsProvider(albumTracks: { _ in tracks }, artistContent: { _ in ArtistContent(topTracks: tracks, albums: albums) },
                                   playlistTracks: { _ in tracks })
-        search = SearchModel { term in
+        let recentStore = ProcessInfo.processInfo.arguments.contains("--tv-recents")
+            ? InMemoryRecentSearches(["Nova", "Glass Tides"])
+            : InMemoryRecentSearches()
+        search = SearchModel(store: recentStore) { term in
             if term == "offline" { throw URLError(.notConnectedToInternet) }
             if term == "empty" { return SearchResults() }
             return SearchResults(tracks: tracks, albums: albums, artists: artists, playlists: playlists)

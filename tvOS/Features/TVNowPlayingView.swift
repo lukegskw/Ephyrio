@@ -29,7 +29,7 @@ struct TVNowPlayingView: View {
                             Text(track.title).font(.largeTitle.bold()).lineLimit(2).accessibilityIdentifier("tv.player.title")
                             Text(track.artistName).font(.title2).foregroundStyle(Theme.muted)
                             if let album = track.album { Text(album.name).foregroundStyle(Theme.muted) }
-                            HStack(spacing: 26) {
+                            HStack(spacing: 24) {
                                 transport(L10n.text("Shuffle"), symbol: "shuffle", active: player.isShuffled) { player.setShuffle(!player.isShuffled) }
                                 transport(L10n.text("Previous"), symbol: "backward.fill") { player.previous() }
                                 transport(player.isPlaying ? L10n.text("Pause") : L10n.text("Play"), symbol: player.isPlaying ? "pause.fill" : "play.fill") {
@@ -120,7 +120,10 @@ struct TVNowPlayingView: View {
         return String(format: "%d:%02d", value / 60, value % 60)
     }
     private func transport(_ title: String, symbol: String, active: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.title2).frame(width: 36, height: 32) }
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 30, weight: .semibold))
+        }
             .jellyIconButton(isActive: active)
             .accessibilityLabel(title)
             .accessibilityValue(active ? L10n.text("On") : L10n.text("Off"))

@@ -13,9 +13,13 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["nowPlaying.title"].label, "Low Tide")
         XCTAssertEqual(app.staticTexts["nowPlaying.artist"].label, "Nova Reyes")
         XCTAssertEqual(app.staticTexts["nowPlaying.elapsed"].label, "1:34")
+        let close = app.buttons["nowPlaying.close"]
+        let more = app.buttons["nowPlaying.more"]
+        XCTAssertGreaterThanOrEqual(close.frame.minY, 76, "Now Playing top bar must clear the sheet grabber (close.minY=\(close.frame.minY))")
+        XCTAssertEqual(close.frame.minY, more.frame.minY, accuracy: 2)
         capture(app, name: "Now Playing")
 
-        app.buttons["nowPlaying.close"].tap()
+        close.tap()
         XCTAssertTrue(app.staticTexts["miniPlayer.title"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["nowPlaying.title"].exists)
     }

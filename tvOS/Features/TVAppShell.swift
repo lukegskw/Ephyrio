@@ -105,8 +105,6 @@ private struct TVSettingsView: View {
     @State private var showsQuality = false
     @State private var status = ""
     @State private var tabAccess = TVTabAccess()
-    @FocusState private var focused: Control?
-    private enum Control: Hashable { case language }
 
     private var qualityTitle: String {
         let quality = context.streaming.quality(for: .wifi)
@@ -118,8 +116,6 @@ private struct TVSettingsView: View {
             VStack(alignment: .leading, spacing: 36) {
                 section(L10n.text("Language")) {
                     AppLanguagePicker()
-                        .focused($focused, equals: .language)
-                        .onMoveCommand { if $0 == .up { tabAccess.revealTabs() } }
                 }
 
                 section(L10n.text("Account")) {
@@ -221,7 +217,6 @@ private struct TVSettingsView: View {
             .padding(.vertical, 48)
         }
         .background(TVTabBridge(access: tabAccess).frame(width: 0, height: 0))
-        .onExitCommand { tabAccess.revealTabs() }
         .sheet(isPresented: $showsQuality) {
             TVQualitySheet(streaming: context.streaming) { showsQuality = false }
         }
@@ -294,18 +289,8 @@ private struct TVQualitySheet: View {
     }
 }
 
-/// Keep the native tab controller; explicitly reveal its focus environment when leaving a long Settings form.
+/// Keep the native tab bar appearance styled across updates without intercepting native Back/Up focus transitions.
 @MainActor private final class TVTabAccess {
-    weak var controller: UIViewController?
-    func revealTabs() {
-        guard let tabs = controller?.tabBarController else { return }
-        tabs.setTabBarHidden(false, animated: false)
-        tabs.view.layoutIfNeeded()
-        let system = UIFocusSystem(for: tabs.tabBar)
-        system?.requestFocusUpdate(to: tabs.tabBar)
-        system?.updateFocusIfNeeded()
-    }
-
     static func makeTabBarAppearance() -> UITabBarAppearance {
         let appearance = UITabBarAppearance()
         appearance.configureWithDefaultBackground()
@@ -335,7 +320,6 @@ private struct TVQualitySheet: View {
     }
 
     func apply(to controller: UIViewController) {
-        self.controller = controller
         guard let tabBar = controller.tabBarController?.tabBar else { return }
         let appearance = Self.makeTabBarAppearance()
         tabBar.standardAppearance = appearance
