@@ -100,6 +100,7 @@ private struct WatchNowPlayingView: View {
                                 .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
+                        .shadow(color: .black.opacity(0.65), radius: 2, y: 1)
 
                         ProgressView(value: min(elapsed, max(playback.duration, 1)), total: max(playback.duration, 1))
                             .tint(WatchTheme.accent)
@@ -177,7 +178,7 @@ private struct WatchNowPlayingView: View {
                         if showsVolumeIndicator {
                             HStack(spacing: 4) {
                                 Image(systemName: "speaker.wave.2.fill")
-                                Text("\(Int((crownVolume * 100).rounded()))%")
+                                Text(verbatim: "\(Int((crownVolume * 100).rounded()))%")
                             }
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(WatchTheme.accent)
@@ -226,9 +227,19 @@ private struct WatchNowPlayingView: View {
                 Image(uiImage: uiImage)
                     .resizable()
                     .scaledToFill()
-                    .blur(radius: 18)
-                    .opacity(0.32)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
                     .ignoresSafeArea()
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.68),
+                        Color.black.opacity(0.38),
+                        Color.black.opacity(0.78),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
             }
             #endif
         }

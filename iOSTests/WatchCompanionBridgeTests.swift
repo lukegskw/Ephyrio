@@ -1,6 +1,7 @@
 import Foundation
 import JellyCore
 import Testing
+import UIKit
 @testable import Ephyrio
 
 @MainActor
@@ -221,5 +222,26 @@ private final class StubWatchBackend: PlaybackBackend {
 
         #expect(window.count == 30)
         #expect(window.contains { $0.id == items[45].id })
+    }
+
+    @Test func thumbnailJPEGScalesAtOneXAndFitsWatchTransferBudget() throws {
+        let size = CGSize(width: 1000, height: 1000)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let source = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let colors: [UIColor] = [.systemGreen, .systemYellow, .systemBlue, .systemRed, .systemPurple]
+            for stripe in 0..<20 {
+                colors[stripe % colors.count].setFill()
+                context.fill(CGRect(x: stripe * 50, y: 0, width: 50, height: 1000))
+            }
+        }
+        let raw = try #require(source.pngData())
+        let thumbnail = try #require(WatchCompanionBridge.thumbnailJPEG(from: raw))
+        #expect(thumbnail.count <= 24_000)
+
+        let decoded = try #require(UIImage(data: thumbnail)?.cgImage)
+        #expect(decoded.width == 200)
+        #expect(decoded.height == 200)
     }
 }

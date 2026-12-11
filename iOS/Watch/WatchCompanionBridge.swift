@@ -422,18 +422,22 @@ final class WatchCompanionBridge {
         }
     }
 
-    private static func thumbnailJPEG(from raw: Data?) -> Data? {
+    static func thumbnailJPEG(from raw: Data?) -> Data? {
         guard let raw, let image = UIImage(data: raw) else { return nil }
-        let targetSize = CGSize(width: 120, height: 120)
-        let renderer = UIGraphicsImageRenderer(size: targetSize)
+        let targetSize = CGSize(width: 200, height: 200)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
         let scaled = renderer.image { _ in
             image.draw(in: CGRect(origin: .zero, size: targetSize))
         }
-        guard let jpeg = scaled.jpegData(compressionQuality: 0.6),
-              jpeg.count <= maxArtworkBytes else {
-            return nil
+        for quality in [0.65, 0.45, 0.3] {
+            if let jpeg = scaled.jpegData(compressionQuality: quality), jpeg.count <= maxArtworkBytes {
+                return jpeg
+            }
         }
-        return jpeg
+        return nil
     }
 }
 #endif

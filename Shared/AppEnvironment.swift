@@ -491,7 +491,7 @@ final class AppEnvironment {
             },
             loadArtworkData: { image in
                 guard let session = auth.session else { return nil }
-                return await ArtworkLoader(session: session, client: client).data(for: image, width: 120)
+                return await ArtworkLoader(session: session, client: client).data(for: image, width: 240)
             }
         )
         castDriver.metadataProvider = { [weak self] in
