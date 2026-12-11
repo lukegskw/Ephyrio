@@ -225,7 +225,7 @@ private struct TVLyricsView: View {
                     .font(.callout)
                     .foregroundStyle(Theme.muted)
                     .lineLimit(2)
-                Text("\(clock(player.elapsed)) / \(clock(player.duration))")
+                Text(verbatim: "\(clock(player.elapsed)) / \(clock(player.duration))")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("tv.lyrics.elapsed")
