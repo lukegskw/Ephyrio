@@ -123,15 +123,49 @@ struct MacExpandedNowPlaying: View {
     let workspace: MacWorkspace
     let showQueue: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var showsLyrics = false
     private var player: PlayerEngine { workspace.player }
     var body: some View {
         VStack(spacing: 20) {
             HStack {
                 Text(L10n.text("Now Playing")).font(.title2.bold())
                 Spacer()
+                Button {
+                    showsLyrics.toggle()
+                } label: {
+                    Image(systemName: showsLyrics ? "quote.bubble.fill" : "quote.bubble")
+                        .foregroundStyle(showsLyrics ? Theme.accent : Theme.text)
+                }
+                .buttonStyle(.borderless)
+                .help(L10n.text("Lyrics"))
+                .accessibilityLabel(L10n.text("Lyrics"))
+                .accessibilityValue(showsLyrics ? L10n.text("Shown") : L10n.text("Hidden"))
+                .accessibilityIdentifier("mac.nowPlaying.lyrics")
                 Button(L10n.text("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 24).padding(.top, 20)
             Spacer(minLength: 0)
+            if showsLyrics {
+                HStack(alignment: .center, spacing: 32) {
+                    artworkColumn
+                        .frame(width: 300)
+                    MacLyricsView(workspace: workspace, compact: false)
+                        .frame(maxWidth: .infinity, maxHeight: 380)
+                }
+                .padding(.horizontal, 24)
+            } else {
+                artworkColumn
+            }
+            Spacer(minLength: 0)
+            MacPlayerBar(player: player, showsQueue: Binding(get: { false }, set: { _ in dismiss(); showQueue() }), showsLyrics: $showsLyrics, workspace: workspace, expand: nil)
+        }
+        .frame(minWidth: 860, idealWidth: 900, minHeight: 650)
+        .background(Theme.ink)
+        .accessibilityIdentifier("mac.nowPlaying.expanded")
+        .modifier(MacPlaylistPresentation(workspace: workspace, fromExpanded: true))
+    }
+
+    private var artworkColumn: some View {
+        VStack(spacing: 16) {
             ArtworkView(image: player.currentTrack?.image, pixelWidth: 900)
                 .frame(width: 300, height: 300)
             VStack(spacing: 8) {
@@ -144,13 +178,7 @@ struct MacExpandedNowPlaying: View {
                     }.contextMenu { MacMusicMenu(item: .track(track), workspace: workspace) }
                 }
                 if player.error != nil { Text(L10n.text("Playback failed. Try another song or check your connection.")).foregroundStyle(.red).font(.callout) }
-            }.padding(.horizontal, 24)
-            Spacer(minLength: 0)
-            MacPlayerBar(player: player, showsQueue: Binding(get: { false }, set: { _ in dismiss(); showQueue() }), workspace: workspace, expand: nil)
+            }.padding(.horizontal, 12)
         }
-        .frame(minWidth: 860, idealWidth: 900, minHeight: 650)
-        .background(Theme.ink)
-        .accessibilityIdentifier("mac.nowPlaying.expanded")
-        .modifier(MacPlaylistPresentation(workspace: workspace, fromExpanded: true))
     }
 }

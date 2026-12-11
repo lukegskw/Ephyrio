@@ -79,6 +79,28 @@ import JellyCore
         #expect(await macEventually { !workspace.isLoadingPlayback })
         #expect(workspace.error == "This selection has no playable songs.")
     }
+
+    @Test func lyricsAndQueueInspectorsAreMutuallyExclusive() {
+        let workspace = makeWorkspace()
+        #expect(!workspace.showsInspector)
+        workspace.showsQueue = true
+        #expect(workspace.showsQueue && !workspace.showsLyrics && workspace.showsInspector)
+        workspace.showsLyrics = true
+        #expect(workspace.showsLyrics && !workspace.showsQueue && workspace.showsInspector)
+        workspace.showsQueue = true
+        #expect(workspace.showsQueue && !workspace.showsLyrics && workspace.showsInspector)
+    }
+
+    @Test func seekingToASyncedLyricLineUpdatesPlayerPositionAndIgnoresUnsynced() async {
+        let workspace = makeWorkspace()
+        workspace.player.play([Track(id: "s", title: "Song", artistName: "Artist", duration: 240)])
+        workspace.seekToLyricLine(LyricsLine(id: 0, startTime: nil, text: "Unsynced"))
+        await Task.yield()
+        #expect(workspace.player.elapsed == 0)
+
+        workspace.seekToLyricLine(LyricsLine(id: 1, startTime: 94.5, text: "Synced line"))
+        #expect(await macEventually { abs(workspace.player.elapsed - 94.5) < 0.1 })
+    }
 }
 
 @MainActor func makeWorkspace(home suppliedHome: HomeModel? = nil, play: @escaping @MainActor (PlaybackRequest) async throws -> Bool = { _ in true }) -> MacWorkspace {

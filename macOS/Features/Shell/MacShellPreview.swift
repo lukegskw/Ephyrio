@@ -85,7 +85,36 @@ import JellyCore
             }, favorite: { id, wanted in engine.setFavorite(wanted, forTrackID: id); return true },
             accountScope: "preview", restoresWindow: args.contains("--restore-mac-state"),
             playlists: PlaylistEditor(playlists: { playlists }, add: { _, _ in },
-                                      create: { name, tracks in Playlist(id: UUID().uuidString, name: name, trackCount: tracks.count) }))
+                                      create: { name, tracks in Playlist(id: UUID().uuidString, name: name, trackCount: tracks.count) }),
+            lyrics: Self.makePreviewLyrics())
+    }
+
+    private static func makePreviewLyrics() -> LyricsModel {
+        LyricsModel { trackID in
+            switch trackID {
+            case "low-tide":
+                return TrackLyrics(lines: [
+                    LyricsLine(id: 0, startTime: 12, text: "Salt on the pier as the evening slows"),
+                    LyricsLine(id: 1, startTime: 34, text: "Harbor lights flicker in tidal rows"),
+                    LyricsLine(id: 2, startTime: 60, text: "Drift past the buoys where the currents bend"),
+                    LyricsLine(id: 3, startTime: 88, text: "Hold onto the echo before it ends"),
+                    LyricsLine(id: 4, startTime: 112, text: "Low tide draws a quiet line in sand"),
+                    LyricsLine(id: 5, startTime: 135, text: "Moonlight settles on an open hand"),
+                    LyricsLine(id: 6, startTime: 158, text: "Stay till the morning turns the silver blue"),
+                    LyricsLine(id: 7, startTime: 178, text: "Every wave carries what we used to know"),
+                    LyricsLine(id: 8, startTime: 195, text: "Out beyond the breakwater, soft and slow"),
+                ])
+            case "glass-tides":
+                return TrackLyrics(lines: [
+                    LyricsLine(id: 0, text: "Glass tides rise beneath the northern sky"),
+                    LyricsLine(id: 1, text: "Reflections shimmer as the boats drift by"),
+                    LyricsLine(id: 2, text: "No clock can measure how the waters gleam"),
+                    LyricsLine(id: 3, text: "Stillness lingers like an autumn dream"),
+                ])
+            default:
+                return nil
+            }
+        }
     }
 }
 

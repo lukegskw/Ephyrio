@@ -18,6 +18,7 @@ struct MacLibraryContext {
     var playlists = PlaylistEditor(playlists: { [] }, add: { _, _ in }, create: { name, tracks in
         Playlist(id: UUID().uuidString, name: name, trackCount: tracks.count)
     })
+    var lyrics: LyricsModel = LyricsModel { _ in nil }
 
     static func live(_ session: UserSession) -> Self {
         let env = AppEnvironment.shared
@@ -30,7 +31,8 @@ struct MacLibraryContext {
                     }, accountScope: session.serverID + "/" + session.userID,
                     isCurrent: { env.auth.session == session && !env.isSigningOut },
                     restoresWindow: true,
-                    playlists: env.playlistEditor(for: session))
+                    playlists: env.playlistEditor(for: session),
+                    lyrics: env.lyricsModel(for: session))
     }
 }
 
@@ -46,7 +48,9 @@ final class MacWorkspace {
     var path: [MacRoute] = []
     var error: String?
     var isLoadingPlayback = false
-    var showsQueue = false
+    var showsQueue = false { didSet { if showsQueue { showsLyrics = false } } }
+    var showsLyrics = false { didSet { if showsLyrics { showsQueue = false } } }
+    var showsInspector: Bool { showsQueue || showsLyrics }
     var showsExpanded = false
     var isEditingText = false
     var searchFocusRequest = 0
@@ -65,6 +69,12 @@ final class MacWorkspace {
 
     init(context: MacLibraryContext) { self.context = context }
     var player: PlayerEngine { context.player }
+    var lyrics: LyricsModel { context.lyrics }
+
+    func seekToLyricLine(_ line: LyricsLine) {
+        guard let start = line.startTime else { return }
+        Task { await player.seek(to: start) }
+    }
 
     func focusSearch() {
         path = []

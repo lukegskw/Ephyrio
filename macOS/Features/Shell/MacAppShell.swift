@@ -102,16 +102,22 @@ struct MacAppShell: View {
         @Bindable var workspace = workspace
         return VStack(spacing: 0) {
             splitNavigation
-            MacPlayerBar(player: workspace.player, showsQueue: $workspace.showsQueue, workspace: workspace) { workspace.showsExpanded = true }
+            MacPlayerBar(player: workspace.player, showsQueue: $workspace.showsQueue, showsLyrics: $workspace.showsLyrics, workspace: workspace) { workspace.showsExpanded = true }
         }.frame(minWidth: 900, minHeight: 600)
     }
     private var splitNavigation: some View {
         @Bindable var workspace = workspace
         return NavigationSplitView(columnVisibility: $visibility) { sidebar } detail: { detailStack }
             .navigationSplitViewStyle(.balanced)
-            .inspector(isPresented: $workspace.showsQueue) {
-                MacQueueInspector(workspace: workspace) { workspace.showsQueue = false }
-                    .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
+            .inspector(isPresented: Binding(get: { workspace.showsInspector }, set: { if !$0 { workspace.showsQueue = false; workspace.showsLyrics = false } })) {
+                Group {
+                    if workspace.showsLyrics {
+                        MacLyricsView(workspace: workspace, compact: true) { workspace.showsLyrics = false }
+                    } else {
+                        MacQueueInspector(workspace: workspace) { workspace.showsQueue = false }
+                    }
+                }
+                .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
             }
     }
     private var sidebar: some View {
@@ -152,6 +158,7 @@ struct MacAppShell: View {
             }
             .onChange(of: workspace.path) { _, _ in saveWindow() }
             .onChange(of: workspace.showsQueue) { _, _ in saveWindow() }
+            .onChange(of: workspace.showsLyrics) { _, _ in saveWindow() }
             .onChange(of: workspace.sorts) { _, _ in saveWindow() }
             .onChange(of: visibility) { _, _ in saveWindow() }
             .onChange(of: scenePhase) { _, _ in saveWindow() }

@@ -61,6 +61,9 @@ struct MacMusicCommands: Commands {
             Button(workspace?.showsQueue == true ? L10n.text("Hide Queue") : L10n.text("Show Queue"), systemImage: "list.bullet") {
                 workspace?.showsQueue.toggle(); workspace?.bringWindowToFront()
             }.keyboardShortcut("q", modifiers: [.command, .option]).disabled(workspace == nil)
+            Button(workspace?.showsLyrics == true ? L10n.text("Hide Lyrics") : L10n.text("Show Lyrics"), systemImage: "quote.bubble") {
+                workspace?.showsLyrics.toggle(); workspace?.bringWindowToFront()
+            }.keyboardShortcut("l", modifiers: [.command, .option]).disabled(workspace == nil)
             Button(L10n.text("Now Playing"), systemImage: "play.square") {
                 workspace?.showsExpanded = true; workspace?.bringWindowToFront()
             }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(workspace == nil)

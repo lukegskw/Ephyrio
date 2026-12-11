@@ -4,6 +4,7 @@ import JellyCore
 struct MacPlayerBar: View {
     let player: PlayerEngine
     @Binding var showsQueue: Bool
+    @Binding var showsLyrics: Bool
     var workspace: MacWorkspace? = nil
     let expand: (() -> Void)?
 
@@ -59,13 +60,24 @@ struct MacPlayerBar: View {
                     .accessibilityLabel(L10n.text("Volume"))
                     .accessibilityValue(L10n.text("\(Int(player.volume * 100)) percent"))
                     .accessibilityIdentifier("mac.player.volume")
-                Button { showsQueue.toggle() } label: { Image(systemName: "list.bullet") }
+                Button { showsLyrics.toggle() } label: {
+                    Image(systemName: showsLyrics ? "quote.bubble.fill" : "quote.bubble")
+                        .foregroundStyle(showsLyrics ? Theme.accent : Theme.text)
+                }
+                    .buttonStyle(.borderless).help(L10n.text("Lyrics"))
+                    .accessibilityLabel(L10n.text("Lyrics"))
+                    .accessibilityValue(showsLyrics ? L10n.text("Shown") : L10n.text("Hidden"))
+                    .accessibilityIdentifier("mac.player.lyrics")
+                Button { showsQueue.toggle() } label: {
+                    Image(systemName: "list.bullet")
+                        .foregroundStyle(showsQueue ? Theme.accent : Theme.text)
+                }
                     .buttonStyle(.borderless).help(L10n.text("Show queue"))
                     .accessibilityLabel(L10n.text("Queue"))
                     .accessibilityValue(showsQueue ? L10n.text("Shown") : L10n.text("Hidden"))
                     .accessibilityIdentifier("mac.player.queue")
                     .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace?.dropIntoQueue(values, before: nil) ?? false }
-            }.frame(width: 160)
+            }.frame(width: 196)
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
         .frame(height: 112)
