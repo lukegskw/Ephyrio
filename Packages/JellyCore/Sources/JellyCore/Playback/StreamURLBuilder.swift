@@ -11,6 +11,8 @@ public struct StreamURLBuilder: Sendable {
     /// Containers `AVPlayer` plays directly. Opus and WebM are deliberately absent: `AVPlayer` support is not
     /// reliable, so the server transcodes those files to AAC. Revisit with a real-device test (P2.2).
     static let directPlayContainers = ["mp3", "aac", "m4a", "m4b", "flac", "alac", "wav"]
+    /// Cast Default Media Receiver audio containers; fallback transcodes to progressive MP3 over HTTP.
+    static let castDirectPlayContainers = ["mp3", "aac", "m4a", "flac", "wav"]
 
     public let serverURL: URL
     public let userID: String
@@ -30,6 +32,36 @@ public struct StreamURLBuilder: Sendable {
 
     /// `nil` only if `trackID` is empty or the server URL cannot be turned into a request URL.
     public func url(forTrack trackID: String, quality: StreamQuality = .original) -> URL? {
+        buildUniversalURL(
+            trackID: trackID,
+            containers: Self.directPlayContainers,
+            transcodingContainer: "ts",
+            transcodingProtocol: "hls",
+            audioCodec: "aac",
+            quality: quality
+        )
+    }
+
+    /// Builds a Chromecast-compatible stream URL using progressive MP3 fallback instead of HLS/TS.
+    public func castURL(forTrack trackID: String, quality: StreamQuality = .original) -> URL? {
+        buildUniversalURL(
+            trackID: trackID,
+            containers: Self.castDirectPlayContainers,
+            transcodingContainer: "mp3",
+            transcodingProtocol: "http",
+            audioCodec: "mp3",
+            quality: quality
+        )
+    }
+
+    private func buildUniversalURL(
+        trackID: String,
+        containers: [String],
+        transcodingContainer: String,
+        transcodingProtocol: String,
+        audioCodec: String,
+        quality: StreamQuality
+    ) -> URL? {
         guard !trackID.isEmpty, var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false) else { return nil }
 
         var basePath = components.percentEncodedPath
@@ -40,10 +72,10 @@ public struct StreamURLBuilder: Sendable {
         var query: [(String, String)] = [
             ("UserId", userID),
             ("DeviceId", deviceID),
-            ("Container", Self.directPlayContainers.joined(separator: ",")),
-            ("TranscodingContainer", "ts"),
-            ("TranscodingProtocol", "hls"),
-            ("AudioCodec", "aac"),
+            ("Container", containers.joined(separator: ",")),
+            ("TranscodingContainer", transcodingContainer),
+            ("TranscodingProtocol", transcodingProtocol),
+            ("AudioCodec", audioCodec),
         ]
         if let bitrate = quality.maxBitrate { query.append(("MaxStreamingBitrate", String(bitrate))) }
         query.append(("ApiKey", accessToken))

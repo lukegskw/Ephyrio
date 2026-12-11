@@ -1341,3 +1341,20 @@ Users want an Apple Music-style lyrics experience across iOS, tvOS, and macOS (l
 ### Consequences
 - 100% self-hosted privacy, zero new third-party dependencies, immediate offline reuse for previously viewed songs, and clean cross-platform UI layering in P11.2–P11.4.
 - Live-server decoding remains to be verified once lyrics exist on the owner's Jellyfin server.
+
+## ADR-041: iOS Chromecast support via Google Cast SDK v4.8.6 (Wi-Fi only) (2026-12-11)
+
+**Status:** Accepted (Phase 12).
+
+### Context
+Users want Chromecast audio casting on iOS alongside AirPlay, modeled on Spotify's unified Devices picker, without introducing Bluetooth permission prompts or adding Google Cast dependencies to `JellyCore`, tvOS, or macOS.
+
+### Decision
+- Approve `https://github.com/googlecast/google-cast-ios-sdk.git` (`exactVersion: 4.8.6`, product `GoogleCastDynamic`) on **`Ephyrio-iOS` only** (`JellyCore`, `Ephyrio-tvOS`, and `Ephyrio-macOS` have zero Google Cast dependency). Starting in v4.8.1+, Google removed Bluetooth Guest Mode from the core SDK, so discovery is Wi-Fi/Bonjour-only (`NSBonjourServices`: `_googlecast._tcp`, `_CC1AD845._googlecast._tcp`) with no `NSBluetoothAlwaysUsageDescription`.
+- Use Google's free Default Media Receiver (`CC1AD845`) for audio streaming with artwork/metadata and queue/seek/volume control.
+- Keep one process-wide `PlayerEngine` backed on iOS by `RoutingPlaybackBackend` (hot-swapping between local `AVQueuePlayerBackend` and `ChromecastPlaybackBackend`). Connecting hands off the current track's server stream URL, next URL, position, and play state; disconnecting pauses `PlayerEngine` and hands off back to `AVQueuePlayerBackend` paused so audio never unexpectedly plays out of the phone speaker.
+- Add `StreamURLBuilder.castURL(forTrack:quality:)` using Cast-safe containers (`mp3,aac,m4a,flac,wav`) and progressive MP3 transcoding fallback (`TranscodingContainer=mp3`, `TranscodingProtocol=http`, `AudioCodec=mp3`). Offline local files cannot be cast directly; casting uses the Jellyfin server stream URL and warns when offline.
+
+### Consequences
+- Single-player architecture stays intact (Now Playing, MiniPlayer, synced lyrics, and `PlaybackReporter` keep working while casting).
+- Physical Chromecast verification remains an owner acceptance item.
