@@ -131,6 +131,18 @@ extension Genre {
     }
 }
 
+extension TrackLyrics {
+    public init?(_ dto: LyricDto) {
+        let raw = (dto.lyrics ?? []).enumerated().map { index, line in
+            let start: TimeInterval? = line.start.flatMap { $0 >= 0 ? Double($0) / ticksPerSecond : nil }
+            return LyricsLine(id: index, startTime: start, text: line.text ?? "")
+        }
+        let mapped = TrackLyrics(lines: raw)
+        guard !mapped.isEmpty else { return nil }
+        self = mapped
+    }
+}
+
 // MARK: - Lists
 
 extension Sequence where Element == BaseItemDto {

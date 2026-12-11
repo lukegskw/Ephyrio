@@ -1323,3 +1323,21 @@ signing is insufficient evidence of distribution readiness. No upload or review 
 - Playing a single track from Home, Favorites, Search, or CarPlay—or reaching the end of any album/playlist—now seamlessly continues into similar library tracks by default, while remaining user-configurable in Settings without altering queue restoration or offline behavior.
 - "Made for you" is visually and textually distinct from "Your artists" on all four platforms and plays a balanced blend of the selected artist and similar artists.
 - Live Jellyfin server `InstantMix` quality/availability and physical device/CarPlay/TV/Mac visual checks remain owner verification items.
+
+## ADR-040: Jellyfin-only synced lyrics architecture (2026-12-11)
+
+**Status:** Accepted (Phase 11).
+
+### Context
+Users want an Apple Music-style lyrics experience across iOS, tvOS, and macOS (large synced text following playback, scroll + tap-to-seek, and unsynced fallback). External third-party lyric lookup services (e.g., LRCLIB) introduce third-party privacy disclosures and potential App Store licensing scrutiny.
+
+### Decision
+- Fetch lyrics exclusively from the user's Jellyfin server via `GET /Audio/{id}/Lyrics` (leveraging embedded tags, `.lrc` sidecars, or server-side plugins such as Jellyfin's LRCLIB plugin). Zero external third-party lyric network calls.
+- Represent lyrics in `JellyCore` (`TrackLyrics`, `LyricsLine`, `FileLyricsCacheStore`, `LyricsModel`) completely UI-free so iOS, tvOS, and macOS share one mapper, disk cache, sync cursor, and session lifecycle.
+- Start with line-by-line synchronization (`activeLineIndex(at:)` via binary search over stably sorted `startTime` timestamps converted from Jellyfin ticks at `10_000_000` ticks/s); unsynced lyrics preserve order with `startTime == nil`.
+- HTTP 404 maps to `.unavailable` (not a user error) and is cached only in memory for the current session (never persisted to disk, so lyrics added later on the server appear automatically); found lyrics persist in a per-account versioned disk cache under `Caches/Ephyrio/Lyrics/<accountHash>/` with iOS/tvOS data protection, enabling offline lyrics viewing and cleared by Settings > Clear cache.
+- Increase `AVQueuePlayerBackend` periodic time observer cadence from `0.5 s` to `0.2 s` (5 Hz) so synced line highlights stay responsive without affecting `NowPlayingService` (which publishes only on `positionEpoch` jumps).
+
+### Consequences
+- 100% self-hosted privacy, zero new third-party dependencies, immediate offline reuse for previously viewed songs, and clean cross-platform UI layering in P11.2–P11.4.
+- Live-server decoding remains to be verified once lyrics exist on the owner's Jellyfin server.

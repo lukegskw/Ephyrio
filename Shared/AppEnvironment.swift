@@ -39,6 +39,8 @@ final class AppEnvironment {
     private var library: LibraryModel?
     private var searchSession: UserSession?
     private var search: SearchModel?
+    private var lyricsSession: UserSession?
+    private var lyrics: LyricsModel?
     private(set) var isSigningOut = false
     private var playbackRequestGeneration = 0
     private var favoriteWrites: [String: Int] = [:]
@@ -197,6 +199,16 @@ final class AppEnvironment {
         return model
     }
 
+    /// Per-account lyrics loader and cache for the Now Playing views across platforms.
+    func lyricsModel(for session: UserSession) -> LyricsModel {
+        if lyricsSession == session, let lyrics { return lyrics }
+        lyrics?.invalidate()
+        let model = LyricsModel.live(client: libraryClient(for: session), session: session)
+        lyrics = model
+        lyricsSession = session
+        return model
+    }
+
     /// Favorites or unfavorites an item (song, album, artist) for the signed-in account. The queue changes only once the
     /// server accepted it. Returns whether it did.
     func setFavorite(id: String, wanted: Bool) async -> Bool {
@@ -240,7 +252,7 @@ final class AppEnvironment {
 
     /// Settings > Clear cache: covers (memory and disk) and the saved Home feed.
     func clearCaches() async {
-        let session = auth.session, clearingRepository = repository, clearingHome = home, pendingSync = syncTask
+        let session = auth.session, clearingRepository = repository, clearingHome = home, clearingLyrics = lyrics, pendingSync = syncTask
         artwork?.clearAll()
         pendingSync?.cancel()
         do { try await clearingRepository?.clear() }
@@ -249,6 +261,7 @@ final class AppEnvironment {
         guard auth.session == session else { return }
         syncTask = nil; librarySync.lastSynced = nil
         clearingHome?.clear()
+        clearingLyrics?.clearCache()
         // Clearing storage finishes promptly; rebuilding it is visible background work, not a blocking Settings action.
         Task { @MainActor [weak self] in
             guard let self, self.auth.session == session else { return }
@@ -298,9 +311,11 @@ final class AppEnvironment {
         repository = nil; repositorySession = nil
         librarySync.isSyncing = false; librarySync.lastSynced = nil; librarySync.error = nil
         let endingSession = homeSession
+        let endingLyricsSession = lyricsSession
         home?.invalidate()
         library?.invalidate()
         search?.invalidate()
+        lyrics?.invalidate()
         player.stop()
         notices.dismiss()
         await reporter.flush(timeout: .seconds(3))
@@ -320,6 +335,10 @@ final class AppEnvironment {
         if librarySession == endingSession {
             library = nil
             librarySession = nil
+        }
+        if lyricsSession == endingLyricsSession {
+            lyrics = nil
+            lyricsSession = nil
         }
     }
 

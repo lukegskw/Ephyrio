@@ -549,4 +549,23 @@ public struct LibraryClient: Sendable {
         guard let state = try? JSONDecoder().decode(State.self, from: data) else { throw LibraryError.invalidResponse }
         return state.isFavorite
     }
+
+    // MARK: Lyrics
+
+    /// Reads lyrics for a track from Jellyfin (`GET /Audio/{id}/Lyrics`).
+    /// Returns `nil` when the server reports HTTP 404 (no lyrics) or an empty lyric payload.
+    public func lyrics(trackID: String) async throws -> TrackLyrics? {
+        guard !trackID.isEmpty,
+              let url = requester.url(path: "/Audio/\(URLEncoding.component(trackID))/Lyrics")
+        else { throw LibraryError.invalidResponse }
+        do {
+            let data = try await requester.send(requester.request(url: url, method: "GET"))
+            guard let dto = try? JellyfinJSON.decoder().decode(LyricDto.self, from: data) else {
+                throw LibraryError.invalidResponse
+            }
+            return TrackLyrics(dto)
+        } catch LibraryError.httpStatus(404) {
+            return nil
+        }
+    }
 }

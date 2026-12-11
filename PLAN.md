@@ -458,6 +458,23 @@ Lyrics (`/Audio/{id}/Lyrics`), crossfade, equalizer, iOS widgets, Live Activity,
 
 ---
 
+### Phase 11: Synced Lyrics (iOS, tvOS, macOS — requested 2026-12-11, ADR-040)
+- **P11.1** `JellyCore` lyrics domain, Jellyfin client (`GET /Audio/{id}/Lyrics`, Jellyfin-only per owner decision), per-account disk cache, binary-search line-by-line sync cursor, UI-free `LyricsModel` with generation/session guards, `0.2 s` playback time cadence in `AVQueuePlayerBackend`, and `AppEnvironment` session wiring. *AC:* synced & unsynced mapping, 404→unavailable, 401→session rejection, offline disk cache hit, stale-response/logout rejection, mutation-tested package suite + cross-platform builds pass.
+- **P11.2** iOS/iPadOS Apple Music-style Lyrics UI in `NowPlayingView`: bottom-bar toggle (mutually exclusive with Queue), compact header, large bold synced lines with active highlight & gentle dimming/blur (Reduce Motion safe), smooth auto-scroll to upper third, manual scroll takeover with timed resume / Sync pill, tap-to-seek (`player.seek(to:)`), unsynced plain-text fallback, loading/empty/retry states, Dynamic Type/VoiceOver, 6-language localizations, DEBUG fixture lyrics & UI tests.
+- **P11.3** tvOS Lyrics UI in `TVNowPlayingView`: Lyrics toggle alongside Queue/Favorite, big-screen synced lyrics with Siri Remote scroll/select-to-seek, focus-safe Verdão styling, 6-language localizations & tvOS UI tests.
+- **P11.4** macOS Lyrics UI in expanded player and trailing inspector (tab alongside Queue), click-to-seek, scroll takeover, keyboard shortcut & Commands menu item, 6-language localizations & macOS hosted tests.
+
+### Phase 12: Chromecast (iOS — requested 2026-12-11)
+- **P12.1** `JellyCore` `RoutingPlaybackBackend` (hot-swap between local `AVQueuePlayerBackend` and remote Cast backend with position/play-state handoff, pausing local playback on disconnect), Cast-compatible `StreamURLBuilder` profile, and ADR-041 approving `google-cast-ios-sdk` (`GoogleCastDynamic`, v4.8.1+ Wi-Fi/Bonjour-only, no Bluetooth permission) with Default Media Receiver (`CC1AD845`).
+- **P12.2** Google Cast SPM integration in `project.yml`, `NSBonjourServices` (`_googlecast._tcp`, `_CC1AD845._googlecast._tcp`), `ChromecastService`, `ChromecastPlaybackBackend` (`GCKRemoteMediaClient`, `@Sendable` callbacks), wired into iOS `AppEnvironment` + hosted tests.
+- **P12.3** Unified Spotify-style "Connect to a device" sheet in iOS `NowPlayingView` (This iPhone + discovered Chromecast devices with volume & Disconnect + "AirPlay & Bluetooth" row opening native `AVRoutePickerView`), active-cast indicator, offline-file cast warning, 6-language localizations & iOS UI tests. Physical Chromecast check stays `[~]` for owner.
+
+### Phase 13: watchOS Companion Remote — Tier 1 (requested 2026-12-11)
+- **P13.1** UI-free Watch bridge payloads in `JellyCore` (`WatchPlaybackSnapshot`, `WatchQueueEntry`, `WatchBrowseSnapshot`, `WatchCommand`) and iPhone `WatchConnectivity` bridge (`WCSession`) wired into `AppEnvironment` + ADR-042 + unit/hosted tests.
+- **P13.2** `Ephyrio-watchOS` target in `project.yml` embedded in `Ephyrio-iOS`: Verdão theme, Now Playing (artwork, transport, shuffle/repeat, favorite, Digital Crown volume), Up Next Queue (tap to jump), Browse (Recently Played, Favorites, Playlists), unreachable/signed-out states, 6-language localizations. Physical Apple Watch check stays `[~]` for owner.
+
+---
+
 ## 4. Known risks
 
 | Risk | Mitigation |
@@ -544,6 +561,15 @@ Legend: `[ ]` to do · `[~]` in progress (a `[~]` whose note says "waiting for t
 | P9.6 | [~] | 2026-11-21 | App Review is in progress across platforms. The Mac rejection is a metadata issue; tvOS has separate review requests about background audio and a physical-device video. Update the appropriate platform review information, provide any requested accessible demo video, resubmit the Mac version and track the final decisions. Public release is not confirmed. |
 | P10.1 | [~] | 2026-12-10 | Built and verified locally; waiting for the owner's live-server and physical-device checks. Added `StreamingSettings.autoplay` (default `true`, legacy v1 decode safe), `PlayerEngine` natural-end signals, `AutoplayService` wired in `AppEnvironment`, iOS/macOS/tvOS Settings toggles, and 6-language localizations. 10 new `AutoplayServiceTests` + `StreamingSettingsModelTests` + iOS UI tests pass; `AutoplayService` mutation failed 8/10 tests (13 issues) and was restored. |
 | P10.2 | [~] | 2026-12-10 | Built and verified locally; waiting for the owner's live-server and physical-device checks. Added square `ArtistMixCard` (iOS/macOS), `TVMixLabel` (tvOS), explicit CarPlay mix title/subtitle, 6-language localizations, and `PlaybackRequest.blendArtistMix` (~1:2 featured-to-similar interleaving). Core `PlaybackRequestTests` + `CarPlayHomeControllerTests` pass; `blendArtistMix` mutation failed 3 tests (4 issues) and was restored. |
+| P11.1 | [x] | 2026-12-11 | Implemented Jellyfin-only lyrics core (ADR-040): `TrackLyrics`/`LyricsLine` with binary-search `activeLineIndex(at:)`, `TrackLyrics(_ dto: LyricDto)`, `LibraryClient.lyrics(trackID:)` (404→`nil`, 401→session rejection), per-account `FileLyricsCacheStore`, `LyricsModel` (generation/invalidation guards, bounded memory cache, offline disk hit), `0.2 s` cadence in `AVQueuePlayerBackend`, and `AppEnvironment.lyricsModel(for:)`. Verified: `swift test` 571 tests in 83 suites (16 new lyrics tests, 9 opt-in live skipped), `JellyCore` iOS Sim 585 tests in 84 suites, `Ephyrio-iOS` 186/186 (`xcresulttool`), `Ephyrio-tvOS` & `Ephyrio-macOS` builds pass; 3 mutations (`activeLineIndex` boundary, 404 catch, generation guard) failed expected tests and were restored. Not verified: live-server `/Audio/{id}/Lyrics` decoding against a server with populated lyrics. |
+| P11.2 | [ ] | | iOS/iPadOS Apple Music-style Synced Lyrics UI in `NowPlayingView`. |
+| P11.3 | [ ] | | tvOS Synced Lyrics UI in `TVNowPlayingView`. |
+| P11.4 | [ ] | | macOS Synced Lyrics UI in expanded player and trailing inspector. |
+| P12.1 | [ ] | | `RoutingPlaybackBackend`, Cast stream profile, and ADR-041 (`google-cast-ios-sdk`). |
+| P12.2 | [ ] | | Google Cast SPM integration, `ChromecastService`, and `ChromecastPlaybackBackend`. |
+| P12.3 | [ ] | | Unified "Connect to a device" sheet in iOS `NowPlayingView`. |
+| P13.1 | [ ] | | `JellyCore` Watch bridge payloads, iOS `WatchConnectivity` bridge, and ADR-042. |
+| P13.2 | [ ] | | `Ephyrio-watchOS` companion remote target embedded in `Ephyrio-iOS`. |
 
 November 16 verification follow-up: the owner's opened Mac window is accessible. Thirty native CUA Mac captures
 complete the 120-image kit at 1280×800 native Mac size. Initial Core Mac 534 and isolated iOS real-audio 4/4 pass.
