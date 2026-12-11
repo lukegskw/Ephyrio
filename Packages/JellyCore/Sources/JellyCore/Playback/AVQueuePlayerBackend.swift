@@ -78,10 +78,13 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     }
 
     public func seek(to seconds: TimeInterval) async {
+        let currentTimescale = currentItem?.currentTime().timescale ?? 0
+        let timescale: CMTimeScale = currentTimescale > 0 ? currentTimescale : 600
         await player.seek(
-            to: CMTime(seconds: seconds, preferredTimescale: 600),
+            to: CMTime(seconds: seconds, preferredTimescale: timescale),
             toleranceBefore: .zero,
             toleranceAfter: .zero)
+        tick(player.currentTime())
     }
 
     public func stop() {
@@ -96,7 +99,10 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     // MARK: Observation
 
     private func makeItem(_ url: URL) -> AVPlayerItem {
-        let item = AVPlayerItem(url: url)
+        // Without precise duration and timing, AVPlayer estimates byte offsets linearly on FLAC and VBR MP3
+        // streams, which causes audio and synced lyrics to drift out of sync after seeking to a line.
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let item = AVPlayerItem(asset: asset)
         // The handler receives the observed item; only Sendable values (id, flag, message) cross to the main actor.
         itemObservations[ObjectIdentifier(item)] = item.observe(\.status) { @Sendable [weak self] observed, _ in
             let id = ObjectIdentifier(observed)
