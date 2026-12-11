@@ -9,6 +9,17 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "Shared/Resources/ThirdPartyNotices.txt"
 
 
+def checkout_path(package: Path, name: str) -> Path:
+    dir_name = "Get" if name == "get" else name
+    local = package / ".build/checkouts" / dir_name
+    if local.exists():
+        return local
+    derived = sorted((Path.home() / "Library/Developer/Xcode/DerivedData").glob(f"Ephyrio-*/SourcePackages/checkouts/{dir_name}"))
+    if derived:
+        return derived[0]
+    return local
+
+
 def generated():
     package = ROOT / "Packages/JellyCore"
     pins = json.loads((package / "Package.resolved").read_text())["pins"]
@@ -19,7 +30,7 @@ def generated():
              "These notices do not set the license of Ephyrio itself.\n"]
     for pin in sorted(pins, key=lambda p: p["identity"]):
         name, state = pin["identity"], pin["state"]
-        checkout = package / ".build/checkouts" / ("Get" if name == "get" else name)
+        checkout = checkout_path(package, name)
         revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
         if revision != state["revision"]:
             raise SystemExit(f"Resolve the pinned {name} revision first")
@@ -55,4 +66,4 @@ if __name__ == "__main__":
         print("Pinned dependency notices match the bundled resource.")
     else:
         OUTPUT.write_text(text)
-        print("Generated ThirdPartyNotices.txt from seven pinned source checkouts.")
+        print("Generated ThirdPartyNotices.txt from pinned source checkouts.")

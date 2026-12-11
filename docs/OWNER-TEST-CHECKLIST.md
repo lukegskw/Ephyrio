@@ -1,8 +1,43 @@
 # Owner test checklist
 
-Updated 2026-11-15. The owner confirms all latest functional corrections are OK. The steps below are retained as
-reference, not active retest requests. Publication is now tracked in [the release guide](release/README.md) and
-Phase 9 of PLAN.md; store-signed/TestFlight checks will be defined after localization and distribution preparation.
+Updated 2026-12-11. See **Phases 11–13** first for the active test pass (Lyrics, Chromecast, watchOS). Earlier sections below are retained as reference.
+
+## Phases 11–13: Synced Lyrics, Chromecast & watchOS
+
+### 1. Synced Lyrics (iPhone/iPad, Apple TV, Mac)
+
+**Prerequisite — populate lyrics on your Jellyfin server:**
+Ephyrio reads lyrics strictly from Jellyfin (`GET /Audio/{id}/Lyrics`, zero third-party network calls from the app). To ensure your tracks have lyrics:
+1. Either install the official **LRCLIB** plugin in Jellyfin **Dashboard → Plugins → Catalog** and run **Scan All Libraries** (or **Refresh Metadata** on a test album), **or** place a synced `.lrc` file with the exact same filename next to an audio file (e.g. `01 - Track.lrc`).
+2. Keep one track with **no lyrics** and (optionally) one with **unsynced plain text** to verify both fallback states.
+
+**What to verify on iOS, tvOS, and macOS:**
+1. **Live follow:** Start a synced song and open the Lyrics button (`quote.bubble` on iOS/Mac, Lyrics button on Apple TV, or `⌘⌥L` on Mac). Confirm large lyrics appear, highlight smoothly as lines change, dim non-active lines, and auto-scroll toward the upper third.
+2. **Scroll takeover & tap-to-seek:** Scroll away manually — confirm auto-scroll pauses briefly (`"Follow lyrics"` pill appears on iOS/Mac) and resumes after ~4 s or immediately when tapping `"Follow lyrics"`. Tap/click (or press Select on Apple TV) any lyric line and verify playback jumps straight to that line's timestamp.
+3. **Mutual exclusion & shortcuts:** On iOS and Mac, toggle between Queue and Lyrics and confirm switching opens one and closes the other; check Mac expanded Now Playing (`⌘⌥P`) + Lyrics (`⌘⌥L`) side-by-side and narrow window widths.
+4. **Unsynced, missing & offline cache:** Verify plain-text lyrics scroll cleanly without clickable timestamps, a song with no lyrics shows the calm unavailable state, and after viewing a song's lyrics once online, going Airplane Mode/offline still displays those cached lyrics (and Settings → Clear cache clears them).
+
+### 2. Chromecast (iPhone / iPad)
+
+1. Put your iPhone and a Chromecast / Nest / Google TV speaker or TV on the **same Wi-Fi network** as your Jellyfin server. Note: Discovery is Wi-Fi/Bonjour only (no Bluetooth permission prompt).
+2. Play a song on iPhone, open **Now Playing**, and tap the **Devices** button (`hifispeaker.2` in the bottom bar).
+3. Confirm the sheet shows **"This iPhone"** (or iPad), your discovered **Chromecast** device(s), and **"AirPlay & Bluetooth"**.
+4. Tap your Chromecast device:
+   - Audio should pause on the phone and resume at the **same timestamp** on the Chromecast, showing artwork/metadata on a TV or Google Home UI if applicable.
+   - Verify the active green **Devices** icon, `"Casting to <Device>"` banner in Now Playing, device subtitle in MiniPlayer, scrub/play/pause/next/previous, Cast volume slider in the Devices sheet, and **Synced Lyrics** following playback while casting.
+   - Open AirPlay from `"AirPlay & Bluetooth"` to verify AirPlay picker still works when local.
+5. Tap **Disconnect** (or `"This iPhone"`): confirm Chromecast stops and the iPhone stays **paused** (does not unexpectedly blast audio out of the phone speaker).
+6. Disable Wi-Fi/go offline and open Devices: verify the offline warning appears (`"Connect to Wi-Fi to cast from your Jellyfin server."`).
+
+### 3. watchOS Companion Remote (Apple Watch)
+
+> **Note:** A watchOS Simulator runtime is not currently installed on this Mac (the Watch target was compiled for `generic/platform=watchOS Simulator` and embedded inside `Ephyrio-iOS`). Test either on your real iPhone + paired Apple Watch, or install a watchOS Simulator runtime in Xcode → Settings → Components.
+
+1. Run **Ephyrio-iOS** on a physical iPhone paired with your Apple Watch (the embedded `Ephyrio` Watch app installs automatically).
+2. **Signed-out & unreachable checks:** With iPhone signed out, open Watch Ephyrio and confirm `"Open Ephyrio on iPhone to sign in."` + Refresh. Sign in on iPhone and temporarily turn off Watch Bluetooth/Wi-Fi (or quit Ephyrio on iPhone backgrounded) to check `"iPhone not reachable"`.
+3. **Now Playing tab:** Start playback on iPhone (both on iPhone speaker and while **Chromecasting**). On Apple Watch verify blurred artwork backdrop, title/artist, active Cast badge when casting, Play/Pause, Next, Previous, Shuffle, Favorite heart, Repeat, progress bar, and **Digital Crown volume rotation** (adjusts iPhone volume locally or Cast volume when casting).
+4. **Up Next tab:** Swipe/scroll to **Up Next**, confirm the active track is highlighted, tap another queued track, and verify iPhone jumps immediately and returns Watch to Now Playing.
+5. **Browse tab:** Swipe/scroll to **Browse**, confirm **Recently played**, **Favorites**, and **Playlists** populate, and tap a track or playlist to start playback on iPhone.
 
 ## Ephyrio release preparation — new checks
 

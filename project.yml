@@ -6,6 +6,7 @@ options:
     iOS: "18.0"
     tvOS: "18.0"
     macOS: "15.0"
+    watchOS: "11.0"
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -36,6 +37,8 @@ targets:
       - package: GoogleCast
         product: GoogleCastDynamic
       - sdk: CarPlay.framework
+      - target: Ephyrio-watchOS
+        embed: true
     info:
       path: iOS/Info.plist
       properties:
@@ -81,6 +84,29 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+  Ephyrio-watchOS:
+    type: application
+    platform: watchOS
+    sources:
+      - watchOS
+      - Shared/Watch
+      - path: Shared/Resources/Localizable.xcstrings
+    info:
+      path: watchOS/Info.plist
+      properties:
+        CFBundleDisplayName: Ephyrio
+        ITSAppUsesNonExemptEncryption: false
+        WKCompanionAppBundleIdentifier: com.gigliodev.ephyrio
+        WKRunsIndependentlyOfCompanionApp: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.ephyrio.watchkitapp
+        PRODUCT_NAME: Ephyrio
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.gigliodev.ephyrio
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: false
   Ephyrio-tvOS:
     type: application
     platform: tvOS
@@ -243,3 +269,7 @@ schemes:
       targets:
         - EphyrioTests-macOS
         - EphyrioUITests-macOS
+  Ephyrio-watchOS:
+    build:
+      targets:
+        Ephyrio-watchOS: all
