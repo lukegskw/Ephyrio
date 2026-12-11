@@ -23,6 +23,8 @@ final class AppEnvironment {
     let streaming: StreamingSettingsModel
     #if os(iOS)
     let downloads: DownloadManager
+    let chromecast: ChromecastService
+    private let routingBackend: RoutingPlaybackBackend
     #endif
 
     let notices = NoticeCenter()
@@ -301,6 +303,7 @@ final class AppEnvironment {
         guard !isSigningOut else { return }
         isSigningOut = true
         #if os(iOS)
+        if !expired { chromecast.disconnect() }
         await downloads.deactivate()
         #endif
         defer { isSigningOut = false }
@@ -369,11 +372,19 @@ final class AppEnvironment {
         let downloads = DownloadManager(rejected: { AppEnvironment.shared.sessionWasRejected($0) })
         downloads.allowsCellular = UserDefaults.standard.bool(forKey: "downloads.allowsCellular")
         self.downloads = downloads
+        let castDriver = GoogleCastDriver()
+        let chromecast = ChromecastService(driver: castDriver)
+        self.chromecast = chromecast
+        let routingBackend = RoutingPlaybackBackend(local: AVQueuePlayerBackend())
+        self.routingBackend = routingBackend
+        let backendForEngine: PlaybackBackend = routingBackend
         let localAudio: @MainActor (Track) -> URL? = { track in
+            if chromecast.isConnected { return nil }
             guard let session = auth.session else { return nil }
             return downloads.localURL(for: track, session: session)
         }
         #else
+        let backendForEngine: PlaybackBackend = AVQueuePlayerBackend()
         let localAudio: @MainActor (Track) -> URL? = { _ in nil }
         #endif
         #if os(iOS) || os(tvOS)
@@ -381,10 +392,16 @@ final class AppEnvironment {
         #else
         let audioSession: AudioSessionController? = nil   // macOS has no audio session
         #endif
-        player = PlayerEngine(backend: AVQueuePlayerBackend(), session: audioSession, localURL: localAudio) { track in
+        player = PlayerEngine(backend: backendForEngine, session: audioSession, localURL: localAudio) { track in
             guard let session = auth.session, network.isConnected else { return nil }
-            return StreamURLBuilder(session: session, deviceID: deviceID)
-                .url(forTrack: track.id, quality: streaming.quality(for: network.kind))
+            let builder = StreamURLBuilder(session: session, deviceID: deviceID)
+            let quality = streaming.quality(for: network.kind)
+            #if os(iOS)
+            if chromecast.isConnected {
+                return builder.castURL(forTrack: track.id, quality: quality)
+            }
+            #endif
+            return builder.url(forTrack: track.id, quality: quality)
         }
 
         nowPlaying = NowPlayingService(
@@ -430,6 +447,18 @@ final class AppEnvironment {
             _ = await AppEnvironment.shared.setFavorite(id: track.id, wanted: wanted)
         }
 
+        #if os(iOS)
+        castDriver.metadataProvider = { [weak self] in
+            self?.currentCastMetadata()
+        }
+        chromecast.onConnected = { [weak self] _, remoteBackend in
+            self?.handOffToCast(remoteBackend)
+        }
+        chromecast.onDisconnected = { [weak self] in
+            self?.returnFromCast()
+        }
+        #endif
+
         // Bring back the last queue (paused) BEFORE the persister starts: it would otherwise see the empty queue and
         // delete the very state we are about to restore. A saved state of another user (or with nobody signed in)
         // is dropped, never restored.
@@ -448,4 +477,66 @@ final class AppEnvironment {
             persister.start()
         }
     }
+
+    #if os(iOS)
+    private func currentCastMetadata() -> CastTrackMetadata? {
+        guard let track = player.currentTrack else { return nil }
+        let artworkURL: URL? = if let session = auth.session, let image = track.image {
+            ImageURLBuilder(serverURL: session.serverURL).url(for: image, width: 600)
+        } else {
+            nil
+        }
+        return CastTrackMetadata(
+            title: track.title,
+            artist: track.artistName,
+            album: track.album?.name,
+            artworkURL: artworkURL,
+            duration: track.duration
+        )
+    }
+
+    private func handOffToCast(_ remoteBackend: any PlaybackBackend) {
+        guard let session = auth.session, network.isConnected, let current = player.currentTrack else {
+            routingBackend.activateRemote(remoteBackend, currentURL: nil, nextURL: nil, position: 0, shouldPlay: false)
+            return
+        }
+        let builder = StreamURLBuilder(session: session, deviceID: client.deviceId)
+        let quality = streaming.quality(for: network.kind)
+        let currentURL = builder.castURL(forTrack: current.id, quality: quality)
+        let nextIndex = player.queueState.indexAfterCurrent(automatic: true)
+        let nextURL = nextIndex.flatMap { index in
+            player.queueItems.indices.contains(index)
+                ? builder.castURL(forTrack: player.queueItems[index].track.id, quality: quality)
+                : nil
+        }
+        routingBackend.activateRemote(
+            remoteBackend,
+            currentURL: currentURL,
+            nextURL: nextURL,
+            position: player.elapsed,
+            shouldPlay: player.isPlaying
+        )
+    }
+
+    private func returnFromCast() {
+        let position = player.elapsed
+        let current = player.currentTrack
+        let nextIndex = player.queueState.indexAfterCurrent(automatic: true)
+        let nextTrack = nextIndex.flatMap { player.queueItems.indices.contains($0) ? player.queueItems[$0].track : nil }
+        player.pause()
+        let resumeURL = current.flatMap { localOrStreamURL(for: $0) }
+        let nextURL = nextTrack.flatMap { localOrStreamURL(for: $0) }
+        routingBackend.deactivateRemote(resumeURL: resumeURL, nextURL: nextURL, position: position)
+    }
+
+    private func localOrStreamURL(for track: Track) -> URL? {
+        guard let session = auth.session else { return nil }
+        if let local = downloads.localURL(for: track, session: session) {
+            return local
+        }
+        guard network.isConnected else { return nil }
+        return StreamURLBuilder(session: session, deviceID: client.deviceId)
+            .url(forTrack: track.id, quality: streaming.quality(for: network.kind))
+    }
+    #endif
 }

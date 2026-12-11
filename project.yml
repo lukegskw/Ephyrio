@@ -23,6 +23,9 @@ settings:
 packages:
   JellyCore:
     path: Packages/JellyCore
+  GoogleCast:
+    url: https://github.com/googlecast/google-cast-ios-sdk.git
+    exactVersion: 4.8.6
 targets:
   Ephyrio-iOS:
     type: application
@@ -30,6 +33,8 @@ targets:
     sources: [Shared, iOS]
     dependencies:
       - package: JellyCore
+      - package: GoogleCast
+        product: GoogleCastDynamic
       - sdk: CarPlay.framework
     info:
       path: iOS/Info.plist
@@ -48,6 +53,9 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
+        NSBonjourServices:
+          - _googlecast._tcp
+          - _CC1AD845._googlecast._tcp
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         UIApplicationSceneManifest:
@@ -88,6 +96,9 @@ targets:
           - audio
         AVInitialRouteSharingPolicy: LongFormAudio
         NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
+        NSBonjourServices:
+          - _googlecast._tcp
+          - _CC1AD845._googlecast._tcp
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         UILaunchScreen:
@@ -117,6 +128,9 @@ targets:
             UTTypeDescription: Ephyrio music selection
             UTTypeConformsTo: [public.data]
         NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
+        NSBonjourServices:
+          - _googlecast._tcp
+          - _CC1AD845._googlecast._tcp
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     entitlements:

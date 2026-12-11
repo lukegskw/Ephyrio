@@ -7,6 +7,13 @@ import Intents
 final class EphyrioAppDelegate: NSObject, UIApplicationDelegate {
     private lazy var siri = SiriMediaIntentHandler.live()
 
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        if !ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--ui-testing") }) {
+            AppEnvironment.shared.chromecast.startDiscovery()
+        }
+        return true
+    }
+
     func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
         intent is INPlayMediaIntent ? siri : nil
     }
