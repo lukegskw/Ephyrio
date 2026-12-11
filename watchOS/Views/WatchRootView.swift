@@ -96,7 +96,7 @@ private struct WatchNowPlayingView: View {
                                 .lineLimit(1)
                             Text(playback.artist ?? "")
                                 .font(.caption)
-                                .foregroundStyle(WatchTheme.muted)
+                                .foregroundStyle(WatchTheme.text.opacity(0.82))
                                 .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
@@ -139,6 +139,7 @@ private struct WatchNowPlayingView: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel("Next track")
                         }
+                        .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
 
                         HStack(spacing: 18) {
                             Button {
@@ -146,7 +147,7 @@ private struct WatchNowPlayingView: View {
                             } label: {
                                 Image(systemName: "shuffle")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(playback.isShuffled ? WatchTheme.accent : WatchTheme.muted)
+                                    .foregroundStyle(playback.isShuffled ? WatchTheme.accent : WatchTheme.text.opacity(0.78))
                                     .frame(width: 32, height: 28)
                             }
                             .buttonStyle(.plain)
@@ -157,7 +158,7 @@ private struct WatchNowPlayingView: View {
                             } label: {
                                 Image(systemName: playback.isFavorite ? "heart.fill" : "heart")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(playback.isFavorite ? WatchTheme.gold : WatchTheme.muted)
+                                    .foregroundStyle(playback.isFavorite ? WatchTheme.gold : WatchTheme.text.opacity(0.78))
                                     .frame(width: 32, height: 28)
                             }
                             .buttonStyle(.plain)
@@ -168,12 +169,13 @@ private struct WatchNowPlayingView: View {
                             } label: {
                                 Image(systemName: playback.repeatMode == .one ? "repeat.1" : "repeat")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(playback.repeatMode == .off ? WatchTheme.muted : WatchTheme.accent)
+                                    .foregroundStyle(playback.repeatMode == .off ? WatchTheme.text.opacity(0.78) : WatchTheme.accent)
                                     .frame(width: 32, height: 28)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Repeat")
                         }
+                        .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
 
                         if showsVolumeIndicator {
                             HStack(spacing: 4) {
@@ -227,14 +229,15 @@ private struct WatchNowPlayingView: View {
                 Image(uiImage: uiImage)
                     .resizable()
                     .scaledToFill()
+                    .blur(radius: 6)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
                     .ignoresSafeArea()
                 LinearGradient(
                     colors: [
-                        Color.black.opacity(0.68),
-                        Color.black.opacity(0.38),
-                        Color.black.opacity(0.78),
+                        Color.black.opacity(0.72),
+                        Color.black.opacity(0.58),
+                        Color.black.opacity(0.84),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
