@@ -6,6 +6,7 @@ import JellyCore
 struct ShellPreview: View {
     @State private var player: PlayerEngine
     @State private var lyrics: LyricsModel
+    @State private var chromecast: ChromecastService
     @State private var autoplay: AutoplayService?
     @State private var home: HomeModel
     @State private var library: LibraryModel
@@ -27,6 +28,9 @@ struct ShellPreview: View {
         _streaming = State(initialValue: streaming)
         _player = State(initialValue: player)
         _lyrics = State(initialValue: Self.previewLyrics())
+        let chromecast = ChromecastService(driver: PreviewChromecastDriver())
+        chromecast.startDiscovery()
+        _chromecast = State(initialValue: chromecast)
         if ProcessInfo.processInfo.arguments.contains("--autoplay-fixture") {
             _autoplay = State(initialValue: AutoplayService(engine: player, isEnabled: { streaming.autoplay }) { seed in
                 ComponentPreviewData.tracks.filter { $0.id != seed.id }
@@ -56,7 +60,7 @@ struct ShellPreview: View {
         if signedOut {
             Text(L10n.text("Signed out")).ephyrioTheme()
         } else {
-            AppShell(player: player, lyrics: lyrics, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
+            AppShell(player: player, lyrics: lyrics, chromecast: chromecast, isOnline: true, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
                      settings: SettingsContext(streaming: streaming, userName: "lucas", serverAddress: "https://jellyfin.example",
                                                appVersion: "1.0 (1)", cacheBytes: { cacheBytes },
                                                clearCaches: { cacheBytes = 0; lyrics.clearCache(); await home.clearAndReload() }, clearRecentSearches: {}),
@@ -98,6 +102,7 @@ struct ShellPreview: View {
                 return true
             }, signOut: {
                 player.stop()
+                chromecast.disconnect()
                 lyrics.invalidate()
                 home.clear()
                 library.invalidate()
@@ -169,5 +174,35 @@ private final class PreviewPlaybackBackend: PlaybackBackend {
     func pause() {}
     func seek(to seconds: TimeInterval) async {}
     func stop() {}
+}
+
+@MainActor
+private final class PreviewChromecastDriver: ChromecastDriver {
+    var onDevicesChanged: (@MainActor ([CastDevice]) -> Void)?
+    var onSessionConnected: (@MainActor (CastDevice, any PlaybackBackend) -> Void)?
+    var onSessionDisconnected: (@MainActor (String?) -> Void)?
+    var onVolumeChanged: (@MainActor (Double) -> Void)?
+
+    private let previewDevices = [
+        CastDevice(id: "cast-living", name: "Living Room Speaker", modelName: "Nest Audio"),
+        CastDevice(id: "cast-bedroom", name: "Bedroom TV", modelName: "Chromecast"),
+    ]
+
+    func startDiscovery() {
+        onDevicesChanged?(previewDevices)
+    }
+
+    func connect(deviceID: String) {
+        guard let device = previewDevices.first(where: { $0.id == deviceID }) else { return }
+        onSessionConnected?(device, PreviewPlaybackBackend())
+    }
+
+    func disconnect() {
+        onSessionDisconnected?(nil)
+    }
+
+    func setVolume(_ volume: Double) {
+        onVolumeChanged?(volume)
+    }
 }
 #endif

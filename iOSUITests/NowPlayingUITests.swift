@@ -267,6 +267,31 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["nowPlaying.lyrics.unavailable"].waitForExistence(timeout: 3))
     }
 
+    func testDevicesSheetConnectsAndDisconnectsChromecastAndShowsAirPlay() {
+        let app = openPlayer()
+        app.buttons["nowPlaying.devices"].tap()
+
+        XCTAssertTrue(app.buttons["devices.local"].waitForExistence(timeout: 3))
+        let livingRoom = app.buttons["devices.cast.cast-living"]
+        XCTAssertTrue(livingRoom.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["nowPlaying.airplay"].waitForExistence(timeout: 3))
+
+        livingRoom.tap()
+        let disconnect = app.buttons["devices.cast.disconnect"]
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 3))
+
+        app.buttons["devices.close"].tap()
+        let banner = app.buttons["nowPlaying.castBanner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 3))
+        XCTAssertTrue(banner.label.contains("Living Room Speaker"), "saw \(banner.label)")
+
+        app.buttons["nowPlaying.devices"].tap()
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 3))
+        disconnect.tap()
+        app.buttons["devices.close"].tap()
+        XCTAssertTrue(banner.waitForNonExistence(timeout: 3))
+    }
+
     // MARK: Helpers
 
     private func clockSeconds(_ text: String) -> Double {

@@ -4,6 +4,7 @@ import JellyCore
 /// Transport for the shared engine. Tapping the artwork or the title opens the full Now Playing screen.
 struct MiniPlayer: View {
     let player: PlayerEngine
+    var castDeviceName: String? = nil
     var onOpen: () -> Void = {}
     /// Called after the user swiped the player away to the left or the right (the shell stops the music).
     var onDismiss: () -> Void = {}
@@ -27,6 +28,11 @@ struct MiniPlayer: View {
                         Text(player.error == nil ? track.artistName : L10n.text("Playback unavailable. Tap play to retry."))
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
+                        if let castDeviceName {
+                            Label(L10n.text("Casting to \(castDeviceName)"), systemImage: "tv.and.mediabox")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(Theme.accent)
+                        }
                     }
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .frame(maxWidth: .infinity, alignment: .leading)

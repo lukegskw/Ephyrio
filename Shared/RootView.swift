@@ -24,6 +24,8 @@ struct RootView: View {
                 #if os(iOS)
                 AppShell(player: AppEnvironment.shared.player,
                          lyrics: AppEnvironment.shared.lyricsModel(for: session),
+                         chromecast: AppEnvironment.shared.chromecast,
+                         isOnline: AppEnvironment.shared.network.isConnected,
                          home: AppEnvironment.shared.homeModel(for: session),
                          library: AppEnvironment.shared.libraryModel(for: session),
                          search: AppEnvironment.shared.searchModel(for: session),

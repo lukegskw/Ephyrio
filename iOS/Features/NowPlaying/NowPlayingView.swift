@@ -1,12 +1,13 @@
 import SwiftUI
-import AVKit
 import JellyCore
 
 /// The full-screen player: artwork over a faint wash of its colour, scrubber, transport, shuffle/repeat, favorite,
-/// AirPlay and the queue (drag to reorder, swipe to remove, tap to jump). Everything goes through the shared engine.
+/// unified Devices picker (Chromecast and AirPlay) and the queue (drag to reorder, swipe to remove, tap to jump). Everything goes through the shared engine.
 struct NowPlayingView: View {
     let player: PlayerEngine
     let lyrics: LyricsModel
+    let chromecast: ChromecastService
+    var isOnline: Bool = true
     let close: () -> Void
 
     private enum Panel: Equatable { case artwork, queue, lyrics }
@@ -17,6 +18,7 @@ struct NowPlayingView: View {
 
     @Environment(\.artworkStore) private var store
     @State private var wash: Color?
+    @State private var showsDevices = false
     @State private var panel: Panel = {
         #if DEBUG
         if StoreCaptureMode.isActive {
@@ -30,6 +32,21 @@ struct NowPlayingView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            if let device = chromecast.connectedDevice {
+                Button { showsDevices = true } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "tv.and.mediabox")
+                        Text(L10n.text("Casting to \(device.name)"))
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Theme.ink2, in: Capsule())
+                }
+                .padding(.top, 4)
+                .accessibilityIdentifier("nowPlaying.castBanner")
+            }
             switch panel {
             case .queue:
                 QueueList(player: player)
@@ -64,6 +81,10 @@ struct NowPlayingView: View {
             if let id = lyricsLoadKey { lyrics.load(for: id) }
         }
         .onChange(of: player.currentTrack == nil) { _, empty in if empty { close() } }
+        .sheet(isPresented: $showsDevices) {
+            DevicesSheetView(chromecast: chromecast, isOnline: isOnline) { showsDevices = false }
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
+        }
         // No identifier on this container: it would replace the identifiers of everything inside it.
     }
 
@@ -201,10 +222,16 @@ struct NowPlayingView: View {
             .accessibilityValue(panel == .lyrics ? L10n.text("Shown") : L10n.text("Hidden"))
             .accessibilityIdentifier("nowPlaying.lyrics")
             Spacer()
-            AirPlayButton()
-                .frame(width: 44, height: 44)
-                .accessibilityLabel(L10n.text("AirPlay"))
-                .accessibilityIdentifier("nowPlaying.airplay")
+            Button { showsDevices = true } label: {
+                Image(systemName: chromecast.isConnected ? "tv.and.mediabox" : "hifispeaker.2")
+                    .font(.title3)
+                    .foregroundStyle(chromecast.isConnected ? Theme.accent : Theme.text)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(L10n.text("Devices"))
+            .accessibilityValue(chromecast.connectedDevice?.name ?? L10n.text("This device"))
+            .accessibilityIdentifier("nowPlaying.devices")
             Spacer()
             Button { panel = panel == .queue ? .artwork : .queue } label: {
                 Image(systemName: "list.bullet").font(.title3)
@@ -325,18 +352,4 @@ private struct QueueList: View {
         .environment(\.editMode, .constant(.active))
         .accessibilityIdentifier("nowPlaying.queueList")
     }
-}
-
-// MARK: AirPlay
-
-/// The system's route picker (AirPlay, Bluetooth outputs).
-private struct AirPlayButton: UIViewRepresentable {
-    func makeUIView(context: Context) -> AVRoutePickerView {
-        let picker = AVRoutePickerView()
-        picker.tintColor = UIColor(Theme.text)
-        picker.activeTintColor = UIColor(Theme.accent)
-        picker.prioritizesVideoDevices = false
-        return picker
-    }
-    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
 }

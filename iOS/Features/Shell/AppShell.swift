@@ -5,6 +5,8 @@ import JellyCore
 struct AppShell: View {
     let player: PlayerEngine
     let lyrics: LyricsModel
+    let chromecast: ChromecastService
+    var isOnline: Bool = true
     let home: HomeModel
     let library: LibraryModel
     let search: SearchModel
@@ -80,7 +82,7 @@ struct AppShell: View {
             let open = itemActions.open
             actions.open = { destination in showsNowPlaying = false; open(destination) }
             actions.addToPlaylist = { coverPlaylistSource = $0 }
-            return NowPlayingView(player: player, lyrics: lyrics) { showsNowPlaying = false }
+            return NowPlayingView(player: player, lyrics: lyrics, chromecast: chromecast, isOnline: isOnline) { showsNowPlaying = false }
                 .environment(\.dynamicTypeSize, textSize)
                 .environment(\.itemActions, actions)
                 .sheet(item: $coverPlaylistSource) { source in
@@ -167,7 +169,7 @@ struct AppShell: View {
             }
             if player.currentTrack != nil {
                 // Swiping the mini-player away stops the music and empties the queue; with nothing queued it is gone.
-                MiniPlayer(player: player, onOpen: { showsNowPlaying = true }, onDismiss: { player.stop() })
+                MiniPlayer(player: player, castDeviceName: chromecast.connectedDevice?.name, onOpen: { showsNowPlaying = true }, onDismiss: { player.stop() })
                     .transition(.opacity)
                     .padding(.horizontal, 8)
                     .padding(.bottom, 6)
