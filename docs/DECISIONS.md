@@ -1358,3 +1358,21 @@ Users want Chromecast audio casting on iOS alongside AirPlay, modeled on Spotify
 ### Consequences
 - Single-player architecture stays intact (Now Playing, MiniPlayer, synced lyrics, and `PlaybackReporter` keep working while casting).
 - Physical Chromecast verification remains an owner acceptance item.
+
+## ADR-042: Tier 1 watchOS companion remote via `WatchConnectivity` (`WCSession`) (2026-12-11)
+
+**Status:** Accepted (Phase 13).
+
+### Context
+Users want Apple Watch playback, queue, and quick library control without maintaining a second authentication/networking stack or porting `JellyCore` (`jellyfin-sdk-swift` and SwiftNIO) to watchOS.
+
+### Decision
+- Implement a Tier 1 companion remote over `WatchConnectivity` (`WCSession`). iPhone remains the sole owner of sign-in, Jellyfin API access, `PlayerEngine`, and output routing (local, AirPlay, Chromecast).
+- Place pure-`Foundation` `Codable, Hashable, Sendable` wire models (`WatchStatePayload`, `WatchPlaybackSnapshot`, `WatchBrowseSnapshot`, `WatchCommand`, `WatchBridgeWire`) in `Shared/Watch/WatchBridgePayloads.swift` so both `Ephyrio-iOS` and `Ephyrio-watchOS` share one source of truth with zero third-party packages on watchOS and zero `WatchKit` imports in `JellyCore`.
+- Push compact JSON state (artwork thumbnail JPEG resized to 120×120 and capped at ≤ 24 KB, queue capped to 30 entries centered on the current track, browse lists capped to 12 entries per shelf) via `WCSession.updateApplicationContext` plus immediate `WCSession.sendMessage` when reachable.
+- Execute incoming `WatchCommand` actions through `AppEnvironment`'s single `PlayerEngine` (and `setFavorite`, `play(.track/.playlist)`, and `chromecast.setVolume`), guarded by `auth.session != nil && !isSigningOut`.
+
+### Consequences
+- Zero standalone Watch streaming or offline downloads on Watch (Tier 2 remains future work).
+- Watch controls both local iPhone audio and active AirPlay/Chromecast sessions through one engine.
+- Physical Apple Watch verification remains an owner acceptance item.

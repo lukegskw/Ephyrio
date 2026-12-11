@@ -24,6 +24,7 @@ final class AppEnvironment {
     #if os(iOS)
     let downloads: DownloadManager
     let chromecast: ChromecastService
+    let watchBridge: WatchCompanionBridge
     private let routingBackend: RoutingPlaybackBackend
     #endif
 
@@ -320,6 +321,9 @@ final class AppEnvironment {
         search?.invalidate()
         lyrics?.invalidate()
         player.stop()
+        #if os(iOS)
+        watchBridge.notifySessionChanged()
+        #endif
         notices.dismiss()
         await reporter.flush(timeout: .seconds(3))
         persister.flushNow()          // the queue is empty now, so this deletes the saved playback state
@@ -448,6 +452,48 @@ final class AppEnvironment {
         }
 
         #if os(iOS)
+        watchBridge = WatchCompanionBridge(
+            transport: SystemWatchSessionTransport(),
+            player: player,
+            chromecast: chromecast,
+            isSignedIn: { auth.session != nil },
+            isSigningOut: { AppEnvironment.shared.isSigningOut },
+            toggleFavorite: { id, wanted in await AppEnvironment.shared.setFavorite(id: id, wanted: wanted) },
+            playTrack: { track in
+                guard let session = auth.session else { return }
+                _ = try? await AppEnvironment.shared.play(.track(track), for: session)
+            },
+            playPlaylist: { playlist in
+                guard let session = auth.session else { return }
+                _ = try? await AppEnvironment.shared.play(.playlist(playlist), for: session)
+            },
+            loadBrowse: {
+                guard let session = auth.session, !AppEnvironment.shared.isSigningOut else {
+                    return ([], [], [])
+                }
+                let home = AppEnvironment.shared.homeModel(for: session)
+                if home.snapshot == nil {
+                    await home.refresh()
+                }
+                let snap = home.snapshot
+                let recent = snap?.recentlyPlayed ?? []
+                let favTracks: [Track] = (snap?.favorites ?? []).compactMap {
+                    if case .track(let track) = $0 { return track }
+                    return nil
+                }
+                let page = try? await AppEnvironment.shared.libraryClient(for: session)
+                    .libraryPage(LibraryContent(kind: .playlists), startIndex: 0, limit: 12)
+                let playlists: [Playlist] = (page?.items ?? []).compactMap {
+                    if case .playlist(let playlist) = $0 { return playlist }
+                    return nil
+                }
+                return (recent, favTracks, playlists)
+            },
+            loadArtworkData: { image in
+                guard let session = auth.session else { return nil }
+                return await ArtworkLoader(session: session, client: client).data(for: image, width: 120)
+            }
+        )
         castDriver.metadataProvider = { [weak self] in
             self?.currentCastMetadata()
         }
