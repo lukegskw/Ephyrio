@@ -63,6 +63,11 @@ SLIDES = {
             ("Big-Screen Home", "Shelves made for ", "the living room.", "Recently played, latest albums, favorites and instant mixes."),
             ("Now Playing", "Crisp artwork ", "and timeline seek.", "Queue management and direct play straight from your server."),
         ],
+        "Watch": [
+            ("Apple Watch", "Control from", "your wrist.", ""),
+            ("Up Next Queue", "Jump to", "any track.", ""),
+            ("Quick Browse", "Favorites &", "playlists.", ""),
+        ],
     },
     "en-GB": {
         "iPhone": [
@@ -89,6 +94,11 @@ SLIDES = {
             ("Native Apple TV", "Your Jellyfin music ", "on Apple TV.", "Full-screen album artwork and controls crafted for Siri Remote."),
             ("Big-Screen Home", "Shelves made for ", "the living room.", "Recently played, latest albums, favourites and instant mixes."),
             ("Now Playing", "Crisp artwork ", "and timeline seek.", "Queue management and direct play straight from your server."),
+        ],
+        "Watch": [
+            ("Apple Watch", "Control from", "your wrist.", ""),
+            ("Up Next Queue", "Jump to", "any track.", ""),
+            ("Quick Browse", "Favourites &", "playlists.", ""),
         ],
     },
     "pt-BR": {
@@ -117,6 +127,11 @@ SLIDES = {
             ("Sala de Estar", "Estantes feitas ", "para a sua TV.", "Ouvidas recentemente, novos álbuns, favoritos e mixes instantâneos."),
             ("Reproduzindo", "Capas nítidas e ", "linha do tempo.", "Controle completo da fila e reprodução direta do seu servidor."),
         ],
+        "Watch": [
+            ("Apple Watch", "Controle no", "seu pulso.", ""),
+            ("Fila ao Vivo", "Escolha a", "próxima faixa.", ""),
+            ("Acesso Rápido", "Favoritos e", "playlists.", ""),
+        ],
     },
     "es-ES": {
         "iPhone": [
@@ -143,6 +158,11 @@ SLIDES = {
             ("Apple TV Nativo", "Tu música Jellyfin ", "en Apple TV.", "Carátulas a lo grande y controles diseñados para Siri Remote."),
             ("Pantalla Grande", "Estanterías para ", "tu salón.", "Recientes, últimos álbumes, favoritos y mezclas al instante."),
             ("Reproduciendo", "Carátulas nítidas y ", "línea de tiempo.", "Gestión de cola y reproducción directa desde tu servidor."),
+        ],
+        "Watch": [
+            ("Apple Watch", "Control en", "tu muñeca.", ""),
+            ("Cola en Vivo", "Salta a", "cualquier tema.", ""),
+            ("Acceso Rápido", "Favoritos y", "listas.", ""),
         ],
     },
     "es-MX": {
@@ -171,6 +191,11 @@ SLIDES = {
             ("Pantalla Grande", "Estanterías para ", "tu sala.", "Recientes, nuevos álbumes, favoritos y mezclas al instante."),
             ("Reproduciendo", "Portadas nítidas y ", "línea de tiempo.", "Control de cola y reproducción directa desde tu servidor."),
         ],
+        "Watch": [
+            ("Apple Watch", "Control en", "tu muñeca.", ""),
+            ("Cola en Vivo", "Elige la", "siguiente.", ""),
+            ("Acceso Rápido", "Favoritos y", "playlists.", ""),
+        ],
     },
     "de-DE": {
         "iPhone": [
@@ -197,6 +222,11 @@ SLIDES = {
             ("Natives Apple TV", "Deine Jellyfin-Musik ", "auf Apple TV.", "Große Albumcover und Steuerung gebaut für die Siri Remote."),
             ("Großer Bildschirm", "Regale fürs ", "Wohnzimmer.", "Zuletzt gehört, neue Alben, Favoriten und schnelle Mixes."),
             ("Wiedergabe", "Scharfe Cover und ", "Zeitleiste.", "Warteschlangen-Steuerung und Direct Play vom eigenen Server."),
+        ],
+        "Watch": [
+            ("Apple Watch", "Steuerung am", "Handgelenk.", ""),
+            ("Warteschlange", "Direkt zum", "nächsten Song.", ""),
+            ("Schnellzugriff", "Favoriten &", "Playlists.", ""),
         ],
     },
     "fr-FR": {
@@ -225,6 +255,11 @@ SLIDES = {
             ("Grand Écran", "Pensé pour ", "votre salon.", "Écoutes récentes, derniers albums, favoris et mix instantanés."),
             ("Lecture en Cours", "Pochettes nettes et ", "ligne de temps.", "Gestion de file et lecture directe depuis votre serveur."),
         ],
+        "Watch": [
+            ("Apple Watch", "Contrôle au", "poignet.", ""),
+            ("File d’attente", "Passez à", "chaque titre.", ""),
+            ("Accès Rapide", "Favoris et", "playlists.", ""),
+        ],
     },
     "it": {
         "iPhone": [
@@ -252,6 +287,11 @@ SLIDES = {
             ("Grande Schermo", "Scaffali creati ", "per il salotto.", "Ascolti recenti, nuovi album, preferiti e mix istantanei."),
             ("In riproduzione", "Copertine nitide e ", "timeline precisa.", "Gestione coda e riproduzione diretta dal tuo server."),
         ],
+        "Watch": [
+            ("Apple Watch", "Controllo dal", "tuo polso.", ""),
+            ("In Coda", "Scegli il", "prossimo brano.", ""),
+            ("Accesso Rapido", "Preferiti e", "playlist.", ""),
+        ],
     },
     "no": {
         "iPhone": [
@@ -278,6 +318,11 @@ SLIDES = {
             ("Nativ Apple TV", "Musikken din ", "på Apple TV.", "Fullskjerm-omslag og kontroller laget for Siri Remote."),
             ("Storskjerm", "Hyller laget ", "for stua.", "Nylig spilt, nye album, favoritter og raske mikser."),
             ("Spiller nå", "Skarpe omslag og ", "tidslinje.", "Køkontroll og direkte avspilling fra din egen server."),
+        ],
+        "Watch": [
+            ("Apple Watch", "Styring rett", "fra håndleddet.", ""),
+            ("Neste i køen", "Hopp til", "hvilken låt.", ""),
+            ("Hurtigvalg", "Favoritter og", "spillelister.", ""),
         ],
     },
 }
@@ -1136,7 +1181,98 @@ html, body, .canvas {{ width: {w}px; height: {h}px; }}
 </div></body></html>"""
 
 
-def render_html_to_rgb_png(html_text: str, out_png: Path, width: int, height: int) -> None:
+def render_watch_html(locale: str, idx: int, spec: tuple[str, str, str, str]) -> str:
+    w, h = 416, 496
+    eyebrow, line1, line2, _ = spec
+    cap_loc = CAPTURE_LOCALE[locale]
+    files = ["01-nowPlaying.png", "02-queue.png", "03-browse.png"]
+    shot_uri = b64_uri(CAPTURES / "Watch" / cap_loc / files[idx])
+    uid = f"watch-{locale}-{idx}"
+    tilt = "-1.2deg" if idx % 2 == 0 else "1.2deg"
+
+    max_len = max(len(line1), len(line2))
+    if len(line1) >= 13 or max_len >= 15:
+        hl_size = 24
+    elif max_len >= 13:
+        hl_size = 26
+    else:
+        hl_size = 28
+
+    extra_css = f"""
+html, body, .canvas {{ width: {w}px; height: {h}px; }}
+.header {{
+  position: relative; z-index: 10;
+  padding: 24px 24px 0;
+  display: flex; flex-direction: column; align-items: flex-start;
+}}
+.eyebrow-row {{ display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }}
+.eyebrow-line {{ width: 18px; height: 2.5px; border-radius: 2px; background: #e9c46a; }}
+.eyebrow {{
+  font-family: "SF Pro Rounded", -apple-system, sans-serif;
+  font-size: 13px; font-weight: 700; color: #e9c46a;
+}}
+.headline {{
+  font-family: "SF Pro Rounded", "SF Pro Display", -apple-system, sans-serif;
+  font-size: {hl_size}px; font-weight: 800; line-height: 1.07; letter-spacing: -0.025em;
+  color: #f4f1e8; max-width: 286px;
+}}
+.hl-line {{ white-space: nowrap; }}
+.headline .mint {{ color: #5ce5a3; }}
+.mascot-float {{
+  position: absolute; top: 20px; right: 18px;
+  width: 68px; height: 60px; z-index: 20;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.36));
+}}
+.mascot {{ width: 100%; height: 100%; }}
+.watch-stage {{
+  position: absolute; left: 50%; top: 124px;
+  transform: translateX(-50%) rotate({tilt});
+  width: 292px; height: 348px; z-index: 15;
+}}
+.watch-shell {{
+  position: relative; width: 100%; height: 100%;
+  border-radius: 64px; padding: 14px;
+  background: linear-gradient(145deg, #525e57 0%, #232a26 32%, #131815 72%, #39443e 100%);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.26),
+    inset 0 -1.5px 3px rgba(0, 0, 0, 0.8),
+    0 24px 52px rgba(0, 0, 0, 0.62);
+}}
+/* Digital Crown + Side Button */
+.watch-shell::before {{
+  content: ""; position: absolute; right: -7px; top: 76px;
+  width: 8px; height: 52px; border-radius: 3px 5px 5px 3px;
+  background: linear-gradient(180deg, #5a665f 0%, #2b332e 50%, #444e48 100%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}}
+.watch-shell::after {{
+  content: ""; position: absolute; right: -4px; top: 158px;
+  width: 5px; height: 66px; border-radius: 2px 4px 4px 2px;
+  background: linear-gradient(180deg, #434d47, #222825);
+}}
+.watch-screen-wrap {{
+  width: 100%; height: 100%; border-radius: 50px; overflow: hidden;
+  background: #000000; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.9);
+}}
+.watch-screen {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+"""
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}{extra_css}</style></head>
+<body><div class="canvas">
+  {ocean_bg_svg(w, h, uid, "portrait")}
+  <div class="header">
+    <div class="eyebrow-row"><span class="eyebrow-line"></span><span class="eyebrow">{html.escape(eyebrow)}</span></div>
+    <h1 class="headline"><span class="hl-line">{html.escape(line1)}</span><br><span class="hl-line mint">{html.escape(line2)}</span></h1>
+  </div>
+  <div class="mascot-float">{jelly_svg("mascot", uid)}</div>
+  <div class="watch-stage"><div class="watch-shell"><div class="watch-screen-wrap">
+    <img class="watch-screen" src="{shot_uri}" alt="Ephyrio Apple Watch"/>
+  </div></div></div>
+  {grain_svg(w, h)}
+</div></body></html>"""
+
+
+def render_html_to_rgb_png(html_text: str, out_png: Path, width: int, height: int, scale: int = 1) -> None:
     with tempfile.TemporaryDirectory(prefix="ephyrio-mkt-") as tmp:
         tmp_p = Path(tmp)
         html_file = tmp_p / "slide.html"
@@ -1149,7 +1285,7 @@ def render_html_to_rgb_png(html_text: str, out_png: Path, width: int, height: in
                 "--disable-gpu",
                 "--no-sandbox",
                 "--hide-scrollbars",
-                "--force-device-scale-factor=1",
+                f"--force-device-scale-factor={scale}",
                 f"--window-size={width},{height}",
                 f"--screenshot={raw_png}",
                 html_file.as_uri(),
@@ -1159,22 +1295,22 @@ def render_html_to_rgb_png(html_text: str, out_png: Path, width: int, height: in
             timeout=60,
         )
         out_png.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            [
-                "magick",
-                str(raw_png),
-                "-crop", f"{width}x{height}+0+0",
-                "+repage",
-                "-colorspace", "sRGB",
-                "-alpha", "off",
-                "-depth", "8",
-                "-define", "png:color-type=2",
-                str(out_png),
-            ],
-            check=True,
-            capture_output=True,
-            timeout=60,
-        )
+        cmd = [
+            "magick",
+            str(raw_png),
+            "-crop", f"{width * scale}x{height * scale}+0+0",
+            "+repage",
+        ]
+        if scale > 1:
+            cmd.extend(["-filter", "Lanczos", "-resize", f"{width}x{height}!"])
+        cmd.extend([
+            "-colorspace", "sRGB",
+            "-alpha", "off",
+            "-depth", "8",
+            "-define", "png:color-type=2",
+            str(out_png),
+        ])
+        subprocess.run(cmd, check=True, capture_output=True, timeout=60)
     raw = out_png.read_bytes()
     rw, rh, depth, color = struct.unpack(">IIBB", raw[16:26])
     assert (rw, rh) == (width, height) and depth == 8 and color == 2, (
@@ -1182,37 +1318,46 @@ def render_html_to_rgb_png(html_text: str, out_png: Path, width: int, height: in
     )
 
 
-def build(output: Path, locales: list[str]) -> None:
+def build(output: Path, locales: list[str], families: list[str] | None = None) -> None:
     if not Path(CHROME).exists():
         raise SystemExit(f"Missing Google Chrome: {CHROME}")
     if not shutil.which("magick"):
         raise SystemExit("Missing required tool: magick")
     output.mkdir(parents=True, exist_ok=True)
+    selected = set(families or ["iPhone", "iPad", "Mac", "TV", "Watch"])
 
     with tempfile.TemporaryDirectory(prefix="ephyrio-mac-tiles-") as mac_tmp:
         mac_dir = prepare_mac_captures(Path(mac_tmp))
-        jobs: list[tuple[str, str, Path, str, int, int]] = []
+        jobs: list[tuple[str, str, Path, str, int, int, int]] = []
 
         for locale in locales:
             spec = SLIDES[locale]
-            for idx, row in enumerate(spec["iPhone"]):
-                rel = Path("iPhone") / locale / f"{idx + 1:02d}-marketing.png"
-                jobs.append((locale, "iPhone", output / rel, render_iphone_html(locale, idx, row, mac_dir), 1206, 2622))
-            for idx, row in enumerate(spec["iPad"]):
-                rel = Path("iPad") / locale / f"{idx + 1:02d}-marketing.png"
-                jobs.append((locale, "iPad", output / rel, render_ipad_html(locale, idx, row), 2064, 2752))
-            for idx, row in enumerate(spec["Mac"]):
-                rel = Path("Mac") / locale / f"{idx + 1:02d}-marketing.png"
-                jobs.append((locale, "Mac", output / rel, render_landscape_html("Mac", locale, idx, row, mac_dir), 1280, 800))
-            for idx, row in enumerate(spec["TV"]):
-                rel = Path("TV") / locale / f"{idx + 1:02d}-marketing.png"
-                jobs.append((locale, "TV", output / rel, render_landscape_html("TV", locale, idx, row, mac_dir), 1920, 1080))
+            if "iPhone" in selected:
+                for idx, row in enumerate(spec["iPhone"]):
+                    rel = Path("iPhone") / locale / f"{idx + 1:02d}-marketing.png"
+                    jobs.append((locale, "iPhone", output / rel, render_iphone_html(locale, idx, row, mac_dir), 1206, 2622, 1))
+            if "iPad" in selected:
+                for idx, row in enumerate(spec["iPad"]):
+                    rel = Path("iPad") / locale / f"{idx + 1:02d}-marketing.png"
+                    jobs.append((locale, "iPad", output / rel, render_ipad_html(locale, idx, row), 2064, 2752, 1))
+            if "Mac" in selected:
+                for idx, row in enumerate(spec["Mac"]):
+                    rel = Path("Mac") / locale / f"{idx + 1:02d}-marketing.png"
+                    jobs.append((locale, "Mac", output / rel, render_landscape_html("Mac", locale, idx, row, mac_dir), 1280, 800, 1))
+            if "TV" in selected:
+                for idx, row in enumerate(spec["TV"]):
+                    rel = Path("TV") / locale / f"{idx + 1:02d}-marketing.png"
+                    jobs.append((locale, "TV", output / rel, render_landscape_html("TV", locale, idx, row, mac_dir), 1920, 1080, 1))
+            if "Watch" in selected:
+                for idx, row in enumerate(spec["Watch"]):
+                    rel = Path("Watch") / locale / f"{idx + 1:02d}-marketing.png"
+                    jobs.append((locale, "Watch", output / rel, render_watch_html(locale, idx, row), 416, 496, 2))
 
         workers = min(4, os.cpu_count() or 4)
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = {
-                pool.submit(render_html_to_rgb_png, html_txt, out_p, w, h): (loc, fam, out_p)
-                for loc, fam, out_p, html_txt, w, h in jobs
+                pool.submit(render_html_to_rgb_png, html_txt, out_p, w, h, sc): (loc, fam, out_p)
+                for loc, fam, out_p, html_txt, w, h, sc in jobs
             }
             done = 0
             for fut in as_completed(futures):
@@ -1223,7 +1368,7 @@ def build(output: Path, locales: list[str]) -> None:
 
     cards = [
         (loc, fam, out_p.relative_to(output).as_posix())
-        for loc, fam, out_p, _, _, _ in jobs
+        for loc, fam, out_p, _, _, _, _ in jobs
     ]
     items_html = "".join(
         f'<figure><a href="{rel}"><img src="{rel}" loading="lazy"></a><figcaption>{fam} · {loc} · {Path(rel).name}</figcaption></figure>'
@@ -1245,5 +1390,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "build/release-materials/marketing-screenshots")
     parser.add_argument("--locales", nargs="*", default=list(SLIDES.keys()))
+    parser.add_argument("--families", nargs="*", choices=["iPhone", "iPad", "Mac", "TV", "Watch"])
     args = parser.parse_args()
-    build(args.output, args.locales)
+    build(args.output, args.locales, args.families)

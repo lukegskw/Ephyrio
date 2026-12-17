@@ -14,6 +14,9 @@ final class WatchSessionClient: NSObject, WCSessionDelegate {
     private var volumeDebounceTask: Task<Void, Never>?
 
     func activate() {
+        #if DEBUG
+        if applyStoreCaptureFixtureIfNeeded() { return }
+        #endif
         guard !activated, WCSession.isSupported() else { return }
         activated = true
         let session = WCSession.default
@@ -55,6 +58,68 @@ final class WatchSessionClient: NSObject, WCSessionDelegate {
     }
 
     // MARK: Private
+
+    #if DEBUG
+    private func applyStoreCaptureFixtureIfNeeded() -> Bool {
+        guard ProcessInfo.processInfo.arguments.contains("--store-capture") else { return false }
+        activated = true
+        isReachable = true
+        volume = 0.75
+
+        let artworkURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("StoreCovers")
+            .appendingPathComponent("glass-tides.png")
+        let artworkData = artworkURL.flatMap { try? Data(contentsOf: $0) }
+
+        let q1 = UUID(uuidString: "00000000-0000-0000-0000-000000000001") ?? UUID()
+        let q2 = UUID(uuidString: "00000000-0000-0000-0000-000000000002") ?? UUID()
+        let q3 = UUID(uuidString: "00000000-0000-0000-0000-000000000003") ?? UUID()
+        let q4 = UUID(uuidString: "00000000-0000-0000-0000-000000000004") ?? UUID()
+
+        let queue = [
+            WatchQueueEntry(id: q1, trackID: "low-tide", title: "Low Tide", artist: "Nova Reyes"),
+            WatchQueueEntry(id: q2, trackID: "glass-tides", title: "Glass Tides", artist: "Nova Reyes"),
+            WatchQueueEntry(id: q3, trackID: "harbor", title: "Harbor Lights over the Northern Coast", artist: "Nova Reyes"),
+            WatchQueueEntry(id: q4, trackID: "amber-current", title: "Amber Current", artist: "The Parallels"),
+        ]
+
+        let playback = WatchPlaybackSnapshot(
+            isSignedIn: true,
+            trackID: "low-tide",
+            title: "Low Tide",
+            artist: "Nova Reyes",
+            isPlaying: false,
+            isShuffled: false,
+            repeatMode: .off,
+            isFavorite: true,
+            elapsed: 94,
+            duration: 222,
+            volume: 0.75,
+            castDeviceName: nil,
+            artworkData: artworkData,
+            queue: queue,
+            currentQueueID: q1
+        )
+
+        let browse = WatchBrowseSnapshot(
+            recentlyPlayed: [
+                WatchBrowseItem(id: "low-tide", kind: .track, title: "Low Tide", subtitle: "Nova Reyes"),
+                WatchBrowseItem(id: "amber-current", kind: .track, title: "Amber Current", subtitle: "The Parallels"),
+                WatchBrowseItem(id: "fieldnotes", kind: .track, title: "Fieldnotes", subtitle: "Mira Vale"),
+            ],
+            favorites: [
+                WatchBrowseItem(id: "glass-tides", kind: .track, title: "Glass Tides", subtitle: "Nova Reyes"),
+                WatchBrowseItem(id: "static-bloom", kind: .track, title: "Static Bloom", subtitle: "Okaro"),
+            ],
+            playlists: [
+                WatchBrowseItem(id: "night-waves", kind: .playlist, title: "Night Waves", subtitle: ""),
+            ]
+        )
+
+        state = WatchStatePayload(playback: playback, browse: browse, updatedAt: .now)
+        return true
+    }
+    #endif
 
     private func applyStateData(_ data: Data) {
         guard let decoded = WatchBridgeWire.decodeState(data) else { return }

@@ -8,7 +8,23 @@ struct WatchRootView: View {
     private enum WatchTab: Hashable { case nowPlaying, queue, browse }
 
     let client: WatchSessionClient
-    @State private var tab: WatchTab = .nowPlaying
+    @State private var tab: WatchTab = Self.initialTab()
+
+    private static func initialTab() -> WatchTab {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("--store-capture"),
+           let idx = args.firstIndex(of: "--store-scene"),
+           args.indices.contains(idx + 1) {
+            switch args[idx + 1] {
+            case "queue": return .queue
+            case "browse": return .browse
+            default: return .nowPlaying
+            }
+        }
+        #endif
+        return .nowPlaying
+    }
 
     var body: some View {
         Group {
