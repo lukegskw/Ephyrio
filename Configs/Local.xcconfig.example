@@ -1,0 +1,3 @@
+// Copy to Configs/Local.xcconfig (git-ignored) and set your Apple Developer Team ID
+// to sign and run on physical devices. Simulator builds work without this file.
+DEVELOPMENT_TEAM = YOUR_TEAM_ID

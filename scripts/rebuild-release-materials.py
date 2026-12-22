@@ -3,13 +3,17 @@
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CAPTURES = ROOT / 'docs/design/store/captures'
+_default_captures = ROOT / 'docs/design/store/captures'
+CAPTURES = Path(os.environ['EPHYRIO_CAPTURES_DIR']) if os.environ.get('EPHYRIO_CAPTURES_DIR') else (
+    _default_captures if _default_captures.exists() else ROOT / 'build/store-captures-backup'
+)
 
 
 def run(args, timeout=180):
@@ -19,7 +23,7 @@ def run(args, timeout=180):
 def rebuild(output, with_demo):
     for command in ['rsvg-convert', 'magick'] + (['ffmpeg', 'ffprobe'] if with_demo else []):
         if not shutil.which(command):
-            raise SystemExit(f'Missing {command}; see docs/release/REGENERATING.md')
+            raise SystemExit(f'Missing {command}; see docs/RELEASING.md')
     # Verify all inputs before writing exports. These are public fictional-fixture captures, never owner data.
     manifest = json.loads((CAPTURES / 'manifest.json').read_text())
     rows = manifest['files']

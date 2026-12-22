@@ -1,17 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <defs><radialGradient id="bg" cx="50%" cy="40%" r="62%"><stop offset="0" stop-color="#0f4a2c"/><stop offset="1" stop-color="#0d100e"/></radialGradient></defs>
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <g transform="translate(512 512) scale(1.24) translate(-512 -466)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 130 684 610" width="684" height="610" role="img" aria-label="Ephyrio mark">
   <defs>
     <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fe09a"/><stop offset="1" stop-color="#0f7a45"/></linearGradient>
     <linearGradient id="tent" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2bb673"/><stop offset="1" stop-color="#2bb673" stop-opacity=".35"/></linearGradient>
   </defs>
   <g id="glyph">
     <g stroke="url(#tent)" stroke-width="34" stroke-linecap="round" fill="none">
-      <path d="M 392 565.0 C 348 616.0 436 652.0 392 700.0 C 372 722.8 394 736.0 384 754.0"/>
-      <path d="M 472 571.0 C 436 622.0 508 658.0 472 706.0 C 456 727.6 476 740.8 468 769.0"/>
-      <path d="M 552 571.0 C 588 622.0 516 658.0 552 706.0 C 568 727.6 548 740.8 556 769.0"/>
-      <path d="M 632 565.0 C 676 616.0 588 652.0 632 700.0 C 652 722.8 630 736.0 640 754.0"/>
+      <path d="M 392 565.0 C 348 600.7 436 625.9 392 659.5 C 372 675.5 394 684.7 384 697.3"/>
+      <path d="M 472 569.2 C 436 604.9 508 630.1 472 663.7 C 456 678.8 476 688.1 468 707.8"/>
+      <path d="M 552 569.2 C 588 604.9 516 630.1 552 663.7 C 568 678.8 548 688.1 556 707.8"/>
+      <path d="M 632 565.0 C 676 600.7 588 625.9 632 659.5 C 652 675.5 630 684.7 640 697.3"/>
     </g>
     <path d="M252 520 C252 320 372 205 512 205 C652 205 772 320 772 520 Q740 578 700 542 Q660 594 620 548 Q580 598 540 550 Q512 584 484 550 Q444 598 404 548 Q364 594 324 542 Q284 578 252 520 Z" fill="url(#bell)"/>
     <path d="M338 400 C362 330 420 290 480 276" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="22" stroke-linecap="round"/>
@@ -23,6 +20,5 @@
       <path d="M446 478 Q512 548 578 478"/>
     </g>
     <circle cx="372" cy="486" r="28" fill="#e9c46a" opacity=".5"/><circle cx="652" cy="486" r="28" fill="#e9c46a" opacity=".5"/>
-  </g>
   </g>
 </svg>

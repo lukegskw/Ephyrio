@@ -6,7 +6,7 @@ public enum PlayerError: Error, Equatable, Sendable {
     case noStreamURL(trackID: String)
     case playbackFailed(String)
 
-    /// English text for the UI; localize with the rest of the copy (P6.5).
+    /// Fallback English message for debugging/tests; UI displays localized keys via UserFacingError.
     public var message: String {
         switch self {
         case .noStreamURL: "This track can't be played right now. Sign in again and retry."

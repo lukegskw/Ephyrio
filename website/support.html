@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Support — Ephyrio</title>
+  <link rel="icon" type="image/svg+xml" href="assets/ephyrio-mark.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <img src="assets/ephyrio-mark.svg" alt="Ephyrio logo" />
+        <span>Ephyrio</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/lukegskw/Ephyrio">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container prose-page">
+    <h1>Support</h1>
+    <p class="updated">Help, requirements, and bug reports for Ephyrio.</p>
+
+    <h2>Requirements</h2>
+    <ul>
+      <li>A reachable Jellyfin server (HTTPS or local HTTP) with your own music library.</li>
+      <li>A Jellyfin user account with audio playback (and transcoding/download permissions if you use them).</li>
+      <li>macOS 15+, iOS/iPadOS 18+, tvOS 18+, or watchOS 11+ paired with iPhone.</li>
+    </ul>
+
+    <h2>Common questions</h2>
+    <ul>
+      <li><strong>How do I get synced lyrics?</strong> Place <code>.lrc</code> files next to your tracks or install the LRCLIB plugin inside your Jellyfin server and refresh metadata. Ephyrio fetches lyrics directly from Jellyfin.</li>
+      <li><strong>Where are offline downloads supported?</strong> Background audio downloads are available on iPhone and iPad (and usable from connected CarPlay). macOS and Apple TV cache metadata and stream audio.</li>
+      <li><strong>Can I connect over HTTP on my home network?</strong> Yes. Accept the Local Network prompt on iOS/tvOS/macOS when connecting to a LAN address. HTTPS is recommended for remote servers.</li>
+      <li><strong>macOS direct download vs. Mac App Store:</strong> Both are signed by the same developer. The direct <code>.dmg</code> on GitHub Releases is notarized by Apple and updated immediately on every release.</li>
+    </ul>
+
+    <h2>Report a bug or request a feature</h2>
+    <p>
+      Please open an issue on <a href="https://github.com/lukegskw/Ephyrio/issues">GitHub Issues</a>. Never paste your Jellyfin server URL, password, access token, or stream URLs in public issues.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>&copy; 2026 Ephyrio · Licensed under MPL-2.0</span>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/lukegskw/Ephyrio">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

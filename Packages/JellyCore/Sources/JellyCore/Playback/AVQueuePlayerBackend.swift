@@ -2,9 +2,9 @@ import AVFoundation
 import Foundation
 
 /// `PlaybackBackend` on top of `AVQueuePlayer`. Keeps at most two items loaded, the current one and the
-/// preloaded next, which is what gives gapless-style transitions (best effort; see the risks table in PLAN.md).
+/// preloaded next, for best-effort gapless transitions.
 ///
-/// No `AVAudioSession` setup here: category, interruptions and route changes belong to P2.4.
+/// Audio session category, interruptions and route changes are handled by `AudioSessionController`.
 @MainActor
 public final class AVQueuePlayerBackend: PlaybackBackend {
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?

@@ -237,7 +237,8 @@ private func ok(_ request: URLRequest, _ data: Data, status: Int = 200) -> (HTTP
 // MARK: - Live check against a real server (opt-in, run by the owner)
 
 /// Runs only when `EPHYRIO_LIVE_URL` is set, so CI and normal `swift test` skip it. Nothing is committed:
-/// the URL comes from your shell. See the P1.5 note in PLAN.md for the exact command.
+/// the URL comes from your shell. Run with:
+/// `EPHYRIO_LIVE_URL=https://your-server swift test --package-path Packages/JellyCore --filter quickConnectAgainstRealServer`
 let liveServerAddress = ProcessInfo.processInfo.environment["EPHYRIO_LIVE_URL"]
 
 @MainActor @Suite struct QuickConnectLiveTests {

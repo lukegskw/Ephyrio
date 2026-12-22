@@ -17,7 +17,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CAPTURES = ROOT / "docs/design/store/captures"
+_default_captures = ROOT / "docs/design/store/captures"
+CAPTURES = Path(os.environ["EPHYRIO_CAPTURES_DIR"]) if os.environ.get("EPHYRIO_CAPTURES_DIR") else (
+    _default_captures if _default_captures.exists() else ROOT / "build/store-captures-backup"
+)
 COVERS = ROOT / "docs/release/media/covers"
 LOGO = ROOT / "docs/design/logo/ephyrio-mark.svg"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

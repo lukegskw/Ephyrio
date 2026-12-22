@@ -95,7 +95,7 @@ def verify(output):
 def build(output):
     for command in ['rsvg-convert', 'magick']:
         if not shutil.which(command):
-            raise SystemExit(f'Missing {command}; see docs/release/REGENERATING.md')
+            raise SystemExit(f'Missing {command}; see docs/RELEASING.md')
     output.mkdir(parents=True, exist_ok=True)
     review = output / 'review'
     review.mkdir(exist_ok=True)

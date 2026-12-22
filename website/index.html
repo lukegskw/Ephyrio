@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ephyrio — Native Jellyfin Music Player for Apple Platforms</title>
+  <meta name="description" content="Free, open-source native Jellyfin music player for macOS, iPhone, iPad, CarPlay, Apple TV, and Apple Watch. Direct play FLAC, synced lyrics, offline downloads, Chromecast, and AirPlay." />
+  <link rel="icon" type="image/svg+xml" href="assets/ephyrio-mark.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <img src="assets/ephyrio-mark.svg" alt="Ephyrio logo" />
+        <span>Ephyrio</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#platforms">Platforms</a>
+        <a href="#features">Features</a>
+        <a href="#macos-download">macOS Download</a>
+        <a href="support.html">Support</a>
+        <a href="https://github.com/lukegskw/Ephyrio">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <p class="hero-badge">Free · Open Source (MPL-2.0) · No Ads or Tracking</p>
+        <h1>Your Jellyfin music, <span class="hero-accent">native everywhere.</span></h1>
+        <p class="hero-subtitle">
+          A fast, Swift 6 music player built for self-hosted Jellyfin libraries across macOS, iPhone, iPad, CarPlay, Apple TV, and Apple Watch.
+        </p>
+        <div class="cta-group">
+          <a id="hero-dmg-btn" class="btn btn-primary" href="https://github.com/lukegskw/Ephyrio/releases/latest">
+            Download for macOS (.dmg)
+          </a>
+          <a class="btn btn-secondary" href="https://apps.apple.com/app/id6835109205">
+            App Store (iOS &amp; tvOS)
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/lukegskw/Ephyrio">
+            View Source on GitHub
+          </a>
+        </div>
+        <p id="release-meta" class="release-meta">
+          Universal macOS build (Apple Silicon &amp; Intel) · macOS 15+ · Signed &amp; notarized by Apple
+        </p>
+      </div>
+    </section>
+
+    <section id="platforms" class="section">
+      <div class="container">
+        <div class="section-header">
+          <h2>Built natively for every Apple screen</h2>
+          <p>One shared Swift core powers every platform, tuned for desktop keyboards, touch, living-room remotes, cars, and wrists.</p>
+        </div>
+
+        <div class="tab-list" role="tablist" aria-label="Platforms">
+          <button class="tab-btn" role="tab" type="button" aria-selected="true" aria-controls="panel-mac" id="tab-mac">macOS</button>
+          <button class="tab-btn" role="tab" type="button" aria-selected="false" aria-controls="panel-iphone" id="tab-iphone">iPhone &amp; iPad</button>
+          <button class="tab-btn" role="tab" type="button" aria-selected="false" aria-controls="panel-tv" id="tab-tv">Apple TV</button>
+          <button class="tab-btn" role="tab" type="button" aria-selected="false" aria-controls="panel-watch" id="tab-watch">Apple Watch</button>
+        </div>
+
+        <div class="showcase-frame">
+          <div class="showcase-panel" role="tabpanel" id="panel-mac" aria-labelledby="tab-mac">
+            <img class="showcase-img" src="assets/screenshots/mac-home.jpg" alt="Ephyrio on macOS showing Home shelves, sidebar navigation, and persistent bottom player bar" />
+            <p class="showcase-caption">Native sidebar workspace, sortable track table, trailing queue and synced lyrics inspector, drag-and-drop playlists, and Mac media keys.</p>
+          </div>
+          <div class="showcase-panel" role="tabpanel" id="panel-iphone" aria-labelledby="tab-iphone" hidden>
+            <img class="showcase-img showcase-img-portrait" src="assets/screenshots/iphone-home.jpg" alt="Ephyrio on iPhone showing Home shelves and persistent mini-player" />
+            <p class="showcase-caption">Background offline downloads, CarPlay with A–Z index and Siri playback, Chromecast and AirPlay casting, and Apple Music-style synced lyrics.</p>
+          </div>
+          <div class="showcase-panel" role="tabpanel" id="panel-tv" aria-labelledby="tab-tv" hidden>
+            <img class="showcase-img" src="assets/screenshots/tv-home.jpg" alt="Ephyrio on Apple TV showing focus-driven Home shelves" />
+            <p class="showcase-caption">Focus-driven shelves, big-screen synced lyrics with remote seek, queue sheet, and full Siri Remote control.</p>
+          </div>
+          <div class="showcase-panel" role="tabpanel" id="panel-watch" aria-labelledby="tab-watch" hidden>
+            <img class="showcase-img showcase-img-watch" src="assets/screenshots/watch-player.jpg" alt="Ephyrio companion remote on Apple Watch showing Now Playing controls" />
+            <p class="showcase-caption">Control iPhone playback and active Cast sessions from your wrist with Digital Crown volume, Up Next queue, and quick library browsing.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-header">
+          <h2>Everything your library deserves</h2>
+          <p>Direct connection to your own Jellyfin server over HTTPS or your local network — no middleware, no subscription.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="card">
+            <span class="card-tag">Audio</span>
+            <h3>Direct play lossless</h3>
+            <p>Stream FLAC, ALAC, WAV, MP3, and AAC directly, or configure HLS/AAC transcoding separately for Wi-Fi and cellular.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Lyrics</span>
+            <h3>Synced lyrics</h3>
+            <p>Reads embedded tags, <code>.lrc</code> files, or server plugins straight from Jellyfin with tap-to-seek and offline caching. Zero third-party calls.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Offline</span>
+            <h3>Background downloads</h3>
+            <p>Save songs, albums, and playlists on iPhone and iPad with account isolation and Wi-Fi-only or cellular control.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">In the car</span>
+            <h3>CarPlay &amp; Siri</h3>
+            <p>Native CarPlay tabs with A–Z browsing suited to driving limits, plus in-app Siri voice requests to play your library hands-free.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Casting</span>
+            <h3>Chromecast &amp; AirPlay</h3>
+            <p>Cast audio over Wi-Fi/Bonjour from iOS with no Bluetooth prompt, or switch effortlessly to AirPlay speakers and headphones.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Discovery</span>
+            <h3>Autoplay &amp; Artist Mixes</h3>
+            <p>Keep music playing seamlessly via Jellyfin InstantMix when your queue ends, and explore balanced mixes seeded from your library.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Localization</span>
+            <h3>Six languages</h3>
+            <p>English, Brazilian Portuguese, Spanish, German, French, and Italian — following your system language or an in-app override.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Open source</span>
+            <h3>Private by design</h3>
+            <p>MPL-2.0 source code, Keychain token storage, zero developer analytics, and no tracking SDKs.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="macos-download" class="section">
+      <div class="container">
+        <div class="download-box">
+          <div>
+            <h2>Download Ephyrio for macOS</h2>
+            <p>
+              Install the latest macOS release directly without waiting for Mac App Store review delays. Every DMG is signed with Apple Developer ID and notarized by Apple Gatekeeper.
+            </p>
+            <div class="cta-group">
+              <a id="section-dmg-btn" class="btn btn-primary" href="https://github.com/lukegskw/Ephyrio/releases/latest">
+                Download latest .dmg
+              </a>
+              <a id="checksum-link" class="btn btn-secondary" href="https://github.com/lukegskw/Ephyrio/releases/latest">
+                View release notes &amp; SHA-256
+              </a>
+            </div>
+            <div class="checksum-box">
+              Verify integrity: <code id="checksum-cmd">shasum -a 256 -c Ephyrio-macOS.dmg.sha256</code>
+            </div>
+          </div>
+
+          <ul class="download-specs">
+            <li><strong>Version:</strong> <span id="spec-version">Latest on GitHub Releases</span></li>
+            <li><strong>Architecture:</strong> <span>Universal (Apple Silicon arm64 &amp; Intel x86_64)</span></li>
+            <li><strong>Requirements:</strong> <span>macOS 15 Sequoia or later &amp; a Jellyfin server</span></li>
+            <li><strong>Security:</strong> <span>Hardened Runtime, Developer ID signed &amp; Apple Notarized</span></li>
+            <li><strong>Install:</strong> <span>Open the .dmg and drag Ephyrio into Applications</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <span>&copy; 2026 Ephyrio · Licensed under MPL-2.0</span>
+        <div class="footer-links">
+          <a href="privacy.html">Privacy</a>
+          <a href="support.html">Support</a>
+          <a href="https://github.com/lukegskw/Ephyrio/releases">Releases</a>
+          <a href="https://github.com/lukegskw/Ephyrio/blob/main/LICENSE">License</a>
+          <a href="https://github.com/lukegskw/Ephyrio">GitHub</a>
+        </div>
+      </div>
+      <p class="footer-note">
+        Requires access to your own Jellyfin server and music library. Ephyrio is an independent third-party client and is not affiliated with or endorsed by Jellyfin.
+      </p>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

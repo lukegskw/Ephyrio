@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — Ephyrio</title>
+  <link rel="icon" type="image/svg+xml" href="assets/ephyrio-mark.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <img src="assets/ephyrio-mark.svg" alt="Ephyrio logo" />
+        <span>Ephyrio</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="support.html">Support</a>
+        <a href="https://github.com/lukegskw/Ephyrio">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container prose-page">
+    <h1>Privacy Policy</h1>
+    <p class="updated">Last updated: December 22, 2026</p>
+
+    <p>
+      Ephyrio is a client for your own self-hosted Jellyfin server. The developer does not operate a music backend, does not require an Ephyrio account, and does not include analytics, advertising, or tracking SDKs.
+    </p>
+
+    <h2>Data sent to your Jellyfin server</h2>
+    <ul>
+      <li>Your server address, login credentials (password or Quick Connect), and requests go directly to the server you choose.</li>
+      <li>Playback state/history reports, favorites, and playlist edits are sent only to that Jellyfin server.</li>
+      <li>Synced lyrics are requested solely from your Jellyfin server (<code>/Audio/{id}/Lyrics</code>). Ephyrio makes no third-party lyric requests.</li>
+    </ul>
+
+    <h2>Data stored on your device</h2>
+    <ul>
+      <li>Access tokens are stored in the Apple Keychain on your device. Passwords are never saved.</li>
+      <li>Library metadata caches, artwork caches, lyrics caches, recent searches, playback queue state, language/quality preferences, and iPhone/iPad offline downloads are stored locally in the app container.</li>
+      <li>Signing out removes your stored session and clears account-scoped caches. Clearing caches in Settings keeps your downloaded audio separate.</li>
+    </ul>
+
+    <h2>Apple &amp; casting services</h2>
+    <ul>
+      <li>If you enable Siri, Apple processes voice requests under Apple's privacy terms before handing resolved media requests to Ephyrio.</li>
+      <li>If you use Chromecast on iOS, discovery happens over local Wi-Fi/Bonjour only (no Bluetooth permission is requested). Streaming connects the Cast device to the URL provided by your Jellyfin server.</li>
+      <li>If you use Apple Watch, playback state and small artwork thumbnails stay on your paired devices via Apple WatchConnectivity.</li>
+    </ul>
+
+    <h2>Open source &amp; contact</h2>
+    <p>
+      You can audit the full source code on <a href="https://github.com/lukegskw/Ephyrio">GitHub</a>. For privacy questions, open an issue in the repository or visit the <a href="support.html">Support</a> page.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>&copy; 2026 Ephyrio · Licensed under MPL-2.0</span>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="support.html">Support</a>
+        <a href="https://github.com/lukegskw/Ephyrio">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

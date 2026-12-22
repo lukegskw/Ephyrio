@@ -16,3 +16,8 @@ Packages/JellyCore/Package.resolved
 *.p8
 fastlane/report.xml
 fastlane/Preview.html
+
+# Python bytecode and local signing configuration.
+__pycache__/
+*.pyc
+Configs/Local.xcconfig

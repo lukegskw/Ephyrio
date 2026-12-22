@@ -1,0 +1,17 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  core-and-localization:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run JellyCore tests
+        run: swift test --package-path Packages/JellyCore
+      - name: Validate localizations
+        run: python3 scripts/check-localizations.py

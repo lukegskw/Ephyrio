@@ -1,7 +1,7 @@
 import Foundation
 import JellyCore
 
-/// Process-wide services, shared by the phone/TV UI, CarPlay and remote commands (CLAUDE.md: one instance per process).
+/// Process-wide services shared by the phone/TV/Mac UI, CarPlay, Watch bridge and remote commands.
 @MainActor
 final class AppEnvironment {
     static let shared = AppEnvironment()

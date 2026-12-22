@@ -198,9 +198,7 @@ Languages: English, Portuguese (Brazil), Spanish, German, French and Italian.
 {mac_status} Optional App Store product-page preview videos are not included; App Review demonstration videos are separate.
 Latest owner-reported review status: iOS 1.0 is ready for distribution; macOS 1.0 was rejected under 4.1(c)
 for the former subtitle. The last shared App Store Connect view showed tvOS awaiting review; check its current status.
-See docs/release/HANDOFF.md for NAS setup, signing, owner declarations and TestFlight checks.
-Rebuild this kit from tracked sources with python3 scripts/rebuild-release-materials.py.
-See docs/release/REGENERATING.md for dependencies and optional demo-audio generation.
+See docs/RELEASING.md for signing, release automation and store packaging.
 Original demo audio is delivered separately as Ephyrio-Demo-Catalog.zip.
 No private endpoint, authentication credential or signing artifact belongs in this package.
 '''

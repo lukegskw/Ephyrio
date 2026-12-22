@@ -7,6 +7,9 @@ options:
     tvOS: "18.0"
     macOS: "15.0"
     watchOS: "11.0"
+configFiles:
+  Debug: Configs/Base.xcconfig
+  Release: Configs/Base.xcconfig
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -20,7 +23,6 @@ settings:
     INFOPLIST_KEY_CFBundleDisplayName: Ephyrio
     CODE_SIGN_STYLE: Automatic
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-    DEVELOPMENT_TEAM: Q2U989KS97
 packages:
   JellyCore:
     path: Packages/JellyCore
@@ -122,9 +124,6 @@ targets:
           - audio
         AVInitialRouteSharingPolicy: LongFormAudio
         NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
-        NSBonjourServices:
-          - _googlecast._tcp
-          - _CC1AD845._googlecast._tcp
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         UILaunchScreen:
@@ -154,9 +153,6 @@ targets:
             UTTypeDescription: Ephyrio music selection
             UTTypeConformsTo: [public.data]
         NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
-        NSBonjourServices:
-          - _googlecast._tcp
-          - _CC1AD845._googlecast._tcp
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     entitlements:
@@ -166,9 +162,13 @@ targets:
         com.apple.security.network.client: true
     settings:
       base:
-        CODE_SIGN_IDENTITY: "Apple Development"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "Apple Development"
+        Release:
+          ENABLE_HARDENED_RUNTIME: YES
   EphyrioTests-macOS:
     type: bundle.unit-test
     platform: macOS
