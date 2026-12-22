@@ -8,9 +8,11 @@ on:
 
 jobs:
   core-and-localization:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      - name: Check Swift version
+        run: swift --version
       - name: Run JellyCore tests
         run: swift test --package-path Packages/JellyCore
       - name: Validate localizations
