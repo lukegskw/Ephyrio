@@ -11,3 +11,8 @@ Packages/JellyCore/Package.resolved
 
 # Local archives and distribution exports (never commit signing artifacts).
 /build/
+
+# App Store Connect API keys and Fastlane runtime artifacts.
+*.p8
+fastlane/report.xml
+fastlane/Preview.html

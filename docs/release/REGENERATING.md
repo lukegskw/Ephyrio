@@ -54,7 +54,8 @@ python3 scripts/rebuild-release-materials.py --output build/release-materials-cl
 
 Edit localized App Store names, subtitles, descriptions, promotion and keywords in `METADATA.draft.json`.
 Files under `build/release-materials/metadata/` are generated and ignored by Git; regenerate the kit after edits so
-the copy ready for App Store Connect matches the tracked source.
+the copy ready for App Store Connect matches the tracked source. To stage and upload localized metadata and marketing
+screenshots automatically via Fastlane `deliver`, see [FASTLANE.md](FASTLANE.md).
 
 The screenshot snapshot is intentionally versioned: rendering scripts alone could not recover those exact Mac
 window pixels after deleting `build/`. Raw CUA JPEG intermediates are no longer required to reconstruct the PNGs.

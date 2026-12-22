@@ -79,6 +79,7 @@ Generated deliverables are local/ignored, reproducible from the scripts:
 | Eighteen localized platform text sets | `build/release-materials/metadata/<platform>/<locale>/` |
 | Review instructions without credentials | `build/release-materials/metadata/review-notes-template.txt` |
 | TestFlight test instructions | `build/release-materials/metadata/testflight-what-to-test.txt` |
+| Automated Fastlane upload guide | [FASTLANE.md](FASTLANE.md) |
 | Demo catalog ZIP | `build/release-materials/Ephyrio-Demo-Catalog.zip` |
 
 Six languages: English, Brazilian Portuguese, Spanish, German, French and Italian. Review terminology/line wrapping

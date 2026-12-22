@@ -1,0 +1,424 @@
+require "fileutils"
+require "json"
+require "deliver/loader"
+require "deliver/setup"
+require "deliver/upload_creative_assets"
+require "spaceship"
+
+REPO_ROOT = File.expand_path("..", __dir__)
+APP_IDENTIFIER = "com.gigliodev.ephyrio"
+STAGING_ROOT = File.join(REPO_ROOT, "build/fastlane")
+
+PLATFORMS = {
+  "ios" => { deliver_platform: "ios", folder: "ios", label: "iOS", supports_creative_assets: true },
+  "mac" => { deliver_platform: "osx", folder: "macos", label: "macOS", supports_creative_assets: false },
+  "tv" => { deliver_platform: "appletvos", folder: "tvos", label: "tvOS", supports_creative_assets: false }
+}.freeze
+
+PLATFORM_ALIASES = {
+  "ios" => "ios",
+  "mac" => "mac",
+  "macos" => "mac",
+  "osx" => "mac",
+  "tv" => "tv",
+  "tvos" => "tv",
+  "appletvos" => "tv"
+}.freeze
+
+def truthy?(value)
+  value == true || value.to_s.strip.downcase == "true"
+end
+
+def load_env_file
+  env_path = File.join(REPO_ROOT, ".env.local")
+  return unless File.exist?(env_path)
+
+  File.readlines(env_path).each do |line|
+    trimmed = line.strip
+    next if trimmed.empty? || trimmed.start_with?("#")
+
+    key, value = trimmed.split("=", 2)
+    next unless key && value
+
+    cleaned_value = value.strip.sub(/\A(["'])(.*)\1\z/, '\2')
+    ENV[key.strip] ||= cleaned_value
+  end
+end
+
+def load_asc_api_key
+  load_env_file
+
+  key_id = ENV["ASC_KEY_ID"].to_s.strip
+  issuer_id = ENV["ASC_ISSUER_ID"].to_s.strip
+  key_filepath = ENV["ASC_KEY_FILEPATH"].to_s.strip
+
+  if key_id.empty? || issuer_id.empty? || key_filepath.empty?
+    UI.user_error!(
+      "Missing ASC_KEY_ID, ASC_ISSUER_ID, or ASC_KEY_FILEPATH. Copy .env.local.example to .env.local and fill in your App Store Connect API key values."
+    )
+  end
+
+  unless File.exist?(key_filepath)
+    UI.user_error!("App Store Connect API private key file not found at ASC_KEY_FILEPATH.")
+  end
+
+  app_store_connect_api_key(
+    key_id: key_id,
+    issuer_id: issuer_id,
+    key_filepath: key_filepath,
+    in_house: false
+  )
+end
+
+def connect_app!
+  api_key = load_asc_api_key
+  Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+
+  app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
+  UI.user_error!("App '#{APP_IDENTIFIER}' was not found in App Store Connect.") unless app
+
+  app
+end
+
+def resolve_targets(raw_platform)
+  normalized = raw_platform.to_s.strip.downcase
+  return PLATFORMS.values if normalized.empty? || normalized == "all"
+
+  key = PLATFORM_ALIASES[normalized]
+  unless key
+    UI.user_error!("Unknown platform '#{raw_platform}'. Expected one of: all, ios, mac (macos/osx), tv (tvos/appletvos).")
+  end
+
+  [PLATFORMS[key]]
+end
+
+def prepare_staging!(targets, skip_metadata: false, skip_screenshots: false, skip_creative_assets: false, creative_mode: nil)
+  stage_creative = !skip_creative_assets && targets.any? { |target| target[:supports_creative_assets] }
+  cmd = [
+    "python3",
+    File.join(REPO_ROOT, "scripts/prepare-fastlane.py"),
+    "--output", STAGING_ROOT,
+    "--platforms", *targets.map { |target| target[:folder] }
+  ]
+  cmd << "--skip-metadata" if skip_metadata
+  cmd << "--skip-screenshots" if skip_screenshots
+  cmd << "--skip-creative-assets" unless stage_creative
+  mode = creative_mode.to_s.strip
+  cmd.push("--creative-mode", mode) unless mode.empty?
+
+  UI.message("Running staging script for #{targets.map { |t| t[:label] }.join(', ')}...")
+  ok = system(*cmd)
+  UI.user_error!("Staging script failed.") unless ok
+end
+
+def load_creative_assets_manifest
+  manifest_path = File.join(STAGING_ROOT, "creative/placements.json")
+  unless File.exist?(manifest_path)
+    UI.user_error!("Creative assets manifest not found at #{manifest_path}. Run `python3 scripts/prepare-fastlane.py` first.")
+  end
+
+  JSON.parse(File.read(manifest_path, encoding: "utf-8")).map { |entry| entry.transform_keys(&:to_sym) }
+end
+
+def deliver_target(target, skip_metadata:, skip_screenshots:, skip_creative_assets: true, options:)
+  upload_creative = !skip_creative_assets && target[:supports_creative_assets]
+  edit_live = truthy?(options[:edit_live])
+  if edit_live && (!skip_screenshots || upload_creative)
+    UI.user_error!("edit_live cannot be used together with screenshot or creative asset uploads (both require an editable App Store version).")
+  end
+
+  deliver_args = {
+    api_key: load_asc_api_key,
+    app_identifier: APP_IDENTIFIER,
+    platform: target[:deliver_platform],
+    metadata_path: File.join(STAGING_ROOT, "metadata", target[:folder]),
+    screenshots_path: File.join(STAGING_ROOT, "screenshots", target[:folder]),
+    skip_binary_upload: true,
+    skip_metadata: skip_metadata,
+    skip_screenshots: skip_screenshots,
+    overwrite_screenshots: !skip_screenshots,
+    submit_for_review: false,
+    force: true,
+    run_precheck_before_submit: false,
+    precheck_include_in_app_purchases: false
+  }
+
+  if upload_creative
+    deliver_args[:creative_assets] = load_creative_assets_manifest
+    deliver_args[:overwrite_creative_assets] = true
+  end
+
+  version = options[:version].to_s.strip
+  if version.empty?
+    deliver_args[:skip_app_version_update] = true
+  else
+    deliver_args[:app_version] = version
+    deliver_args[:skip_app_version_update] = false
+  end
+
+  deliver_args[:edit_live] = true if edit_live
+
+  UI.header("Delivering #{target[:label]} (#{target[:deliver_platform]})")
+  deliver(deliver_args)
+end
+
+def pull_target_metadata(app, target, include_review_info: false)
+  mapped_platform = Spaceship::ConnectAPI::Platform.map(target[:deliver_platform])
+  version = app.get_latest_app_store_version(platform: mapped_platform)
+
+  unless version
+    UI.important("#{target[:label]}: no App Store version found; skipping.")
+    return
+  end
+
+  out_dir = File.join(STAGING_ROOT, "pulled", target[:folder])
+  FileUtils.rm_rf(out_dir)
+  FileUtils.mkdir_p(out_dir)
+
+  UI.header("Pulling #{target[:label]} metadata (#{version.version_string} / #{version.app_store_state})")
+  Deliver::Setup.new.generate_metadata_files(app, version, out_dir, { use_live_version: false })
+
+  # Avoid leaving private App Review credentials/contact details on disk unless explicitly requested.
+  review_dir = File.join(out_dir, "review_information")
+  if !include_review_info && Dir.exist?(review_dir)
+    FileUtils.rm_rf(review_dir)
+    UI.message("Removed pulled review_information/ (pass include_review_info:true to keep it locally).")
+  end
+end
+
+def run_metadata_only(targets, options)
+  prepare_staging!(targets, skip_metadata: false, skip_screenshots: true, skip_creative_assets: true) unless truthy?(options[:skip_prepare])
+  targets.each do |target|
+    deliver_target(target, skip_metadata: false, skip_screenshots: true, skip_creative_assets: true, options: options)
+  end
+end
+
+def run_screenshots_only(targets, options)
+  prepare_staging!(targets, skip_metadata: true, skip_screenshots: false, skip_creative_assets: true) unless truthy?(options[:skip_prepare])
+  targets.each do |target|
+    deliver_target(target, skip_metadata: true, skip_screenshots: false, skip_creative_assets: true, options: options)
+  end
+end
+
+def run_creative_assets_only(targets, options)
+  unless targets.all? { |target| target[:supports_creative_assets] } || targets.length == PLATFORMS.length
+    UI.user_error!("App Store Product Page Header and Search results creative assets are only supported on iOS/iPadOS.")
+  end
+
+  ios_target = PLATFORMS["ios"]
+  unless truthy?(options[:skip_prepare])
+    prepare_staging!(
+      [ios_target],
+      skip_metadata: true,
+      skip_screenshots: true,
+      skip_creative_assets: false,
+      creative_mode: options[:creative_mode]
+    )
+  end
+  deliver_target(ios_target, skip_metadata: true, skip_screenshots: true, skip_creative_assets: false, options: options)
+end
+
+def run_push_all(targets, options)
+  skip_creative = truthy?(options[:skip_creative_assets])
+  unless truthy?(options[:skip_prepare])
+    prepare_staging!(
+      targets,
+      skip_metadata: false,
+      skip_screenshots: false,
+      skip_creative_assets: skip_creative,
+      creative_mode: options[:creative_mode]
+    )
+  end
+  targets.each do |target|
+    deliver_target(
+      target,
+      skip_metadata: false,
+      skip_screenshots: false,
+      skip_creative_assets: skip_creative,
+      options: options
+    )
+  end
+end
+
+def run_pull_metadata(targets, options)
+  app = connect_app!
+  include_review_info = truthy?(options[:include_review_info])
+  targets.each do |target|
+    pull_target_metadata(app, target, include_review_info: include_review_info)
+  end
+end
+
+desc "Read-only App Store Connect status for iOS, macOS, and tvOS"
+lane :status do
+  app = connect_app!
+  UI.success("Connected to #{app.name} (#{app.bundle_id}, Apple ID #{app.id})")
+
+  PLATFORMS.each_value do |target|
+    mapped_platform = Spaceship::ConnectAPI::Platform.map(target[:deliver_platform])
+    live = app.get_live_app_store_version(platform: mapped_platform)
+    edit = app.get_edit_app_store_version(platform: mapped_platform)
+    latest = edit || live || app.get_latest_app_store_version(platform: mapped_platform)
+
+    UI.header("#{target[:label]} (#{target[:deliver_platform]})")
+    UI.message("  Live version:     #{live ? "#{live.version_string} (#{live.app_store_state})" : 'none'}")
+    UI.message("  Editable version: #{edit ? "#{edit.version_string} (#{edit.app_store_state})" : 'none'}")
+
+    next unless latest
+
+    localizations = latest.get_app_store_version_localizations
+    locales = localizations.map(&:locale).sort
+    UI.message("  Inspecting version #{latest.version_string} (#{latest.app_store_state}) — #{locales.count} locales: #{locales.join(', ')}")
+
+    display_counts = Hash.new { |hash, key| hash[key] = Hash.new(0) }
+    creative_locales = Hash.new { |hash, key| hash[key] = [] }
+    localizations.each do |localization|
+      sets = localization.get_app_screenshot_sets
+      sets.each do |set|
+        shot_count = (set.app_screenshots || []).count
+        display_counts[set.screenshot_display_type][localization.locale] = shot_count
+      end
+
+      next unless target[:supports_creative_assets]
+
+      placements = Spaceship::ConnectAPI::AppAssetLibraryPlacement.all(
+        app_store_version_localization_id: localization.id,
+        includes: "image"
+      )
+      placements.each do |placement|
+        next unless Deliver::UploadCreativeAssets::PLACEMENT_TYPES.include?(placement.placement_type)
+        creative_locales[placement.placement_type] << localization.locale
+      end
+    end
+
+    if display_counts.empty?
+      UI.message("  Screenshot sets:  none")
+    else
+      UI.message("  Screenshot sets:")
+      display_counts.keys.sort.each do |display_type|
+        locale_map = display_counts[display_type]
+        total = locale_map.values.sum
+        UI.message("    - #{display_type}: #{total} screenshots across #{locale_map.keys.count} locales")
+      end
+    end
+
+    if target[:supports_creative_assets]
+      UI.message("  Creative assets:")
+      Deliver::UploadCreativeAssets::PLACEMENT_TYPES.each do |placement_type|
+        present = creative_locales[placement_type].uniq.sort
+        label = present.empty? ? "none" : present.join(", ")
+        UI.message("    - #{placement_type}: #{present.count}/#{locales.count} locales (#{label})")
+      end
+    end
+  end
+end
+
+desc "Stage all platforms and validate every screenshot and creative asset with Fastlane (offline)"
+lane :validate do |options|
+  targets = PLATFORMS.values
+  prepare_staging!(
+    targets,
+    skip_metadata: false,
+    skip_screenshots: false,
+    skip_creative_assets: false,
+    creative_mode: options[:creative_mode]
+  )
+
+  total_screenshots = 0
+  targets.each do |target|
+    screenshots_dir = File.join(STAGING_ROOT, "screenshots", target[:folder])
+    loaded = Deliver::Loader.load_app_screenshots(screenshots_dir, false)
+    by_display = loaded.group_by(&:display_type)
+    total_screenshots += loaded.count
+
+    UI.header("#{target[:label]} validated: #{loaded.count} screenshots")
+    by_display.keys.sort_by(&:to_s).each do |display_type|
+      items = by_display[display_type]
+      locale_count = items.map(&:language).uniq.count
+      UI.message("  - #{display_type}: #{items.count} PNGs across #{locale_count} locales")
+    end
+  end
+
+  placements = load_creative_assets_manifest
+  Deliver::UploadCreativeAssets.validate(placements)
+  UI.header("iOS creative assets validated: #{placements.count} placements")
+  placements.group_by { |entry| entry[:placement_type] }.sort_by(&:first).each do |placement_type, entries|
+    files = entries.map { |entry| File.basename(entry[:path]) }.uniq.sort
+    UI.message("  - #{placement_type}: #{entries.count} placements (#{files.join(', ')})")
+  end
+
+  UI.success("All #{total_screenshots} staged screenshots and #{placements.count} creative asset placements passed Fastlane validation.")
+end
+
+desc "Pull existing metadata from App Store Connect into build/fastlane/pulled/ (platform:all|ios|mac|tv)"
+lane :pull_metadata do |options|
+  run_pull_metadata(resolve_targets(options[:platform]), options)
+end
+
+desc "Upload localized metadata only (platform:all|ios|mac|tv, version:X.Y.Z, edit_live:true)"
+lane :metadata_only do |options|
+  run_metadata_only(resolve_targets(options[:platform]), options)
+end
+
+desc "Upload localized marketing screenshots only (platform:all|ios|mac|tv, version:X.Y.Z)"
+lane :screenshots_only do |options|
+  run_screenshots_only(resolve_targets(options[:platform]), options)
+end
+
+desc "Upload iOS Product Page Header and Search results creative assets (creative_mode:dedicated|universal, version:X.Y.Z)"
+lane :creative_assets_only do |options|
+  run_creative_assets_only(resolve_targets(options[:platform]), options)
+end
+
+desc "Upload localized metadata, marketing screenshots, and iOS creative assets (platform:all|ios|mac|tv, version:X.Y.Z, creative_mode:dedicated|universal, skip_creative_assets:true)"
+lane :push_all do |options|
+  run_push_all(resolve_targets(options[:platform]), options)
+end
+
+platform :ios do
+  desc "Pull iOS metadata into build/fastlane/pulled/ios"
+  lane :pull_metadata do |options|
+    run_pull_metadata([PLATFORMS["ios"]], options)
+  end
+
+  desc "Upload iOS localized metadata only"
+  lane :metadata_only do |options|
+    run_metadata_only([PLATFORMS["ios"]], options)
+  end
+
+  desc "Upload iOS localized marketing screenshots only"
+  lane :screenshots_only do |options|
+    run_screenshots_only([PLATFORMS["ios"]], options)
+  end
+
+  desc "Upload iOS Product Page Header and Search results creative assets"
+  lane :creative_assets_only do |options|
+    run_creative_assets_only([PLATFORMS["ios"]], options)
+  end
+
+  desc "Upload iOS localized metadata, marketing screenshots, and creative assets"
+  lane :push_all do |options|
+    run_push_all([PLATFORMS["ios"]], options)
+  end
+end
+
+platform :mac do
+  desc "Pull macOS metadata into build/fastlane/pulled/macos"
+  lane :pull_metadata do |options|
+    run_pull_metadata([PLATFORMS["mac"]], options)
+  end
+
+  desc "Upload macOS localized metadata only"
+  lane :metadata_only do |options|
+    run_metadata_only([PLATFORMS["mac"]], options)
+  end
+
+  desc "Upload macOS localized marketing screenshots only"
+  lane :screenshots_only do |options|
+    run_screenshots_only([PLATFORMS["mac"]], options)
+  end
+
+  desc "Upload macOS localized metadata and marketing screenshots"
+  lane :push_all do |options|
+    run_push_all([PLATFORMS["mac"]], options)
+  end
+end

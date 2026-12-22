@@ -5,16 +5,21 @@
   "candidate_display_name": null,
   "brand_decision": "Chosen by the owner; App Store Connect record created. Trademark/domain findings remain documented; no domain purchase claimed.",
   "subtitle_decision": "Owner decision (2026-12-10): after macOS 1.0 (1) rejection under Guideline 5.2.5 for using CarPlay in the shared subtitle, use trademark-free, cross-platform library-focused subtitles ('Stream Your Own Library' and localized equivalents) with no Apple product terms and no Jellyfin mention. Keep explicit nominative compatibility ('for Jellyfin') in App Store titles.",
-  "copy_updated": "2026-12-10",
+  "copy_updated": "2026-12-22",
   "launch_price": "Free",
   "future_subscription": "Planned for later; no subscription or Pro features advertised here",
   "category": "Music",
-  "source_checked": "2026-12-10",
+  "source_checked": "2026-12-22",
   "localizations": {
     "en-US": {
       "name": "Ephyrio: Music for Jellyfin",
       "subtitle": "Stream Your Own Library",
       "promotional_text": "Stream your Jellyfin music library natively on iPhone, iPad, CarPlay, Mac and Apple TV. Direct play FLAC, download offline on iPhone and ask Siri to play.",
+      "release_notes": {
+        "iOS": "Synced lyrics from your Jellyfin server (with tap-to-seek and offline cache), Chromecast audio casting alongside AirPlay, Apple Watch companion remote, automatic continuous playback (Autoplay), rebalanced Artist Mixes, and UI and reliability improvements.",
+        "macOS": "Synced lyrics from your Jellyfin server (inspector and expanded Now Playing with click-to-seek and offline cache), automatic continuous playback (Autoplay), rebalanced Artist Mixes, toolbar polish, and stability improvements.",
+        "tvOS": "Synced lyrics designed for the living room (with remote seek and offline cache), automatic continuous playback (Autoplay), rebalanced Artist Mixes, improved focus and language settings, and stability improvements."
+      },
       "keywords": "self,hosted,server,audio,flac,alac,lossless,siri,airplay,nas,homelab,mac,albums,artists,playlists",
       "description_common": "Ephyrio is a fast, native music player built for your Jellyfin library across iPhone, iPad, Mac and Apple TV — completely free, with no ads and no tracking.\n\nConnect directly to your own Jellyfin server using your password or Quick Connect, over HTTPS or your local network, and enjoy your collection the way an Apple music app should feel.\n\nKEY FEATURES\n• Direct play for FLAC, ALAC, WAV, MP3 and AAC, or configurable transcoding per network (Wi-Fi vs. cellular)\n• Personalized Home shelves: recently played, recently added albums, favorites, your top artists and instant mixes\n• Full Library browsing by albums, artists, songs, playlists, genres and favorites with fast A–Z index and sorting\n• Instant search across tracks, albums, artists and playlists\n• Live editable queue with drag-to-reorder, play next, shuffle, repeat, AirPlay and persistent playback state across launches\n• Two-way sync with Jellyfin for play history, favorites and playlist edits\n\nREQUIREMENTS\nRequires access to a compatible Jellyfin server and your own music library. Music and server hosting are not included. Ephyrio is an independent third-party client and is not an official Jellyfin app.",
       "platform_details": {
@@ -34,6 +39,11 @@
       "name": "Ephyrio: Music for Jellyfin",
       "subtitle": "Stream Your Own Library",
       "promotional_text": "Listen to your Jellyfin music collection natively on iPhone, iPad, CarPlay, Mac and Apple TV. Stream FLAC, save tracks offline on iPhone and use Siri.",
+      "release_notes": {
+        "iOS": "Synced lyrics from your Jellyfin server (with tap-to-seek and offline cache), Chromecast audio casting alongside AirPlay, Apple Watch companion remote, automatic continuous playback (Autoplay), rebalanced Artist Mixes, and UI and reliability improvements.",
+        "macOS": "Synced lyrics from your Jellyfin server (inspector and expanded Now Playing with click-to-seek and offline cache), automatic continuous playback (Autoplay), rebalanced Artist Mixes, toolbar polish, and stability improvements.",
+        "tvOS": "Synced lyrics designed for the living room (with remote seek and offline cache), automatic continuous playback (Autoplay), rebalanced Artist Mixes, improved focus and language settings, and stability improvements."
+      },
       "keywords": "self,hosted,server,audio,streaming,download,flac,alac,lossless,siri,nas,library,airplay,homelab,tv",
       "description_common": "Ephyrio is a fast, native music player built for your Jellyfin library across iPhone, iPad, Mac and Apple TV — completely free, with no ads and no tracking.\n\nConnect directly to your own Jellyfin server using your password or Quick Connect, over HTTPS or your local network, and enjoy your collection the way an Apple music app should feel.\n\nKEY FEATURES\n• Direct play for FLAC, ALAC, WAV, MP3 and AAC, or configurable transcoding per network (Wi-Fi vs. mobile data)\n• Home shelves for recently played, latest albums, favourites, your top artists and instant mixes\n• Full Library browsing by albums, artists, songs, playlists, genres and favourites with fast A–Z index and sorting\n• Instant search across tracks, albums, artists and playlists\n• Live editable queue with drag-to-reorder, play next, shuffle, repeat, AirPlay and persistent playback state\n• Two-way sync with Jellyfin for play history, favourites and playlist edits\n\nREQUIREMENTS\nRequires access to a compatible Jellyfin server and your own music library. Music and server hosting are not included. Ephyrio is an independent third-party client and is not an official Jellyfin app.",
       "platform_details": {
@@ -53,6 +63,11 @@
       "name": "Ephyrio: Música para Jellyfin",
       "subtitle": "Ouça Sua Própria Biblioteca",
       "promotional_text": "Ouça sua biblioteca de música do Jellyfin no iPhone, iPad, CarPlay, Mac e Apple TV. FLAC direto, downloads offline no iPhone e controle por Siri.",
+      "release_notes": {
+        "iOS": "Letras sincronizadas do seu servidor Jellyfin (com toque para pular e cache offline), transmissão de áudio via Chromecast junto ao AirPlay, controle remoto complementar no Apple Watch, reprodução contínua automática (Autoplay), Mixes de Artista reequilibrados e melhorias de interface e estabilidade.",
+        "macOS": "Letras sincronizadas do seu servidor Jellyfin (no inspetor e no Reproduzindo expandido, com clique para pular e cache offline), reprodução contínua automática (Autoplay), Mixes de Artista reequilibrados, ajustes na barra de ferramentas e melhorias de estabilidade.",
+        "tvOS": "Letras sincronizadas pensadas para a sala de estar (com avanço pelo controle remoto e cache offline), reprodução contínua automática (Autoplay), Mixes de Artista reequilibrados, melhorias de foco e idioma e mais estabilidade."
+      },
       "keywords": "servidor,audio,flac,alac,lossless,siri,nas,streaming,albuns,artistas,playlists,fila,mac,baixar",
       "description_common": "O Ephyrio é um player de música nativo feito para a sua biblioteca do Jellyfin no iPhone, iPad, Mac e Apple TV — gratuito, sem anúncios e sem rastreamento.\n\nConecte-se diretamente ao seu próprio servidor Jellyfin com senha ou Quick Connect, por HTTPS ou na rede local, e aproveite sua coleção em uma interface rápida e limpa.\n\nPRINCIPAIS RECURSOS\n• Reprodução direta de FLAC, ALAC, WAV, MP3 e AAC, ou transcodificação configurável por rede (Wi-Fi e dados móveis)\n• Tela Início com tocadas recentemente, álbuns recentes, favoritos, seus artistas e mixes instantâneos\n• Biblioteca completa por álbuns, artistas, músicas, playlists, gêneros e favoritos com índice A–Z e ordenação\n• Busca rápida por músicas, álbuns, artistas e playlists\n• Fila editável com reordenação por arraste, tocar a seguir, aleatório, repetir, AirPlay e retomada de onde parou\n• Sincronização com o Jellyfin para histórico de reprodução, favoritos e edição de playlists\n\nREQUISITOS\nRequer acesso a um servidor Jellyfin compatível e à sua própria biblioteca de música. Não inclui músicas nem hospedagem de servidor. É um cliente independente, sem vínculo oficial com o Jellyfin.",
       "platform_details": {
@@ -72,6 +87,11 @@
       "name": "Ephyrio: Música para Jellyfin",
       "subtitle": "Escucha Tu Propia Biblioteca",
       "promotional_text": "Escucha tu biblioteca musical de Jellyfin en iPhone, iPad, CarPlay, Mac y Apple TV. FLAC directo, descargas sin conexión en iPhone y control con Siri.",
+      "release_notes": {
+        "iOS": "Letras sincronizadas desde tu servidor Jellyfin (con toque para saltar y caché sin conexión), envío de audio con Chromecast junto a AirPlay, control remoto complementario en Apple Watch, reproducción continua automática (Autoplay), mezclas de artista equilibradas y mejoras de interfaz y estabilidad.",
+        "macOS": "Letras sincronizadas desde tu servidor Jellyfin (en el inspector y en Reproduciendo ampliado, con clic para saltar y caché sin conexión), reproducción continua automática (Autoplay), mezclas de artista equilibradas, mejoras en la barra de herramientas y mayor estabilidad.",
+        "tvOS": "Letras sincronizadas pensadas para el salón (con salto desde el mando y caché sin conexión), reproducción continua automática (Autoplay), mezclas de artista equilibradas, mejoras de foco e idioma y mayor estabilidad."
+      },
       "keywords": "servidor,audio,flac,lossless,siri,nas,streaming,albumes,artistas,listas,cola,reproductor,mac,airplay",
       "description_common": "Ephyrio es un reproductor de música nativo diseñado para tu biblioteca de Jellyfin en iPhone, iPad, Mac y Apple TV: gratuito, sin anuncios y sin rastreo.\n\nConéctate directamente a tu propio servidor Jellyfin con contraseña o Quick Connect, por HTTPS o en tu red local, y disfruta de tu colección con una experiencia fluida.\n\nFUNCIONES PRINCIPALES\n• Reproducción directa de FLAC, ALAC, WAV, MP3 y AAC, o transcodificación configurable según la red (Wi-Fi o datos móviles)\n• Pantalla de Inicio con escuchadas recientemente, últimos álbumes, favoritos, tus artistas y mezclas instantáneas\n• Biblioteca completa por álbumes, artistas, canciones, listas, géneros y favoritos con índice A–Z y ordenación\n• Búsqueda rápida de canciones, álbumes, artistas y listas\n• Cola editable con arrastrar para reordenar, reproducir a continuación, aleatorio, repetir, AirPlay y estado guardado\n• Sincronización con Jellyfin para historial, favoritos y edición de listas\n\nREQUISITOS\nRequiere acceso a un servidor Jellyfin compatible y a tu propia biblioteca musical. No incluye música ni alojamiento de servidor. Es un cliente independiente, no una app oficial de Jellyfin.",
       "platform_details": {
@@ -91,6 +111,11 @@
       "name": "Ephyrio: Música para Jellyfin",
       "subtitle": "Escucha Tu Propia Biblioteca",
       "promotional_text": "Lleva tu música de Jellyfin a iPhone, iPad, CarPlay, Mac y Apple TV. Reproduce FLAC directo, descarga sin conexión en iPhone y usa Siri.",
+      "release_notes": {
+        "iOS": "Letras sincronizadas desde tu servidor Jellyfin (con toque para saltar y caché sin conexión), envío de audio con Chromecast junto a AirPlay, control remoto complementario en Apple Watch, reproducción continua automática (Autoplay), mixes de artista equilibrados y mejoras de interfaz y estabilidad.",
+        "macOS": "Letras sincronizadas desde tu servidor Jellyfin (en el inspector y en Reproduciendo ampliado, con clic para saltar y caché sin conexión), reproducción continua automática (Autoplay), mixes de artista equilibrados, ajustes en la barra de herramientas y mayor estabilidad.",
+        "tvOS": "Letras sincronizadas diseñadas para tu sala (con salto desde el control remoto y caché sin conexión), reproducción continua automática (Autoplay), mixes de artista equilibrados, mejoras de foco e idioma y mayor estabilidad."
+      },
       "keywords": "music,player,streaming,mp3,wav,download,library,quickconnect,appletv,queue,flac,audio,siri,nas,mac",
       "description_common": "Ephyrio es un reproductor de música nativo hecho para tu biblioteca de Jellyfin en iPhone, iPad, Mac y Apple TV: gratis, sin anuncios y sin rastreo.\n\nConéctate directamente a tu propio servidor Jellyfin con tu contraseña o Quick Connect, por HTTPS o en red local, y disfruta toda tu colección.\n\nFUNCIONES PRINCIPALES\n• Reproducción directa de FLAC, ALAC, WAV, MP3 y AAC, o transcodificación ajustable para Wi-Fi y datos celulares\n• Inicio con reproducidas recientemente, álbumes recientes, favoritos, tus artistas y mezclas instantáneas\n• Biblioteca completa por álbumes, artistas, canciones, playlists, géneros y favoritos con índice A–Z\n• Búsqueda instantánea en canciones, álbumes, artistas y playlists\n• Cola editable para reordenar, reproducir siguiente, aleatorio, repetir, AirPlay y reanudación exacta\n• Sincronización con Jellyfin para historial de reproducción, favoritos y playlists\n\nREQUISITOS\nRequiere acceso a un servidor Jellyfin compatible y a tu propia biblioteca musical. No incluye música ni alojamiento de servidor. Es un cliente independiente, no una app oficial de Jellyfin.",
       "platform_details": {
@@ -110,6 +135,11 @@
       "name": "Ephyrio: Musik für Jellyfin",
       "subtitle": "Streame deine eigene Mediathek",
       "promotional_text": "Spiele deine Jellyfin-Musikbibliothek nativ auf iPhone, iPad, CarPlay, Mac und Apple TV. FLAC-Direct-Play, Offline-Downloads auf dem iPhone und Siri.",
+      "release_notes": {
+        "iOS": "Synchronisierte Liedtexte direkt von deinem Jellyfin-Server (mit Tippen zum Springen und Offline-Cache), Chromecast-Audiowiedergabe neben AirPlay, Apple Watch-Begleitsteuerung, automatisches Weiterspielen (Autoplay), neu ausbalancierte Interpreten-Mixe sowie UI- und Stabilitätsverbesserungen.",
+        "macOS": "Synchronisierte Liedtexte direkt von deinem Jellyfin-Server (im Inspektor und in der erweiterten Wiedergabeansicht mit Klick zum Springen und Offline-Cache), automatisches Weiterspielen (Autoplay), neu ausbalancierte Interpreten-Mixe, verfeinerte Symbolleiste und Stabilitätsverbesserungen.",
+        "tvOS": "Synchronisierte Liedtexte fürs Wohnzimmer (mit Springen per Fernbedienung und Offline-Cache), automatisches Weiterspielen (Autoplay), neu ausbalancierte Interpreten-Mixe, verbesserte Fokus- und Spracheinstellungen sowie Stabilitätsverbesserungen."
+      },
       "keywords": "server,audio,flac,lossless,siri,nas,homelab,streaming,alben,interpreten,playlists,mac,airplay,mp3",
       "description_common": "Ephyrio ist ein schneller, nativer Musikplayer für deine Jellyfin-Bibliothek auf iPhone, iPad, Mac und Apple TV — kostenlos, werbefrei und ohne Tracking.\n\nVerbinde dich direkt mit deinem eigenen Jellyfin-Server per Passwort oder Quick Connect, über HTTPS oder im lokalen Netzwerk, und genieße deine Sammlung.\n\nFUNKTIONEN\n• Direct Play für FLAC, ALAC, WAV, MP3 und AAC sowie konfigurierbare Transkodierung für WLAN und Mobilfunk\n• Startseite mit zuletzt gespielt, neuen Alben, Favoriten, deinen Top-Interpreten und Sofort-Mixes\n• Vollständige Bibliothek nach Alben, Interpreten, Songs, Wiedergabelisten, Genres und Favoriten mit A–Z-Index\n• Sofortsuche nach Songs, Alben, Interpreten und Wiedergabelisten\n• Bearbeitbare Warteschlange mit Drag-and-drop, Als Nächstes, Zufallswiedergabe, Wiederholen und AirPlay\n• Synchronisation mit Jellyfin für Wiedergabeverlauf, Favoriten und Wiedergabelisten\n\nVORAUSSETZUNGEN\nErfordert Zugriff auf einen kompatiblen Jellyfin-Server und deine eigene Musikbibliothek. Musik und Serverhosting sind nicht enthalten. Ephyrio ist ein unabhängiger Client und keine offizielle Jellyfin-App.",
       "platform_details": {
@@ -129,6 +159,11 @@
       "name": "Ephyrio: Musique pour Jellyfin",
       "subtitle": "Écoutez votre bibliothèque",
       "promotional_text": "Écoutez votre bibliothèque musicale Jellyfin sur iPhone, iPad, CarPlay, Mac et Apple TV. Lecture FLAC directe, hors ligne sur iPhone et Siri.",
+      "release_notes": {
+        "iOS": "Paroles synchronisées depuis votre serveur Jellyfin (appui pour avancer et cache hors ligne), diffusion audio Chromecast aux côtés d’AirPlay, télécommande compagnon Apple Watch, lecture automatique en continu (Autoplay), mix d’artistes rééquilibrés et améliorations d’interface et de stabilité.",
+        "macOS": "Paroles synchronisées depuis votre serveur Jellyfin (inspecteur et Lecture en cours agrandie avec clic pour avancer et cache hors ligne), lecture automatique en continu (Autoplay), mix d’artistes rééquilibrés, barre d’outils peaufinée et améliorations de stabilité.",
+        "tvOS": "Paroles synchronisées pensées pour le salon (navigation à la télécommande et cache hors ligne), lecture automatique en continu (Autoplay), mix d’artistes rééquilibrés, améliorations du focus et des réglages de langue, et plus de stabilité."
+      },
       "keywords": "serveur,audio,flac,lossless,siri,nas,streaming,albums,artistes,playlists,file,mac,airplay,hors,ligne",
       "description_common": "Ephyrio est un lecteur de musique natif conçu pour votre bibliothèque Jellyfin sur iPhone, iPad, Mac et Apple TV — gratuit, sans publicité et sans suivi.\n\nConnectez-vous directement à votre propre serveur Jellyfin par mot de passe ou Quick Connect, en HTTPS ou sur votre réseau local, et profitez de votre collection.\n\nFONCTIONNALITÉS\n• Lecture directe FLAC, ALAC, WAV, MP3 et AAC, ou transcodage réglable selon le réseau (Wi-Fi ou cellulaire)\n• Accueil personnalisé : écoutés récemment, derniers albums, favoris, vos artistes et mix instantanés\n• Bibliothèque complète par albums, artistes, morceaux, playlists, genres et favoris avec index A–Z\n• Recherche instantanée de morceaux, albums, artistes et playlists\n• File de lecture modifiable par glisser-déposer, lecture suivante, aléatoire, répétition et AirPlay\n• Synchronisation avec Jellyfin pour l’historique, les favoris et les playlists\n\nPRÉREQUIS\nNécessite un accès à un serveur Jellyfin compatible et à votre propre bibliothèque musicale. Musique et hébergement du serveur non inclus. Client indépendant, non officiel.",
       "platform_details": {
@@ -148,6 +183,11 @@
       "name": "Ephyrio: Musica per Jellyfin",
       "subtitle": "Ascolta la tua libreria",
       "promotional_text": "Ascolta la tua libreria musicale Jellyfin su iPhone, iPad, CarPlay, Mac e Apple TV. Riproduzione diretta FLAC, offline su iPhone e controllo Siri.",
+      "release_notes": {
+        "iOS": "Testi sincronizzati dal tuo server Jellyfin (tocco per saltare e cache offline), trasmissione audio Chromecast insieme ad AirPlay, telecomando companion per Apple Watch, riproduzione automatica continua (Autoplay), mix di artisti ribilanciati e miglioramenti di interfaccia e stabilità.",
+        "macOS": "Testi sincronizzati dal tuo server Jellyfin (nell’ispettore e in In riproduzione espanso, con clic per saltare e cache offline), riproduzione automatica continua (Autoplay), mix di artisti ribilanciati, barra degli strumenti rifinita e miglioramenti di stabilità.",
+        "tvOS": "Testi sincronizzati pensati per il salotto (salto da telecomando e cache offline), riproduzione automatica continua (Autoplay), mix di artisti ribilanciati, focus e impostazioni lingua migliorati e maggiore stabilità."
+      },
       "keywords": "server,audio,flac,alac,lossless,siri,nas,streaming,album,artisti,playlist,coda,lettore,mac,airplay",
       "description_common": "Ephyrio è un lettore musicale nativo creato per la tua libreria Jellyfin su iPhone, iPad, Mac e Apple TV — gratuito, senza pubblicità e senza tracciamento.\n\nCollega direttamente il tuo server Jellyfin con password o Quick Connect, via HTTPS o in rete locale, e goditi la tua raccolta in un’interfaccia fluida.\n\nFUNZIONI PRINCIPALI\n• Riproduzione diretta di FLAC, ALAC, WAV, MP3 e AAC, oppure transcodifica configurabile per Wi-Fi e rete cellulare\n• Home con ascoltati di recente, ultimi album, preferiti, i tuoi artisti e mix istantanei\n• Libreria completa per album, artisti, brani, playlist, generi e preferiti con indice A–Z e ordinamento\n• Ricerca istantanea di brani, album, artisti e playlist\n• Coda modificabile con trascinamento, riproduci successivo, casuale, ripeti, AirPlay e ripresa della riproduzione\n• Sincronizzazione con Jellyfin per cronologia, preferiti e playlist\n\nREQUISITI\nRichiede l’accesso a un server Jellyfin compatibile e alla tua libreria musicale. Musica e hosting del server non inclusi. È un client indipendente, non un’app ufficiale Jellyfin.",
       "platform_details": {
@@ -167,6 +207,11 @@
       "name": "Ephyrio: Musikk for Jellyfin",
       "subtitle": "Strøm ditt eget bibliotek",
       "promotional_text": "Spill musikksamlingen din fra Jellyfin på iPhone, iPad, CarPlay, Mac og Apple TV. Direkte FLAC-avspilling, offline på iPhone og Siri-styring.",
+      "release_notes": {
+        "iOS": "Synkroniserte sangtekster fra Jellyfin-serveren din (trykk for å spole og offline-buffer), Chromecast-lydstrømming ved siden av AirPlay, Apple Watch-fjernkontroll, automatisk kontinuerlig avspilling (Autoplay), rebalanserte artistmikser samt forbedringer i grensesnitt og stabilitet.",
+        "macOS": "Synkroniserte sangtekster fra Jellyfin-serveren din (i inspektøren og utvidet Spilles nå med klikk for å spole og offline-buffer), automatisk kontinuerlig avspilling (Autoplay), rebalanserte artistmikser, finslipt verktøylinje og stabilitetsforbedringer.",
+        "tvOS": "Synkroniserte sangtekster laget for stuen (spoling med fjernkontroll og offline-buffer), automatisk kontinuerlig avspilling (Autoplay), rebalanserte artistmikser, forbedret fokus og språkinnstillinger samt stabilitetsforbedringer."
+      },
       "keywords": "server,music,audio,player,flac,lossless,siri,nas,homelab,streaming,album,artister,mac,airplay,mp3",
       "description_common": "Ephyrio er en rask, nativ musikkspiller laget for Jellyfin-biblioteket ditt på iPhone, iPad, Mac og Apple TV — helt gratis, uten reklame og uten sporing.\n\nKoble direkte til din egen Jellyfin-server med passord eller Quick Connect, over HTTPS eller lokalt nettverk, og nyt samlingen din i en ren Apple-opplevelse.\n\nHOVEDFUNKSJONER\n• Direkte avspilling av FLAC, ALAC, WAV, MP3 og AAC, eller tilpassbar transkoding for Wi-Fi og mobildata\n• Hjem-visning med nylig spilt, nye album, favoritter, dine toppartister og øyeblikkelige mikser\n• Fullt bibliotek sortert etter album, artister, sanger, spillelister, sjangre og favoritter med A–Å-indeks\n• Lynrask søkefunksjon på tvers av låter, album, artister og spillelister\n• Redigerbar avspillingskø med dra-og-slipp, spill neste, tilfeldig, gjenta, AirPlay og lagret avspillingsposisjon\n• Toveis synkronisering med Jellyfin for historikk, favoritter og spillelister\n\nKRAV\nKrever tilgang til en kompatibel Jellyfin-server og ditt eget musikkbibliotek. Musikk og serverhosting følger ikke med. Ephyrio er en uavhengig tredjepartsklient og ikke en offisiell Jellyfin-app. App-grensesnittet er på engelsk (samt portugisisk, spansk, tysk, fransk og italiensk).",
       "platform_details": {
@@ -185,7 +230,7 @@
   },
   "bundle_identifier": "com.gigliodev.ephyrio",
   "app_store_id": "6835109205",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "support_url": "https://lukegskw.github.io/vouchpass-frontend/support",
   "privacy_policy_url": "https://lukegskw.github.io/vouchpass-frontend/privacy-ephyrio"
 }

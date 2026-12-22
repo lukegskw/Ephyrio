@@ -1376,3 +1376,25 @@ Users want Apple Watch playback, queue, and quick library control without mainta
 - Zero standalone Watch streaming or offline downloads on Watch (Tier 2 remains future work).
 - Watch controls both local iPhone audio and active AirPlay/Chromecast sessions through one engine.
 - Physical Apple Watch verification remains an owner acceptance item.
+
+## ADR-043: Automated App Store Connect metadata and screenshot delivery via Fastlane (2026-12-22)
+
+**Status:** Accepted.
+
+### Context
+Updating localized App Store Connect copy and marketing screenshots manually across nine store locales (`en-US`, `en-GB`, `pt-BR`, `es-ES`, `es-MX`, `de-DE`, `fr-FR`, `it`, `no`) and three platform versions (iOS with iPhone/iPad/Watch, macOS, and tvOS) is repetitive and error-prone. VouchPass already automates uploads using Fastlane `deliver` with an App Store Connect API Key (`.p8`).
+
+### Decision
+- Use **Fastlane `deliver`** (`>= 2.243.0`, installed externally via Homebrew like XcodeGen) authenticated via an App Store Connect API Key (`.env.local` with `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_KEY_FILEPATH`, never committed). Zero third-party dependencies are added to the app or `Packages/JellyCore`.
+- Keep **`docs/release/METADATA.draft.json`** and **`scripts/render-marketing-screenshots.py`** as single sources of truth. Do not commit duplicated per-locale `.txt` files or rendered PNGs under `fastlane/`.
+- Add `scripts/prepare-fastlane.py` to generate and strictly validate a git-ignored staging tree at `build/fastlane/{metadata,screenshots,creative}/`:
+  - Validates Apple character/UTF-8-byte limits, locale codes, and optional per-platform or shared `release_notes` (`METADATA.draft.json` carries platform-scoped `release_notes` aligned to `1.0.3` across all nine locales).
+  - Validates every screenshot is an 8-bit RGB PNG without alpha matching exact dimensions (`1206×2622`, `2064×2752`, `416×496`, `1280×800`, `1920×1080`) and groups iPhone, iPad (`ipadPro129` token), and Watch under `ios/<locale>/`.
+  - Validates iOS App Store creative assets (`header.png` `3840×1646` + `search-results.png` `3840×2560`, or `universal.png` `5244×2950`) as 8-bit RGB PNGs without alpha and emits `build/fastlane/creative/placements.json` targeting `DEFAULT_PROFILE` across all nine locales.
+- Add `fastlane/Appfile`, `fastlane/Deliverfile`, and `fastlane/Fastfile` exposing `status`, `validate`, `pull_metadata`, `metadata_only`, `screenshots_only`, `creative_assets_only`, and `push_all` (with `platform:all|ios|mac|tv`, optional `version`, `creative_mode:dedicated|universal`, `skip_creative_assets:true`, and `edit_live` for metadata-only live edits), plus `platform :ios` and `platform :mac` convenience namespaces (omitting `platform :tv` to avoid Fastlane's unsupported-platform warning).
+- Keep `submit_for_review(false)` and `skip_binary_upload(true)` by default so uploads never submit a build or trigger review accidentally. `pull_metadata` writes only into git-ignored `build/fastlane/pulled/` and removes `review_information/` unless `include_review_info:true` is passed.
+
+### Consequences
+- Localized metadata, marketing screenshots, and iOS Product Page Header / Search results creative assets (`Deliver::UploadCreativeAssets`, editable versions only) can be staged, validated offline, and uploaded without interactive logins or 2FA.
+- Fastlane `2.243.0` is required so `1206×2622` (`APP_IPHONE_61`), `2064×2752` (`APP_IPAD_PRO_3GEN_129`), and `416×496` (`APP_WATCH_SERIES_10`) resolve cleanly alongside `1280×800` (`APP_DESKTOP`) and `1920×1080` (`APP_APPLE_TV`), and so native `creative_assets` support is available.
+- Binary uploads, App Privacy questionnaires, and private App Review credentials remain outside `deliver` and continue to follow `docs/release/HANDOFF.md`.

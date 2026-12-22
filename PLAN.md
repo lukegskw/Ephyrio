@@ -1001,3 +1001,22 @@ intentionally tracked so deleting build no longer loses the approved native scre
   - `xcodebuild -scheme Ephyrio-tvOS -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation)' -parallel-testing-enabled NO build test`: **13/13 passed** (`0 failures`).
   - `xcodebuild -scheme Ephyrio-macOS -destination 'platform=macOS' -only-testing:EphyrioTests-macOS build test`: **28/28 passed** (`Ephyrio-macOS` built).
 - **Owner checks pending:** Live Jellyfin server lyrics (`.lrc` / embedded tags / LRCLIB plugin) across iOS/tvOS/macOS, physical Chromecast/Nest/Google TV casting on iOS, and physical Apple Watch companion verification (`watchOS` simulator runtime is not installed on this Mac). See `docs/OWNER-TEST-CHECKLIST.md`.
+
+### Automated App Store Connect delivery via Fastlane (2026-12-22, ADR-043)
+
+- Upgraded Homebrew Fastlane from `2.229.1` to `2.243.0`, adding native recognition for `1206×2622` (`APP_IPHONE_61`), `2064×2752` (`APP_IPAD_PRO_3GEN_129`), and `416×496` (`APP_WATCH_SERIES_10`) alongside `1280×800` (`APP_DESKTOP`) and `1920×1080` (`APP_APPLE_TV`).
+- Added `.env.local.example`, updated `.gitignore` (`*.p8`, `fastlane/report.xml`, `fastlane/Preview.html`), copied `.env.local` locally from VouchPass (never printed or committed), and added `scripts/prepare-fastlane.py`, `fastlane/{Appfile,Deliverfile,Fastfile}`, and `docs/release/FASTLANE.md` (linked from `HANDOFF.md` and `REGENERATING.md`).
+- **Verification (strictly read-only against App Store Connect; no mutating uploads executed):**
+  - Negative checks on `scripts/prepare-fastlane.py` rejected an over-length subtitle (`31` chars), wrong PNG dimensions (`100×100`), and RGBA PNG (`color_type=6`).
+  - Normal staging produced **27 metadata locale sets** (`9 × 3` platforms) and **180 opaque 8-bit RGB PNGs** (`ios`: 117 = 45 iPhone + 45 iPad + 27 Watch; `macos`: 36; `tvos`: 27) under `build/fastlane/`.
+  - `fastlane validate` passed all **180/180** screenshots via `Deliver::Loader.load_app_screenshots`.
+  - `fastlane status` authenticated via API key to **Ephyrio: Music for Jellyfin** (`com.gigliodev.ephyrio`, Apple ID `6835109205`):
+    - **iOS:** live `1.0.3 (READY_FOR_SALE)`, no editable version, 9 locales (`APP_IPAD_PRO_3GEN_129`: 45, `APP_IPHONE_61`: 45, `APP_WATCH_SERIES_10`: 27 — exact match with local staging; creative assets: `PRODUCT_PAGE_HEADER_ASSET` 1/9 `en-US`, `APP_STORE_SEARCH_RESULTS_ASSET` 1/9 `en-US`).
+    - **macOS:** no live version, `1.0 (WAITING_FOR_REVIEW)`, 6 locales (`de-DE`, `en-US`, `es-ES`, `fr-FR`, `it`, `pt-BR`; `APP_DESKTOP`: 30 — note local staging has 4 slides × 9 locales = 36).
+    - **tvOS:** live `1.0.3 (READY_FOR_SALE)`, no editable version, 9 locales (`APP_APPLE_TV`: 27 — exact match with local staging).
+  - `fastlane pull_metadata` downloaded all three platforms into `build/fastlane/pulled/` and removed `review_information/`.
+  - **Follow-up (creative assets + `1.0.3` `release_notes` alignment):**
+    - Updated `docs/release/METADATA.draft.json` to `"version": "1.0.3"` with platform-scoped, trademark-safe localized `release_notes` (`iOS`, `macOS`, `tvOS`) across all 9 locales. Verified `scripts/create-release-materials.py` still exports 27 copy sets and audited 27/27 `release_notes.txt` (zero `spotify` mentions; zero `carplay`/`chromecast`/`watch` leaks in `macOS`/`tvOS`).
+    - Extended `scripts/prepare-fastlane.py` and `fastlane/Fastfile` to use Fastlane `2.243.0`'s native `Deliver::UploadCreativeAssets` for iOS/iPadOS `PRODUCT_PAGE_HEADER_ASSET` (`header.png`, `3840×1646`) and `APP_STORE_SEARCH_RESULTS_ASSET` (`search-results.png`, `3840×2560`), or `universal.png` (`5244×2950`) via `creative_mode:universal`, targeting `DEFAULT_PROFILE` across all 9 locales.
+    - Negative checks rejected bad creative dimensions (`100×100`), RGBA creative PNG (`color_type=6`), and over-length `release_notes` (`4001` chars). `fastlane validate` passed all **180/180** screenshots and **18/18** creative asset placements in both `universal` and `dedicated` modes.
+  - Binary uploads, App Privacy questionnaires, and private App Review credentials remain outside `deliver`. No Swift/app code or `project.yml` changed, so Xcode build/test suites were not rerun.
