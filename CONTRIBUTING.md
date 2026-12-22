@@ -4,7 +4,7 @@ Thank you for helping improve Ephyrio.
 
 ## Prerequisites
 
-- macOS with Xcode 26+ (Swift 6.2+; developed with Xcode 27.2)
+- macOS with Xcode 27+ (Swift 6.4+; developed with Xcode 27.2)
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 - Python 3.9+ (for localization and notice checks)
 
