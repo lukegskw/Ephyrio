@@ -83,10 +83,12 @@ private func waitUntil(_ timeout: Double = 10, _ condition: @MainActor () -> Boo
         #expect(!engine.isPlaying)
         #expect(abs(engine.elapsed - frozen) < 0.05, "elapsed moved while paused")
 
-        // Resume, then seek close to the end so the test is short.
-        engine.play()
+        // Seek while still paused so a slow AVPlayer seek completion cannot cross the 0.5 s tail into track 2
+        // before the sought position is checked, then resume so track 1 finishes and advances to track 2.
         await engine.seek(to: 2.0)
         #expect(engine.elapsed >= 2.0)
+        #expect(engine.currentTrack?.id == "t1")
+        engine.play()
 
         // The preloaded second track starts by itself (gapless-style advance).
         #expect(await waitUntil { engine.currentTrack?.id == "t2" }, "never advanced to the second track")
