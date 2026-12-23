@@ -54,6 +54,7 @@ struct MacRootView: View {
             .ephyrioTheme()
             .launchAnimation()
             .serviceNotices(environment)
+            .whatsNewPrompt(isSignedIn: environment.auth.session != nil)
             .reviewPrompt(player: environment.player, isSignedIn: environment.auth.session != nil)
             .task(id: environment.auth.session) {
                 await environment.prepareDownloads()

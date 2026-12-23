@@ -85,6 +85,7 @@ struct RootView: View {
         .ephyrioTheme()
         .launchAnimation()
         .serviceNotices(AppEnvironment.shared)
+        .whatsNewPrompt(isSignedIn: auth.session != nil)
         .reviewPrompt(player: AppEnvironment.shared.player, isSignedIn: auth.session != nil)
         .onChange(of: scenePhase) { _, phase in
             // Leaving the foreground may be the last chance to save the position before the system ends the app.
