@@ -65,8 +65,8 @@ struct AppShell: View {
             .tabItem { Label(L10n.text("Library"), systemImage: "square.stack.fill") }
             .tag(AppTab.library)
             tab(title: L10n.text("Downloads"), path: $downloadsPath) {
-                if let downloads { DownloadsView(manager: downloads, player: player, play: startPlayback) }
-                else { ContentUnavailableView(L10n.text("No downloads"), systemImage: "arrow.down.circle", description: Text(L10n.text("Download music from a song, album or playlist menu."))) }
+                if let downloads { DownloadsView(manager: downloads, player: player, play: startPlayback, streaming: settings.streaming) }
+                else { ContentUnavailableView(L10n.text("No downloads"), systemImage: "arrow.down.circle", description: Text(L10n.text("Download music from a song, album, artist or playlist menu."))) }
             }
             .tabItem { Label(L10n.text("Downloads"), systemImage: "arrow.down.circle.fill") }
             .tag(AppTab.downloads)

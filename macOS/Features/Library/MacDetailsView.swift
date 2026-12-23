@@ -148,6 +148,9 @@ private struct MacDetailHeader: View {
                         Button(L10n.text("Add to Queue"), systemImage: "text.badge.plus") { workspace.start(.addToQueue(songs)) }
                         Button(L10n.text("Add to Playlist…"), systemImage: "text.badge.plus") { workspace.playlistSelection = .tracks(songs) }
                     }.disabled(songs.isEmpty)
+                    if let source = item.source, workspace.context.download != nil {
+                        Button(L10n.text("Download"), systemImage: "arrow.down.circle") { workspace.downloadSelection(source) }
+                    }
                     if case .playlist(let playlist) = item {
                         Menu {
                             Button(L10n.text("Rename…"), systemImage: "pencil") { workspace.beginRenaming(playlist) }

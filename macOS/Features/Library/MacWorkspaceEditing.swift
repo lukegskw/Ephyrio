@@ -43,6 +43,21 @@ extension MacWorkspace {
         }
     }
 
+    func downloadSelection(_ source: EnqueueSource) {
+        guard let download = context.download, context.isCurrent() else { return }
+        let id = UUID()
+        edits[id] = Task { [weak self] in
+            defer { self?.edits[id] = nil }
+            do {
+                try await download(source)
+                guard let self, self.context.isCurrent(), !Task.isCancelled else { return }
+                self.notice = L10n.text("Added to downloads")
+            } catch is CancellationError {} catch {
+                guard let self, self.context.isCurrent(), !Task.isCancelled else { return }
+                self.error = L10n.text("Couldn't download this selection. Try again when connected.")
+            }
+        }
+    }
     func enqueueSelection(_ selection: MacTrackSelection, next: Bool) {
         runEdit { [self] in
             let tracks = try await selection.resolve(using: context.details)

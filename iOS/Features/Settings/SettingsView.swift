@@ -62,6 +62,21 @@ struct SettingsView: View {
                 .listRowBackground(Theme.ink2)
 
                 Section {
+                    Picker(L10n.text("Download quality"), selection: Binding(
+                        get: { context.streaming.downloadQuality },
+                        set: { context.streaming.setDownloadQuality($0) })) {
+                        ForEach(StreamQuality.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("settings.quality.download")
+                } header: {
+                    Text(L10n.text("Downloads"))
+                } footer: {
+                    Text(L10n.text("Applies to new downloads. Existing files stay unchanged."))
+                }
+                .listRowBackground(Theme.ink2)
+
+                Section {
                     Toggle(L10n.text("Autoplay"), isOn: Binding(
                         get: { context.streaming.autoplay },
                         set: { context.streaming.setAutoplay($0) }

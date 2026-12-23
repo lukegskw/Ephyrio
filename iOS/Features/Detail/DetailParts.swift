@@ -64,6 +64,7 @@ struct DetailActionBar: View {
     var secondaryTitle = L10n.text("Shuffle")
     var secondarySymbol = "shuffle"
     var secondaryIdentifier = "shuffle"
+    var onDownload: (() -> Void)? = nil
     let perform: (DetailAction) -> Void
 
     var body: some View {
@@ -98,6 +99,10 @@ struct DetailActionBar: View {
                     .accessibilityIdentifier("detail.playNext")
                 Button(L10n.text("Add to queue"), systemImage: "text.append") { perform(.addToQueue) }
                     .accessibilityIdentifier("detail.addToQueue")
+                if let onDownload {
+                    Button(L10n.text("Download"), systemImage: "arrow.down.circle", action: onDownload)
+                        .accessibilityIdentifier("detail.download")
+                }
             } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.bold))
                     .frame(width: 44, height: 44)

@@ -19,7 +19,7 @@ import XCTest
         let cell = app.cells.containing(.button, identifier: "downloads.cancel.t3").firstMatch
         cell.press(forDuration: 1)
         XCTAssertTrue(app.buttons["Remove download"].waitForExistence(timeout: 3)); app.buttons["Remove download"].tap()
-        XCTAssertTrue(app.staticTexts["Download music from a song, album or playlist menu."].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Download music from a song, album, artist or playlist menu."].waitForExistence(timeout: 3))
     }
     func testDownloadedMusicRemainsPlayableAtTheLargestTextSize() throws {
         let app = launch(["--empty-queue", "--start-tab", "downloads", "--downloads-ready", "--accessibility-large-text"])

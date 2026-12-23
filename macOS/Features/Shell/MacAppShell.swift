@@ -3,7 +3,7 @@ import Accessibility
 import JellyCore
 
 enum MacDestination: String, CaseIterable, Identifiable {
-    case home, search, albums, artists, tracks, genres, favorites, playlists
+    case home, search, albums, artists, tracks, genres, favorites, playlists, downloads
     var id: String { rawValue }
     @MainActor var title: String {
         switch self {
@@ -15,6 +15,7 @@ enum MacDestination: String, CaseIterable, Identifiable {
         case .genres: L10n.text("Genres")
         case .favorites: L10n.text("Favorites")
         case .playlists: L10n.text("Playlists")
+        case .downloads: L10n.text("Downloads")
         }
     }
     var symbol: String {
@@ -27,6 +28,7 @@ enum MacDestination: String, CaseIterable, Identifiable {
         case .genres: "guitars.fill"
         case .favorites: "heart.fill"
         case .playlists: "list.bullet.rectangle"
+        case .downloads: "arrow.down.circle.fill"
         }
     }
 }
@@ -52,7 +54,10 @@ struct MacRootView: View {
             .launchAnimation()
             .serviceNotices(environment)
             .reviewPrompt(player: environment.player, isSignedIn: environment.auth.session != nil)
-            .task(id: environment.auth.session) { await environment.synchronizeLibrary() }
+            .task(id: environment.auth.session) {
+                await environment.prepareDownloads()
+                await environment.synchronizeLibrary()
+            }
             .onChange(of: environment.network.isConnected) { _, connected in
                 if connected { Task { await environment.synchronizeLibrary() } }
             }
@@ -143,7 +148,10 @@ struct MacAppShell: View {
             link(.home)
             link(.search)
             Section(L10n.text("Library")) { ForEach(library) { link($0) } }
-            Section { link(.playlists) }
+            Section {
+                link(.playlists)
+                link(.downloads)
+            }
         }
         .listStyle(.sidebar).navigationTitle("Ephyrio")
         .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
@@ -276,6 +284,7 @@ private struct MacDestinationView: View {
             case .home: MacHomeView(workspace: workspace)
             case .search: MacSearchView(workspace: workspace)
             case .favorites: MacFavoritesView(workspace: workspace)
+            case .downloads: MacDownloadsView(workspace: workspace)
             default:
                 MacLibraryView(content: LibraryContent(kind: kind), title: destination.title, workspace: workspace)
             }

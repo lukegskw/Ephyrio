@@ -1,6 +1,15 @@
 import SwiftUI
 import JellyCore
 
+extension StreamQuality {
+    @MainActor var displayName: String {
+        switch self {
+        case .original: L10n.text("Original quality")
+        default: L10n.text("\(rawValue) kbps")
+        }
+    }
+}
+
 struct MacSettingsRoot: View {
     #if DEBUG
     @State private var previewStreaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
@@ -62,6 +71,18 @@ struct MacSettingsView: View {
             Section(L10n.text("Streaming quality")) {
                 quality(L10n.text("Wi-Fi / Ethernet"), network: .wifi)
                                 Text(L10n.text("Changes apply to the next song that starts."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section(L10n.text("Downloads")) {
+                Picker(L10n.text("Download quality"), selection: Binding(
+                    get: { streaming.downloadQuality },
+                    set: { streaming.setDownloadQuality($0) })) {
+                    ForEach(StreamQuality.allCases, id: \.self) { value in
+                        Text(value.displayName).tag(value)
+                    }
+                }
+                .accessibilityIdentifier("mac.settings.downloadQuality")
+                Text(L10n.text("Applies to new downloads. Existing files stay unchanged."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section(L10n.text("Playback")) {

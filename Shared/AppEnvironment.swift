@@ -21,8 +21,10 @@ final class AppEnvironment {
     let autoplay: AutoplayService
     /// The streaming quality for each kind of connection, edited in Settings.
     let streaming: StreamingSettingsModel
-    #if os(iOS)
+    #if os(iOS) || os(macOS)
     let downloads: DownloadManager
+    #endif
+    #if os(iOS)
     let chromecast: ChromecastService
     let watchBridge: WatchCompanionBridge
     private let routingBackend: RoutingPlaybackBackend
@@ -52,7 +54,7 @@ final class AppEnvironment {
     /// Siri snapshots this before resolving a name, so a newer phone/car selection wins during that search too.
     var playbackRequestRevision: Int { playbackRequestGeneration }
 
-    #if os(iOS)
+    #if os(iOS) || os(macOS)
     func prepareDownloads() async {
         if let session = auth.session { await downloads.activate(session, client: client) }
         else { await downloads.deactivate() }
@@ -72,7 +74,9 @@ final class AppEnvironment {
         case .playlist(let playlist):
             tracks = try await reader.playlistTracks(playlistID: playlist.id)
             collection = DownloadCollection(source: .playlist(playlist), tracks: tracks)
-        case .artist: return
+        case .artist(let artist):
+            tracks = try await reader.artistTracks(artistID: artist.id)
+            collection = DownloadCollection(source: .artist(artist), tracks: tracks)
         }
         guard auth.session == session, !isSigningOut else { throw CancellationError() }
         downloads.enqueue(tracks, collection: collection)
@@ -305,6 +309,8 @@ final class AppEnvironment {
         isSigningOut = true
         #if os(iOS)
         if !expired { chromecast.disconnect() }
+        #endif
+        #if os(iOS) || os(macOS)
         await downloads.deactivate()
         #endif
         defer { isSigningOut = false }
@@ -372,10 +378,17 @@ final class AppEnvironment {
         self.client = client
         self.streaming = streaming
         self.network = network
+        #if os(iOS) || os(macOS)
+        let downloads = DownloadManager(rejected: { AppEnvironment.shared.sessionWasRejected($0) },
+                                        quality: { streaming.downloadQuality })
         #if os(iOS)
-        let downloads = DownloadManager(rejected: { AppEnvironment.shared.sessionWasRejected($0) })
         downloads.allowsCellular = UserDefaults.standard.bool(forKey: "downloads.allowsCellular")
+        #else
+        downloads.allowsCellular = true
+        #endif
         self.downloads = downloads
+        #endif
+        #if os(iOS)
         let castDriver = GoogleCastDriver()
         let chromecast = ChromecastService(driver: castDriver)
         self.chromecast = chromecast
@@ -384,6 +397,12 @@ final class AppEnvironment {
         let backendForEngine: PlaybackBackend = routingBackend
         let localAudio: @MainActor (Track) -> URL? = { track in
             if chromecast.isConnected { return nil }
+            guard let session = auth.session else { return nil }
+            return downloads.localURL(for: track, session: session)
+        }
+        #elseif os(macOS)
+        let backendForEngine: PlaybackBackend = AVQueuePlayerBackend()
+        let localAudio: @MainActor (Track) -> URL? = { track in
             guard let session = auth.session else { return nil }
             return downloads.localURL(for: track, session: session)
         }
@@ -509,7 +528,7 @@ final class AppEnvironment {
         // delete the very state we are about to restore. A saved state of another user (or with nobody signed in)
         // is dropped, never restored.
         Task { @MainActor [auth, player, persister, playbackStore] in
-            #if os(iOS)
+            #if os(iOS) || os(macOS)
             if let session = auth.session { await downloads.activate(session, client: client) }
             else { await downloads.deactivate() }
             #endif

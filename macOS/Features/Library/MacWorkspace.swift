@@ -22,6 +22,9 @@ struct MacLibraryContext {
        rename: { _, _ in throw LibraryError.invalidResponse },
        delete: { _ in throw LibraryError.invalidResponse })
     var lyrics: LyricsModel = LyricsModel { _ in nil }
+    var downloads: DownloadManager? = nil
+    var streaming: StreamingSettingsModel? = nil
+    var download: (@MainActor (EnqueueSource) async throws -> Void)? = nil
 
     static func live(_ session: UserSession) -> Self {
         let env = AppEnvironment.shared
@@ -35,7 +38,10 @@ struct MacLibraryContext {
                     isCurrent: { env.auth.session == session && !env.isSigningOut },
                     restoresWindow: true,
                     playlists: env.playlistEditor(for: session),
-                    lyrics: env.lyricsModel(for: session))
+                    lyrics: env.lyricsModel(for: session),
+                    downloads: env.downloads,
+                    streaming: env.streaming,
+                    download: { try await env.download($0, for: session) })
     }
 }
 
@@ -215,6 +221,9 @@ struct MacMusicMenu: View {
             Button(L10n.text("Play Next"), systemImage: "text.line.first.and.arrowtriangle.forward") { workspace.enqueueSelection(music, next: true) }
             Button(L10n.text("Add to Queue"), systemImage: "text.badge.plus") { workspace.enqueueSelection(music, next: false) }
             Button(L10n.text("Add to Playlist…"), systemImage: "text.badge.plus") { workspace.playlistSelection = music }
+            if workspace.context.download != nil {
+                Button(L10n.text("Download"), systemImage: "arrow.down.circle") { workspace.downloadSelection(source) }
+            }
         }
         if item.canFavorite {
             Button(workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? L10n.text("Unfavorite") : L10n.text("Favorite"),

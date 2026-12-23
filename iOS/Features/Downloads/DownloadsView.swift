@@ -5,6 +5,7 @@ struct DownloadsView: View {
     @Bindable var manager: DownloadManager
     let player: PlayerEngine
     let play: (PlaybackRequest) -> Void
+    var streaming: StreamingSettingsModel? = nil
     @State private var confirmsRemoval = false
     @AppStorage("downloads.allowsCellular") private var allowsCellular = false
 
@@ -12,22 +13,35 @@ struct DownloadsView: View {
         let available = manager.availability
         List {
             Section {
-                Toggle(L10n.text("Download using cellular"), isOn: $allowsCellular)
-                    .accessibilityIdentifier("downloads.cellular")
-                Text(L10n.text("\(manager.storedBytes.formatted(.byteCount(style: .file).locale(AppLanguageSettings.shared.locale))) downloaded"))
-                    .font(.footnote).foregroundStyle(Theme.muted)
                 if !available.tracks.isEmpty {
                     Button(L10n.text("Play downloaded music"), systemImage: "play.fill") {
                         play(.tracks(manager.readyTracks, startingAt: 0, shuffled: false))
                     }.accessibilityIdentifier("downloads.playAll")
                 }
+                Toggle(L10n.text("Download using cellular"), isOn: $allowsCellular)
+                    .accessibilityIdentifier("downloads.cellular")
+                if let streaming {
+                    Picker(L10n.text("Download quality"), selection: Binding(
+                        get: { streaming.downloadQuality },
+                        set: { streaming.setDownloadQuality($0) })) {
+                        ForEach(StreamQuality.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("downloads.quality")
+                }
+                Text(L10n.text("\(manager.storedBytes.formatted(.byteCount(style: .file).locale(AppLanguageSettings.shared.locale))) downloaded"))
+                    .font(.footnote).foregroundStyle(Theme.muted)
                 if let issue = manager.issue {
                     Text(L10n.key(issue)).foregroundStyle(Theme.gold).accessibilityLabel(L10n.text("Download error: \(L10n.key(issue))"))
                     Button(L10n.text("Retry restoring downloads")) { Task { await manager.restoreSavedDownloads() } }
                 }
+            } footer: {
+                if streaming != nil {
+                    Text(L10n.text("Applies to new downloads. Existing files stay unchanged."))
+                }
             }.listRowBackground(Theme.ink2)
             if !manager.collections.isEmpty {
-                Section(L10n.text("Albums and playlists")) {
+                Section(L10n.text("Collections")) {
                     ForEach(manager.collections) { collection in
                         let collectionTracks = collection.tracks.filter { available.trackIDs.contains($0.id) }
                         NavigationLink {
@@ -54,7 +68,7 @@ struct DownloadsView: View {
             Section(L10n.text("Tracks")) {
                 if manager.isRestoring { ProgressView(L10n.text("Restoring downloads…")) }
                 if manager.records.isEmpty && !manager.isRestoring {
-                    Text(L10n.text("Download music from a song, album or playlist menu.")).foregroundStyle(Theme.muted)
+                    Text(L10n.text("Download music from a song, album, artist or playlist menu.")).foregroundStyle(Theme.muted)
                 }
                 ForEach(manager.records) { record in
                     let isAvailable = available.trackIDs.contains(record.track.id)

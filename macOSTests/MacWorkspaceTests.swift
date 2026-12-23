@@ -223,6 +223,90 @@ private actor MacPlaylistWriteRecorder {
     }
 }
 
+@MainActor @Suite struct MacDownloadSelectionTests {
+    private let track = Track(id: "song", title: "Song", artistName: "Artist")
+    private let album = Album(id: "album", title: "Album", artistName: "Artist")
+    private let playlist = Playlist(id: "playlist", name: "Playlist")
+    private let artist = Artist(id: "artist", name: "Artist")
+
+    @Test func downloadSelectionForwardsEveryCollectionSourceAndShowsNotice() async {
+        let recorder = MacDownloadRecorder()
+        var context = makeWorkspace().context
+        context.download = { try recorder.record($0) }
+        let workspace = MacWorkspace(context: context)
+
+        workspace.downloadSelection(.tracks([track]))
+        workspace.downloadSelection(.album(album))
+        workspace.downloadSelection(.playlist(playlist))
+        workspace.downloadSelection(.artist(artist))
+
+        #expect(await macEventually { recorder.labels.count == 4 && workspace.notice == "Added to downloads" })
+        #expect(Set(recorder.labels) == ["tracks:song", "album:album", "playlist:playlist", "artist:artist"])
+        #expect(workspace.error == nil)
+    }
+
+    @Test func downloadSelectionFailureShowsAnActionableError() async {
+        let recorder = MacDownloadRecorder()
+        recorder.failure = LibraryError.httpStatus(500)
+        var context = makeWorkspace().context
+        context.download = { try recorder.record($0) }
+        let workspace = MacWorkspace(context: context)
+
+        workspace.downloadSelection(.album(album))
+
+        #expect(await macEventually { workspace.error == "Couldn't download this selection. Try again when connected." })
+        #expect(workspace.notice == nil)
+    }
+
+    @Test func staleSessionIgnoresDownloadSelectionAndLateCompletion() async {
+        let gate = MacDownloadGate()
+        var current = true
+        var context = makeWorkspace().context
+        context.isCurrent = { current }
+        context.download = { _ in await gate.wait() }
+        let workspace = MacWorkspace(context: context)
+
+        workspace.downloadSelection(.tracks([track]))
+        #expect(await macEventually { gate.waiting })
+        current = false
+        gate.finish()
+        #expect(await macEventually { workspace.edits.isEmpty })
+        #expect(workspace.notice == nil && workspace.error == nil)
+
+        // A stale context does not even start a new download.
+        let recorder = MacDownloadRecorder()
+        var staleContext = makeWorkspace().context
+        staleContext.isCurrent = { false }
+        staleContext.download = { try recorder.record($0) }
+        let stale = MacWorkspace(context: staleContext)
+        stale.downloadSelection(.artist(artist))
+        await Task.yield()
+        #expect(recorder.labels.isEmpty && stale.notice == nil && stale.error == nil)
+    }
+}
+
+@MainActor private final class MacDownloadRecorder {
+    var labels: [String] = []
+    var failure: Error?
+
+    func record(_ source: EnqueueSource) throws {
+        if let failure { throw failure }
+        switch source {
+        case .tracks(let tracks): labels.append("tracks:" + tracks.map(\.id).joined(separator: ","))
+        case .album(let album): labels.append("album:" + album.id)
+        case .playlist(let playlist): labels.append("playlist:" + playlist.id)
+        case .artist(let artist): labels.append("artist:" + artist.id)
+        }
+    }
+}
+
+@MainActor private final class MacDownloadGate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    var waiting: Bool { continuation != nil }
+    func wait() async { await withCheckedContinuation { continuation = $0 } }
+    func finish() { continuation?.resume(); continuation = nil }
+}
+
 @MainActor func makeWorkspace(home suppliedHome: HomeModel? = nil, play: @escaping @MainActor (PlaybackRequest) async throws -> Bool = { _ in true }) -> MacWorkspace {
     let player = PlayerEngine(backend: MacTestBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
     let home = suppliedHome ?? HomeModel(store: MacTestHomeStore()) { HomeLoadResult(snapshot: HomeSnapshot()) }

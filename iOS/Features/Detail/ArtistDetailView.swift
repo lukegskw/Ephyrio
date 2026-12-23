@@ -8,6 +8,7 @@ struct ArtistDetailView: View {
 
     @State private var content: Loadable<ArtistContent>
     @State private var toast: String?
+    @Environment(\.itemActions) private var actions
 
     init(artist: Artist, details: DetailsProvider, player: PlayerEngine, request: @escaping (PlaybackRequest) -> Void) {
         self.artist = artist
@@ -29,7 +30,7 @@ struct ArtistDetailView: View {
                     EmptyView()
                 } actions: {
                     DetailActionBar(isEnabled: loaded != nil, secondaryTitle: L10n.text("Radio"), secondarySymbol: "dot.radiowaves.left.and.right",
-                                    secondaryIdentifier: "radio", perform: perform)
+                                    secondaryIdentifier: "radio", onDownload: downloadAction, perform: perform)
                 }
                 phaseContent(for: content.phase)
             }
@@ -96,6 +97,11 @@ struct ArtistDetailView: View {
         guard let loaded else { return artist.albumCount.map { L10n.text("\($0) albums") } ?? "" }
         return [loaded.albums.isEmpty ? nil : L10n.text("\(loaded.albums.count) albums"),
                 artist.trackCount.map(songsCount)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var downloadAction: (() -> Void)? {
+        guard actions.download != nil else { return nil }
+        return { actions.download?(.artist(artist)) }
     }
 
     private func perform(_ action: DetailAction) {

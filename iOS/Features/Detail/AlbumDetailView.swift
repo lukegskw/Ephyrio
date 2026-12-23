@@ -8,6 +8,7 @@ struct AlbumDetailView: View {
 
     @State private var tracks: Loadable<[Track]>
     @State private var toast: String?
+    @Environment(\.itemActions) private var actions
 
     init(album: Album, details: DetailsProvider, player: PlayerEngine, request: @escaping (PlaybackRequest) -> Void) {
         self.album = album
@@ -24,7 +25,7 @@ struct AlbumDetailView: View {
                 DetailHeader(image: album.image, title: album.title, details: detailsLine) {
                     artistLine
                 } actions: {
-                    DetailActionBar(isEnabled: !list.isEmpty, perform: perform)
+                    DetailActionBar(isEnabled: !list.isEmpty, onDownload: downloadAction, perform: perform)
                 }
                 content
             }
@@ -70,6 +71,11 @@ struct AlbumDetailView: View {
         let seconds = tracks.value.map { $0.reduce(0) { $0 + $1.duration } } ?? album.duration
         return [album.year.map(String.init), count.map(songsCount), seconds.map(detailDuration)]
             .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var downloadAction: (() -> Void)? {
+        guard actions.download != nil else { return nil }
+        return { actions.download?(.album(album)) }
     }
 
     private func perform(_ action: DetailAction) {

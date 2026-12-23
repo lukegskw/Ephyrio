@@ -6590,43 +6590,43 @@
         }
       }
     },
-    "Download music from a song, album or playlist menu.": {
+    "Download music from a song, album, artist or playlist menu.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lade Musik über das Menü eines Titels, Albums oder einer Playlist herunter."
+            "value": "Lade Musik über das Menü eines Titels, Albums, Künstlers oder einer Playlist herunter."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download music from a song, album or playlist menu."
+            "value": "Download music from a song, album, artist or playlist menu."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Descarga música desde el menú de una canción, álbum o playlist."
+            "value": "Descarga música desde el menú de una canción, álbum, artista o playlist."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Téléchargez de la musique depuis le menu d’un morceau, album ou playlist."
+            "value": "Téléchargez de la musique depuis le menu d’un morceau, album, artiste ou playlist."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scarica musica dal menu di un brano, album o playlist."
+            "value": "Scarica musica dal menu di un brano, album, artista o playlist."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Baixe músicas pelo menu de uma música, álbum ou playlist."
+            "value": "Baixe músicas pelo menu de uma música, álbum, artista ou playlist."
           }
         }
       }
@@ -20700,6 +20700,170 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Applies to new downloads. Existing files stay unchanged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt für neue Downloads. Vorhandene Dateien bleiben unverändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to new downloads. Existing files stay unchanged."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aplica a las nuevas descargas. Los archivos existentes no cambian."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S’applique aux nouveaux téléchargements. Les fichiers existants restent inchangés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si applica ai nuovi download. I file esistenti restano invariati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplica-se a novos downloads. Os arquivos existentes permanecem iguais."
+          }
+        }
+      }
+    },
+    "Collections": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sammlungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collections"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colecciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collections"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccolte"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coleções"
+          }
+        }
+      }
+    },
+    "Download quality": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloadqualität"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download quality"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calidad de descarga"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualité des téléchargements"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualità dei download"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualidade dos downloads"
+          }
+        }
+      }
+    },
+    "Remove all downloaded music from this Mac?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle heruntergeladenen Titel von diesem Mac entfernen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove all downloaded music from this Mac?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar toda la música descargada de este Mac?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer toute la musique téléchargée sur ce Mac ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovere tutta la musica scaricata da questo Mac?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover todas as músicas baixadas deste Mac?"
           }
         }
       }

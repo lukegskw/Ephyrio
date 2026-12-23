@@ -92,6 +92,7 @@ struct ArtistMenuItems: View {
         Button { actions.playNext(.artist(artist)) } label: { Label(L10n.text("Play next"), systemImage: "text.line.first.and.arrowtriangle.forward") }
         Button { actions.addToQueue(.artist(artist)) } label: { Label(L10n.text("Add to queue"), systemImage: "text.line.last.and.arrowtriangle.forward") }
         FavoriteItem(id: artist.id, isFavorite: artist.isFavorite)
+        DownloadItem(source: .artist(artist))
     }
 }
 

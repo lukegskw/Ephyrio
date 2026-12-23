@@ -8,6 +8,8 @@ import JellyCore
     static let shared = MacPreviewData()
     let player: PlayerEngine
     let context: MacLibraryContext
+    let downloads: DownloadManager
+    let streaming: StreamingSettingsModel
     private init() {
         player = PlayerEngine(backend: MacSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
         let args = ProcessInfo.processInfo.arguments
@@ -15,6 +17,12 @@ import JellyCore
             player.play(ComponentPreviewData.tracks, startingAt: args.contains("--long-title") ? 2 : 0)
             player.pause()
         }
+        let streaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
+        let downloads = DownloadManager(
+            store: DownloadFileStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("mac-download-preview-" + UUID().uuidString)),
+            transport: MacPreviewDownloadTransport(), validate: { _ in true }, quality: { streaming.downloadQuality })
+        self.streaming = streaming
+        self.downloads = downloads
         let albums = ComponentPreviewData.albums
         let artists = ComponentPreviewData.artists
         let songs = ComponentPreviewData.tracks
@@ -60,9 +68,10 @@ import JellyCore
         }
         if StoreCaptureMode.isActive && StoreCaptureMode.scene == "search" { search.setQuery("Nova"); search.submit() }
         let engine = player
+        let details = DetailsProvider(albumTracks: { _ in songs }, artistContent: { _ in ArtistContent(topTracks: songs, albums: albums) },
+                                      playlistTracks: { _ in songs })
         context = MacLibraryContext(player: engine, home: home, library: library, search: search,
-            details: DetailsProvider(albumTracks: { _ in songs }, artistContent: { _ in ArtistContent(topTracks: songs, albums: albums) },
-                                     playlistTracks: { _ in songs }),
+            details: details,
             play: { request in
                 let selected: [Track]
                 var index: Int? = 0
@@ -92,7 +101,33 @@ import JellyCore
                 move: { playlist, entryID, index in playlistStore.move(playlist, entryID: entryID, toIndex: index) },
                 rename: { playlist, name in playlistStore.rename(playlist, to: name) },
                 delete: { playlist in playlistStore.delete(playlist) }),
-            lyrics: Self.makePreviewLyrics())
+            lyrics: Self.makePreviewLyrics(),
+            downloads: downloads, streaming: streaming,
+            download: { source in
+                let tracks: [Track]
+                let collection: DownloadCollection?
+                switch source {
+                case .tracks(let values): tracks = values; collection = nil
+                case .album(let album):
+                    tracks = try await details.albumTracks(album)
+                    collection = DownloadCollection(source: .album(album), tracks: tracks)
+                case .playlist(let playlist):
+                    tracks = try await details.playlistTracks(playlist)
+                    collection = DownloadCollection(source: .playlist(playlist), tracks: tracks)
+                case .artist(let artist):
+                    tracks = try await details.artistContent(artist).topTracks
+                    collection = DownloadCollection(source: .artist(artist), tracks: tracks)
+                }
+                downloads.enqueue(tracks, collection: collection)
+            })
+    }
+
+    private static var session: UserSession {
+        try! JSONDecoder().decode(UserSession.self, from: Data("{\"serverURL\":\"https://preview.invalid\",\"serverID\":\"preview\",\"userID\":\"fixture\",\"userName\":\"Preview\",\"accessToken\":\"fictional\"}".utf8))
+    }
+
+    func activateDownloads() async {
+        await downloads.activate(Self.session, client: ClientInfo(deviceName: "Preview", deviceId: "fixture", version: "1"))
     }
 
     private static func makePreviewLyrics() -> LyricsModel {
@@ -151,6 +186,25 @@ private final class MacPreviewPlaylists: @unchecked Sendable {
     }
 }
 
+private final class MacPreviewDownloadTransport: DownloadTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var event: (@Sendable (DownloadEvent) -> Void)?
+
+    func setEvents(_ callback: @escaping @Sendable (DownloadEvent) -> Void) { lock.withLock { event = callback } }
+    func start(_ request: URLRequest, attempt: UUID) {
+        let callback = lock.withLock { event }
+        callback?(.progress(attempt, received: 50, expected: 100))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        do {
+            try Data([1, 2, 3]).write(to: file)
+            callback?(.staged(attempt, file, bytes: 3))
+        } catch { callback?(.failed(attempt, unauthorized: false)) }
+    }
+    func cancel(_ attempt: UUID) {}
+    func resume(_ attempt: UUID) {}
+    func tasks() async -> [DownloadTaskInfo] { [] }
+}
+
 private struct MacPreviewHomeStore: HomeSnapshotStore {
     func load() -> HomeSnapshot? { nil }
     func save(_ snapshot: HomeSnapshot) {}
@@ -175,6 +229,7 @@ struct MacShellPreview: View {
             .environment(\.artworkStore, ComponentPreviewData.artwork)
             .ephyrioTheme()
             .background(MacPreviewWindowProbe().frame(width: 0, height: 0))
+            .task { await data.activateDownloads() }
     }
 }
 

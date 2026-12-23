@@ -116,7 +116,9 @@ struct ShellPreview: View {
                 case .tracks(let songs): tracks = songs; collection = nil
                 case .album(let album): tracks = try await DetailPreviewData.provider.albumTracks(album); collection = DownloadCollection(source: .album(album), tracks: tracks)
                 case .playlist(let playlist): tracks = try await DetailPreviewData.provider.playlistTracks(playlist); collection = DownloadCollection(source: .playlist(playlist), tracks: tracks)
-                case .artist: tracks = []; collection = nil
+                case .artist(let artist):
+                    tracks = try await DetailPreviewData.provider.artistContent(artist).topTracks
+                    collection = DownloadCollection(source: .artist(artist), tracks: tracks)
                 }
                 downloads.enqueue(tracks, collection: collection)
             })
