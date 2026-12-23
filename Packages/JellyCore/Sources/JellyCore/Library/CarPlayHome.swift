@@ -31,15 +31,6 @@ public enum CarPlayHomeItem: Hashable, Sendable {
         case .mix(let value): .artistMix(value)
         }
     }
-
-    public var isCircular: Bool {
-        switch self {
-        case .track: false
-        case .album: false
-        case .artist: true
-        case .mix: false
-        }
-    }
 }
 
 public struct CarPlayHomeShelf: Sendable {

@@ -19,14 +19,9 @@ final class CarPlaySelectionCompletion: @unchecked Sendable {
 enum CarPlayArtwork {
     /// A neutral square with a symbol, shown until a cover arrives (or for rows that have no cover).
     @MainActor
-    static func placeholder(symbol: String = "music.note", circular: Bool = false) -> UIImage {
+    static func placeholder(symbol: String = "music.note") -> UIImage {
         let size = CGSize(width: 128, height: 128)
-        let format = UIGraphicsImageRendererFormat()
-        format.opaque = !circular
-        return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            if circular {
-                UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).addClip()
-            }
+        return UIGraphicsImageRenderer(size: size).image { context in
             UIColor(white: 0.18, alpha: 1).setFill()
             context.fill(CGRect(origin: .zero, size: size))
             let icon = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 48))?
@@ -37,21 +32,6 @@ enum CarPlayArtwork {
                 icon.draw(in: CGRect(x: (size.width - fitted.width) / 2, y: (size.height - fitted.height) / 2,
                                      width: fitted.width, height: fitted.height))
             }
-        }
-    }
-
-    @MainActor
-    static func circular(_ image: UIImage) -> UIImage {
-        let side = max(1, min(image.size.width, image.size.height))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = image.scale
-        format.opaque = false
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
-            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: side, height: side)).addClip()
-            let scale = max(side / max(image.size.width, 1), side / max(image.size.height, 1))
-            let drawn = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-            image.draw(in: CGRect(x: (side - drawn.width) / 2, y: (side - drawn.height) / 2,
-                                  width: drawn.width, height: drawn.height))
         }
     }
 }

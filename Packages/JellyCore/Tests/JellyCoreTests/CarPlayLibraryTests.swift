@@ -134,18 +134,6 @@ import Testing
         #expect(queue.count == 4 && start == 1, "the page holds two songs but the queue is the whole album")
     }
 
-    @Test func onlyArtistRowsAreCircular() async throws {
-        let library = library("cp-circular.test")
-        let artists = try await library.page(.artists, 0, 12)
-        #expect(!artists.rows.isEmpty && artists.rows.allSatisfy { $0.isCircular })
-        let albums = try await library.page(.albums, 0, 12)
-        #expect(!albums.rows.isEmpty && albums.rows.allSatisfy { !$0.isCircular })
-        let artist = try await library.page(.artist(Artist(id: "ar1", name: "Artist 1")), 0, 12)
-        #expect(!artist.rows.isEmpty && artist.rows.allSatisfy { !$0.isCircular })
-        let album = try await library.page(.album(Album(id: "al3", title: "Album 3", artistName: "Someone")), 0, 12)
-        #expect(!album.rows.isEmpty && album.rows.allSatisfy { !$0.isCircular })
-    }
-
     @Test func aServerErrorIsReportedNotHidden() async {
         MockURLProtocol.register(host: "cp-fail.test") { request in (httpResponse(request.url, status: 500), Data()) }
         let session = UserSession(serverURL: URL(string: "https://cp-fail.test")!, serverID: "s", userID: "u", userName: "n", accessToken: "t")
@@ -223,7 +211,6 @@ import Testing
         let first = try await library.page(.playlists, 0, 6)
         let second = try await library.page(.playlists, 1, 6)
         #expect(first.rows.map(\.title) == (0..<4).map { "Playlist \($0)" } && first.pageCount == 3)
-        #expect(first.rows.allSatisfy { !$0.isCircular })
         #expect(second.rows.map(\.title) == (4..<8).map { "Playlist \($0)" } && second.hasPrevious && second.hasNext)
         #expect(recorder.recorded.count == 3)
         #expect(first.rows[0].subtitle == "3 songs" && first.rows[0].image?.itemID == "p0")
@@ -237,9 +224,7 @@ import Testing
         let first = try await library.page(list, 0, 4)
         let last = try await library.page(list, 2, 4)
         #expect(first.rows.map(\.title) == ["Play Playlist", "Shuffle"] && first.pageCount == 3)
-        #expect(first.rows.allSatisfy { !$0.isCircular })
         #expect(last.rows.map(\.title) == ["Repeated"] && last.rows[0].subtitle == "One")
-        #expect(last.rows.allSatisfy { !$0.isCircular })
         guard case .play(.tracks(let queue, let start, let shuffled)) = last.rows[0].action,
               case .play(.tracks(_, let playStart, let playShuffle)) = first.rows[0].action,
               case .play(.tracks(_, let shuffleStart, let shuffle)) = first.rows[1].action else {

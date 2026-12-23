@@ -61,46 +61,4 @@ import UIKit
         #expect(abs(displayed.width / displayed.height - original.width / original.height) < 0.15,
                 "Wide glyphs must fit inside the square without being squeezed")
     }
-
-    private func alpha(_ image: UIImage, x: Int, y: Int) throws -> UInt8 {
-        let cg = try #require(image.cgImage)
-        let width = cg.width, height = cg.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        pixels.withUnsafeMutableBytes { bytes in
-            let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
-        }
-        return pixels[(y * width + x) * 4 + 3]
-    }
-
-    @Test func circularArtworkAndPlaceholdersHaveTransparentCornersAndOpaqueCenters() throws {
-        let format = UIGraphicsImageRendererFormat()
-        format.opaque = true
-        let source = UIGraphicsImageRenderer(size: CGSize(width: 120, height: 80), format: format).image { context in
-            UIColor(red: 0.8, green: 0.2, blue: 0.2, alpha: 1).setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
-        }
-        let circular = CarPlayArtwork.circular(source)
-        let circularWidth = try #require(circular.cgImage).width
-        let circularHeight = try #require(circular.cgImage).height
-        #expect(circularWidth == circularHeight)
-        #expect(try alpha(circular, x: 0, y: 0) == 0)
-        #expect(try alpha(circular, x: circularWidth - 1, y: circularHeight - 1) == 0)
-        #expect(try alpha(circular, x: circularWidth / 2, y: circularHeight / 2) > 0)
-
-        let artist = CarPlayArtwork.placeholder(symbol: "person.fill", circular: true)
-        let artistWidth = try #require(artist.cgImage).width
-        let artistHeight = try #require(artist.cgImage).height
-        #expect(try alpha(artist, x: 0, y: 0) == 0)
-        #expect(try alpha(artist, x: artistWidth - 1, y: artistHeight - 1) == 0)
-        #expect(try alpha(artist, x: artistWidth / 2, y: artistHeight / 2) > 0)
-
-        let square = CarPlayArtwork.placeholder(circular: false)
-        let squareWidth = try #require(square.cgImage).width
-        let squareHeight = try #require(square.cgImage).height
-        #expect(try alpha(square, x: 0, y: 0) == 255)
-        #expect(try alpha(square, x: squareWidth - 1, y: squareHeight - 1) == 255)
-        #expect(try alpha(square, x: squareWidth / 2, y: squareHeight / 2) > 0)
-    }
 }

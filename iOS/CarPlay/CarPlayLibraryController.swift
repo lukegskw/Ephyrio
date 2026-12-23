@@ -350,8 +350,7 @@ final class CarPlayLibraryController {
         let opens: Bool
         switch row.action { case .open, .replace: opens = true; case .play: opens = false }
         let item = CPListItem(text: row.localizedTitle, detailText: row.localizedSubtitle,
-                              image: CarPlayArtwork.placeholder(symbol: row.symbol ?? (row.isCircular ? "person.fill" : "music.note"),
-                                                                circular: row.isCircular),
+                              image: CarPlayArtwork.placeholder(symbol: row.symbol ?? "music.note"),
                               accessoryImage: nil, accessoryType: opens ? .disclosureIndicator : .none)
         let session = presenter.session
         let lifetime = presenter.lifetime
@@ -381,7 +380,7 @@ final class CarPlayLibraryController {
                 guard let cover = await artwork(session, image, imageWidth), !Task.isCancelled,
                       let self, let presenter, let item,
                       presenter.revision == revision, self.isCurrent(session, lifetime: lifetime) else { return }
-                item.setImage(row.isCircular ? CarPlayArtwork.circular(cover) : cover)
+                item.setImage(cover)
             })
         }
         return item

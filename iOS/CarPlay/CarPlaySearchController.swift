@@ -409,9 +409,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
 
     private func item(_ row: CarPlayRow, session: UserSession, lifetime: Int, revision: Int, kind: String? = nil) -> CPListItem {
         let subtitle = [kind, row.subtitle].compactMap { $0 }.joined(separator: " · ")
-        let item = CPListItem(text: row.title, detailText: subtitle,
-                              image: CarPlayArtwork.placeholder(symbol: row.symbol ?? (row.isCircular ? "person.fill" : "music.note"),
-                                                                circular: row.isCircular))
+        let item = CPListItem(text: row.title, detailText: subtitle, image: CarPlayArtwork.placeholder())
         guard case .play(let request) = row.action else { return item }
         let selection = Selection(request: request, session: session, lifetime: lifetime, revision: revision)
         item.userInfo = selection
@@ -426,7 +424,7 @@ final class CarPlaySearchController: NSObject, CPSearchTemplateDelegate {
             artworkTasks.append(Task { [weak self, weak item, artwork, imageWidth] in
                 guard let cover = await artwork(session, image, imageWidth), !Task.isCancelled,
                       let self, let item, self.isCurrent(session, lifetime: lifetime, revision: revision) else { return }
-                item.setImage(row.isCircular ? CarPlayArtwork.circular(cover) : cover)
+                item.setImage(cover)
             })
         }
         return item

@@ -54,15 +54,13 @@ public struct CarPlayRow: Sendable {
     public let image: ImageRef?
     /// An SF Symbol for rows that have no cover (Play, Shuffle, Mix).
     public let symbol: String?
-    public let isCircular: Bool
     public let action: CarPlayRowAction
 
-    public init(title: String, subtitle: String? = nil, image: ImageRef? = nil, symbol: String? = nil, isCircular: Bool = false, action: CarPlayRowAction) {
+    public init(title: String, subtitle: String? = nil, image: ImageRef? = nil, symbol: String? = nil, action: CarPlayRowAction) {
         self.title = title
         self.subtitle = subtitle
         self.image = image
         self.symbol = symbol
-        self.isCircular = isCircular
         self.action = action
     }
 }
@@ -132,7 +130,7 @@ public struct CarPlayLibrary: Sendable {
                 return try await serverPaged(client, kind: .artists, page: page, maximumItems: maximumItems) { entry in
                     guard case .artist(let artist) = entry else { return nil }
                     return CarPlayRow(title: artist.name, subtitle: artist.albumCount.map { "\($0) album\($0 == 1 ? "" : "s")" },
-                                      image: artist.image, isCircular: true, action: .open(.artist(artist)))
+                                      image: artist.image, action: .open(.artist(artist)))
                 }
             case .albums:
                 return try await serverPaged(client, kind: .albums, page: page, maximumItems: maximumItems) { entry in
@@ -231,7 +229,7 @@ public struct CarPlayLibrary: Sendable {
         let rows = entries.compactMap { entry -> CarPlayRow? in
             switch entry {
             case .artist(let artist):
-                CarPlayRow(title: artist.name, image: artist.image, isCircular: true, action: .open(.artist(artist)))
+                CarPlayRow(title: artist.name, image: artist.image, action: .open(.artist(artist)))
             case .album(let album):
                 CarPlayRow(title: album.title, subtitle: album.artistName, image: album.image, action: .open(.album(album)))
             default: nil
