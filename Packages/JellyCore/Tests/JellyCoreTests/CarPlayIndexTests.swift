@@ -51,6 +51,8 @@ import Testing
             for page in 0..<first.pageCount {
                 let result = page == 0 ? first : try await library.page(.letter(kind, letter), page, 12)
                 #expect(result.rows.first?.title == "A–Z Index")
+                #expect(result.rows.first?.isCircular == false)
+                #expect(result.rows.dropFirst().allSatisfy { $0.isCircular == (kind == .artists) })
                 #expect(result.rows.count + (result.hasPrevious ? 1 : 0) + (result.hasNext ? 1 : 0) <= 12)
                 seen += result.rows.dropFirst().map(\.title)
             }

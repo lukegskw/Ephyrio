@@ -235,7 +235,6 @@ final class CarPlayHomeController {
         case .mixes: title = L10n.text("Made for You")
         case .randomAlbums: title = L10n.text("Explore Your Albums")
         }
-        let placeholder = Self.placeholder()
         let row: CPListImageRowItem
         if #available(iOS 26.0, *) {
             row = CPListImageRowItem(text: title, cardElements: shelf.items.map { item in
@@ -248,11 +247,16 @@ final class CarPlayHomeController {
                     elementTitle = item.title
                     elementSubtitle = nil
                 }
+                let placeholder = CarPlayArtwork.placeholder(symbol: item.isCircular ? "person.fill" : "music.note",
+                                                             circular: item.isCircular)
                 return CPListImageRowItemCardElement(image: placeholder, showsImageFullHeight: false,
                                                      title: elementTitle, subtitle: elementSubtitle, tintColor: nil)
             }, allowsMultipleLines: false)
         } else {
-            row = CPListImageRowItem(text: title, images: shelf.items.map { _ in placeholder },
+            row = CPListImageRowItem(text: title, images: shelf.items.map { item in
+                                        CarPlayArtwork.placeholder(symbol: item.isCircular ? "person.fill" : "music.note",
+                                                                   circular: item.isCircular)
+                                    },
                                     imageTitles: shelf.items.map { item in
                                         if case .mix(let artist) = item { return L10n.text("\(artist.name) Mix") }
                                         return item.title
@@ -292,13 +296,14 @@ final class CarPlayHomeController {
             artworkTasks.append(Task { [weak self, artwork, imageWidth, weak row] in
                 guard let cover = await artwork(session, image, imageWidth), !Task.isCancelled,
                       let self, isCurrent(session, lifetime: lifetime), renderGeneration == revision, let row else { return }
+                let rendered = entry.isCircular ? CarPlayArtwork.circular(cover) : cover
                 if #available(iOS 26.0, *) {
                     let elements = row.elements
-                    elements[index].image = cover
+                    elements[index].image = rendered
                     row.elements = elements
                 } else {
                     var images = row.gridImages
-                    images[index] = cover
+                    images[index] = rendered
                     row.update(images)
                 }
             })
@@ -308,15 +313,5 @@ final class CarPlayHomeController {
 
     private func isCurrent(_ expected: UserSession, lifetime: Int) -> Bool {
         active && generation == lifetime && observedSession == expected && session() == expected
-    }
-
-    private static func placeholder() -> UIImage {
-        let size = CGSize(width: 128, height: 128)
-        return UIGraphicsImageRenderer(size: size).image { context in
-            UIColor(white: 0.18, alpha: 1).setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-            UIImage(systemName: "music.note", withConfiguration: UIImage.SymbolConfiguration(pointSize: 48))?
-                .withTintColor(.white, renderingMode: .alwaysOriginal).draw(in: CGRect(x: 40, y: 32, width: 48, height: 64))
-        }
     }
 }

@@ -19,7 +19,7 @@ public enum CarPlaySearch {
                 CarPlayRow(title: $0.title, subtitle: $0.artistName, image: $0.image, action: .play(.album($0)))
             }),
             .init(title: "Artists", rows: results.artists.map {
-                CarPlayRow(title: $0.name, subtitle: "Most played songs", image: $0.image, action: .play(.artist($0)))
+                CarPlayRow(title: $0.name, subtitle: "Most played songs", image: $0.image, isCircular: true, action: .play(.artist($0)))
             }),
             .init(title: "Playlists", rows: results.playlists.map {
                 CarPlayRow(title: $0.name, subtitle: $0.trackCount.map { "\($0) song\($0 == 1 ? "" : "s")" }, image: $0.image, action: .play(.playlist($0)))

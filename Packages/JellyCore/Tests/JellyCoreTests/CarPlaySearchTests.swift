@@ -22,6 +22,10 @@ import Testing
             Issue.record("each kind must dispatch its own request"); return
         }
         #expect(track.id == "t0" && album.id == "album" && artist.id == "artist" && playlist.id == "playlist")
+        #expect(groups[2].rows.allSatisfy { $0.isCircular })
+        #expect(groups[0].rows.allSatisfy { !$0.isCircular })
+        #expect(groups[1].rows.allSatisfy { !$0.isCircular })
+        #expect(groups[3].rows.allSatisfy { !$0.isCircular })
     }
 
     @Test func limitsApplyAcrossAllSectionsAndSmallDisplaysStillOfferDifferentKinds() {

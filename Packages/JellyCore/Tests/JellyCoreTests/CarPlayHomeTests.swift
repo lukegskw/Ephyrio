@@ -60,4 +60,11 @@ import Testing
         let three = CarPlayHomeShelf.project(snapshot, maximumSections: 3, maximumRows: 20, maximumImages: 10)
         #expect(three.map(\.kind) == [.recentlyPlayed, .recentlyAdded, .favorites])
     }
+
+    @Test func onlyArtistHomeItemsAreCircular() {
+        #expect(CarPlayHomeItem.artist(artist).isCircular)
+        #expect(!CarPlayHomeItem.mix(artist).isCircular)
+        #expect(!CarPlayHomeItem.track(track).isCircular)
+        #expect(!CarPlayHomeItem.album(album).isCircular)
+    }
 }
