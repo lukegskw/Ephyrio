@@ -135,65 +135,63 @@ struct EphyrioNowPlayingWidgetView: View {
     }
 
     private var medium: some View {
-        HStack(spacing: 14) {
-            artwork(size: 92, cornerRadius: 16)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if snapshot.trackID != nil {
-                            Text(snapshot.title ?? "")
-                                .font(.headline)
-                                .foregroundStyle(WidgetStyle.text)
-                                .lineLimit(1)
-                            Text(snapshot.artist ?? "")
-                                .font(.subheadline)
-                                .foregroundStyle(WidgetStyle.muted)
-                                .lineLimit(1)
-                        } else {
-                            Text(snapshot.isSignedIn ? "Nothing playing" : "Sign in to Ephyrio")
-                                .font(.headline)
-                                .foregroundStyle(WidgetStyle.text)
-                                .lineLimit(2)
-                            Text("Ephyrio")
-                                .font(.subheadline)
-                                .foregroundStyle(WidgetStyle.muted)
-                        }
-                    }
-                    Spacer(minLength: 4)
-                    Button(intent: ToggleFavoriteIntent()) {
-                        Image(systemName: snapshot.isFavorite ? "heart.fill" : "heart")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(snapshot.isFavorite ? WidgetStyle.gold : WidgetStyle.text)
-                            .frame(width: 32, height: 32)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(snapshot.trackID == nil)
-                    .accessibilityLabel(snapshot.isFavorite ? Text("Remove from favorites") : Text("Add to favorites"))
-                }
-                Spacer(minLength: 0)
-                HStack(spacing: 16) {
-                    Spacer(minLength: 0)
-                    Button(intent: PreviousTrackIntent()) {
-                        Image(systemName: "backward.fill")
-                            .font(.system(size: 18, weight: .semibold))
+        VStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                artwork(size: 58, cornerRadius: 12)
+                VStack(alignment: .leading, spacing: 2) {
+                    if snapshot.trackID != nil {
+                        Text(snapshot.title ?? "")
+                            .font(.headline)
                             .foregroundStyle(WidgetStyle.text)
-                            .frame(width: 36, height: 36)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Previous track"))
-                    playbackButton(size: 38)
-                    Button(intent: NextTrackIntent()) {
-                        Image(systemName: "forward.fill")
-                            .font(.system(size: 18, weight: .semibold))
+                            .lineLimit(1)
+                        Text(snapshot.artist ?? "")
+                            .font(.subheadline)
+                            .foregroundStyle(WidgetStyle.muted)
+                            .lineLimit(1)
+                    } else {
+                        Text(snapshot.isSignedIn ? "Nothing playing" : "Sign in to Ephyrio")
+                            .font(.headline)
                             .foregroundStyle(WidgetStyle.text)
-                            .frame(width: 36, height: 36)
+                            .lineLimit(2)
+                        Text("Ephyrio")
+                            .font(.subheadline)
+                            .foregroundStyle(WidgetStyle.muted)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Next track"))
-                    Spacer(minLength: 0)
                 }
+                Spacer(minLength: 4)
+                Button(intent: ToggleFavoriteIntent()) {
+                    Image(systemName: snapshot.isFavorite ? "heart.fill" : "heart")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(snapshot.isFavorite ? WidgetStyle.gold : WidgetStyle.text)
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
                 .disabled(snapshot.trackID == nil)
+                .accessibilityLabel(snapshot.isFavorite ? Text("Remove from favorites") : Text("Add to favorites"))
             }
+            Spacer(minLength: 0)
+            HStack(spacing: 24) {
+                Spacer(minLength: 0)
+                Button(intent: PreviousTrackIntent()) {
+                    Image(systemName: "backward.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(WidgetStyle.text)
+                        .frame(width: 36, height: 36)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Previous track"))
+                playbackButton(size: 40)
+                Button(intent: NextTrackIntent()) {
+                    Image(systemName: "forward.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(WidgetStyle.text)
+                        .frame(width: 36, height: 36)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Next track"))
+                Spacer(minLength: 0)
+            }
+            .disabled(snapshot.trackID == nil)
         }
         .padding(16)
     }
