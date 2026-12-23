@@ -11,6 +11,7 @@ final class EphyrioAppDelegate: NSObject, UIApplicationDelegate {
         if !ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--ui-testing") }) {
             AppEnvironment.shared.chromecast.startDiscovery()
             AppEnvironment.shared.watchBridge.start()
+            AppEnvironment.shared.widgetBridge.start()
         }
         return true
     }

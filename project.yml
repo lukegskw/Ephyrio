@@ -41,11 +41,14 @@ targets:
       - sdk: CarPlay.framework
       - target: Ephyrio-watchOS
         embed: true
+      - target: Ephyrio-Widgets
+        embed: true
     info:
       path: iOS/Info.plist
       properties:
         EphyrioAppStoreID: "6835109205"
         ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
         INIntentsSupported: [INPlayMediaIntent]
         INSupportedMediaCategories: [INMediaCategoryMusic]
         NSSiriUsageDescription: Use Siri to play songs, albums, artists and playlists from your Jellyfin library.
@@ -81,6 +84,8 @@ targets:
       properties:
         com.apple.developer.carplay-audio: true
         com.apple.developer.siri: true
+        com.apple.security.application-groups:
+          - group.com.gigliodev.ephyrio
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -112,7 +117,10 @@ targets:
   Ephyrio-tvOS:
     type: application
     platform: tvOS
-    sources: [Shared, tvOS]
+    sources:
+      - path: Shared
+        excludes: [Widgets]
+      - tvOS
     dependencies:
       - package: JellyCore
     info:
@@ -139,7 +147,7 @@ targets:
     # Mac uses its own shell and the shared onboarding.
     sources:
       - path: Shared
-        excludes: [RootView.swift]
+        excludes: [RootView.swift, Widgets]
       - macOS
     dependencies:
       - package: JellyCore
@@ -169,6 +177,33 @@ targets:
           CODE_SIGN_IDENTITY: "Apple Development"
         Release:
           ENABLE_HARDENED_RUNTIME: YES
+  Ephyrio-Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared/Widgets
+      - path: Shared/Resources/Localizable.xcstrings
+    info:
+      path: Widgets/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Widgets/EphyrioWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.gigliodev.ephyrio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.ephyrio.widgets
+        PRODUCT_NAME: EphyrioWidgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS:
+          - "$(inherited)"
+          - EPHYRIO_WIDGET_EXTENSION
   EphyrioTests-macOS:
     type: bundle.unit-test
     platform: macOS

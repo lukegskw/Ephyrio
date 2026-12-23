@@ -46,6 +46,8 @@
 	<string>Ephyrio connects to your Jellyfin server, which may be on your home network.</string>
 	<key>NSSiriUsageDescription</key>
 	<string>Use Siri to play songs, albums, artists and playlists from your Jellyfin library.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

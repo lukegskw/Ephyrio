@@ -28,6 +28,7 @@ final class AppEnvironment {
     #if os(iOS)
     let chromecast: ChromecastService
     let watchBridge: WatchCompanionBridge
+    let widgetBridge: WidgetBridge
     private let routingBackend: RoutingPlaybackBackend
     #endif
 
@@ -331,6 +332,7 @@ final class AppEnvironment {
         player.stop()
         #if os(iOS)
         watchBridge.notifySessionChanged()
+        widgetBridge.notifySessionChanged()
         #endif
         notices.dismiss()
         await reporter.flush(timeout: .seconds(3))
@@ -517,6 +519,15 @@ final class AppEnvironment {
             loadArtworkData: { image in
                 guard let session = auth.session else { return nil }
                 return await ArtworkLoader(session: session, client: client).data(for: image, width: 240)
+            }
+        )
+        widgetBridge = WidgetBridge(
+            player: player,
+            isSignedIn: { auth.session != nil },
+            isSigningOut: { AppEnvironment.shared.isSigningOut },
+            loadArtwork: { image in
+                guard let session = auth.session else { return nil }
+                return await ArtworkLoader(session: session, client: client).data(for: image, width: 480)
             }
         )
         castDriver.metadataProvider = { [weak self] in
