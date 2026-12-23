@@ -45,7 +45,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             Task { @MainActor in self?.timeControlChanged() }
         })
         timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main
+            forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
         ) { @Sendable [weak self] time in
             MainActor.assumeIsolated { self?.tick(time) }
         }

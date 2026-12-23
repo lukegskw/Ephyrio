@@ -18,7 +18,7 @@ struct TVNowPlayingView: View {
     @State private var showsSleepTimer = false
     @State private var showsAmbient = false
     @FocusState private var focus: Control?
-    private enum Control: Hashable { case play, timeline, queue, ambient, lyrics, sleepTimer }
+    private enum Control: Hashable { case play, timeline, queue, lyrics, ambient, favorite, sleepTimer }
     private var player: PlayerEngine { context.player }
 
     var body: some View {
@@ -26,13 +26,16 @@ struct TVNowPlayingView: View {
             if let track = player.currentTrack {
                 ZStack {
                     TVLivingRoomBackdrop(image: track.image, wash: wash)
-                    HStack(spacing: 80) {
+                    HStack(alignment: .top, spacing: 80) {
                         ArtworkView(image: track.image, cornerRadius: 24, pixelWidth: 1200)
                             .frame(width: 480, height: 480)
                         VStack(alignment: .leading, spacing: 24) {
-                            Text(track.title).font(.largeTitle.bold()).lineLimit(2).accessibilityIdentifier("tv.player.title")
-                            Text(track.artistName).font(.title2).foregroundStyle(Theme.muted)
-                            if let album = track.album { Text(album.name).foregroundStyle(Theme.muted) }
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(track.title).font(.largeTitle.bold()).lineLimit(2).accessibilityIdentifier("tv.player.title")
+                                Text(track.artistName).font(.title2).foregroundStyle(Theme.muted).lineLimit(1)
+                                Text(track.album?.name ?? " ").foregroundStyle(Theme.muted).lineLimit(1).opacity(track.album == nil ? 0 : 1).accessibilityHidden(track.album == nil)
+                            }
+                            .frame(height: 184, alignment: .topLeading)
                             HStack(spacing: 24) {
                                 transport(L10n.text("Shuffle"), symbol: "shuffle", active: player.isShuffled) { player.setShuffle(!player.isShuffled) }
                                 transport(L10n.text("Previous"), symbol: "backward.fill") { player.previous() }
@@ -81,41 +84,66 @@ struct TVNowPlayingView: View {
                                 default: break
                                 }
                             }
-                            HStack(spacing: 30) {
-                                Button(L10n.text("Queue (\(player.queueItems.count))"), systemImage: "list.bullet") { showsQueue = true }
-                                    .jellySecondaryButton()
-                                    .focused($focus, equals: .queue).accessibilityIdentifier("tv.player.queue")
-                                Button(track.isFavorite ? L10n.text("Unfavorite") : L10n.text("Favorite"), systemImage: track.isFavorite ? "heart.fill" : "heart") {
-                                    favoritePending = true
-                                    Task {
-                                        defer { favoritePending = false }
-                                        favoriteFailed = !(await context.favorite(track.id, !track.isFavorite))
+                            VStack(alignment: .leading, spacing: 18) {
+                                HStack(spacing: 24) {
+                                    Button(L10n.text("Queue (\(player.queueItems.count))"), systemImage: "list.bullet") { showsQueue = true }
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .jellySecondaryButton()
+                                        .focused($focus, equals: .queue).accessibilityIdentifier("tv.player.queue")
+                                    Button(L10n.text("Lyrics"), systemImage: "quote.bubble") { showsLyrics = true }
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .jellySecondaryButton()
+                                        .focused($focus, equals: .lyrics)
+                                        .accessibilityIdentifier("tv.player.lyrics")
+                                    Button(L10n.text("Ambient"), systemImage: "sparkles.tv") { showsAmbient = true }
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .jellySecondaryButton()
+                                        .focused($focus, equals: .ambient)
+                                        .accessibilityIdentifier("tv.player.ambient")
+                                }
+                                HStack(spacing: 24) {
+                                    Button(track.isFavorite ? L10n.text("Unfavorite") : L10n.text("Favorite"), systemImage: track.isFavorite ? "heart.fill" : "heart") {
+                                        favoritePending = true
+                                        Task {
+                                            defer { favoritePending = false }
+                                            favoriteFailed = !(await context.favorite(track.id, !track.isFavorite))
+                                        }
                                     }
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .buttonStyle(EphyrioFocusButtonStyle(emphasis: .standard, isActive: track.isFavorite, activeForeground: Theme.gold))
+                                    .disabled(favoritePending)
+                                    .focused($focus, equals: .favorite)
+                                    Button(L10n.text("Sleep timer"), systemImage: context.sleepTimer.isActive ? "moon.zzz.fill" : "moon.zzz") {
+                                        showsSleepTimer = true
+                                    }
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .buttonStyle(EphyrioFocusButtonStyle(emphasis: .standard, isActive: context.sleepTimer.isActive, activeForeground: Theme.accent))
+                                    .focused($focus, equals: .sleepTimer)
+                                    .accessibilityValue(context.sleepTimer.isActive ? L10n.text("On") : L10n.text("Off"))
+                                    .accessibilityIdentifier("tv.player.sleepTimer")
                                 }
-                                .buttonStyle(EphyrioFocusButtonStyle(emphasis: .standard, isActive: track.isFavorite, activeForeground: Theme.gold))
-                                .disabled(favoritePending)
-                                Button(L10n.text("Lyrics"), systemImage: "quote.bubble") { showsLyrics = true }
-                                    .jellySecondaryButton()
-                                    .focused($focus, equals: .lyrics)
-                                    .accessibilityIdentifier("tv.player.lyrics")
-                                Button(L10n.text("Ambient"), systemImage: "sparkles.tv") { showsAmbient = true }
-                                    .jellySecondaryButton()
-                                    .focused($focus, equals: .ambient)
-                                    .accessibilityIdentifier("tv.player.ambient")
-                                Button(L10n.text("Sleep timer"), systemImage: context.sleepTimer.isActive ? "moon.zzz.fill" : "moon.zzz") {
-                                    showsSleepTimer = true
+                            }
+                            ZStack(alignment: .leading) {
+                                if let error = player.error {
+                                    Text(L10n.key(UserFacingError.message(error)))
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.gold)
+                                        .lineLimit(1)
+                                } else if player.isBuffering {
+                                    Text(L10n.text("Buffering…"))
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.muted)
+                                        .lineLimit(1)
                                 }
-                                .buttonStyle(EphyrioFocusButtonStyle(emphasis: .standard, isActive: context.sleepTimer.isActive, activeForeground: Theme.accent))
-                                .focused($focus, equals: .sleepTimer)
-                                .accessibilityValue(context.sleepTimer.isActive ? L10n.text("On") : L10n.text("Off"))
-                                .accessibilityIdentifier("tv.player.sleepTimer")
                             }
-                            if player.isBuffering {
-                                Text(L10n.text("Buffering…")).font(.caption).foregroundStyle(Theme.muted)
-                            }
-                            if let error = player.error { Text(L10n.key(UserFacingError.message(error))).font(.caption).foregroundStyle(Theme.gold) }
-                        }.frame(maxWidth: 950, alignment: .leading)
-                    }.padding(.horizontal, 90).padding(.vertical, 30)
+                            .frame(height: 28, alignment: .leading)
+                        }.frame(width: 950, alignment: .leading)
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center).padding(.horizontal, 90).padding(.vertical, 30)
                 }
             } else {
                 ContentUnavailableView(L10n.text("Nothing playing"), systemImage: "music.note",
@@ -457,7 +485,7 @@ private struct TVLyricsView: View {
     private func scrollTo(_ lineID: Int, proxy: ScrollViewProxy, animated: Bool) {
         let anchor = UnitPoint(x: 0.5, y: 0.30)
         if animated {
-            withAnimation(.easeInOut(duration: 0.35)) {
+            withAnimation(.easeOut(duration: 0.2)) {
                 proxy.scrollTo(lineID, anchor: anchor)
             }
         } else {
@@ -602,7 +630,7 @@ private struct TVAmbientView: View {
                             }
                         }
                         .frame(maxWidth: 920, minHeight: 68)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: activeLyricLine)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: activeLyricLine)
                     }
                     .padding(.horizontal, 80)
                     .padding(.vertical, 36)
