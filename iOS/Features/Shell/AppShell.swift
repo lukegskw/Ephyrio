@@ -199,7 +199,10 @@ struct AppShell: View {
     private var settingsContext: SettingsContext {
         SettingsContext(streaming: settings.streaming, userName: settings.userName, serverAddress: settings.serverAddress,
                         appVersion: settings.appVersion, cacheBytes: settings.cacheBytes, clearCaches: settings.clearCaches,
-                        clearRecentSearches: { search.clearRecents() }, librarySync: settings.librarySync, synchronize: settings.synchronize)
+                        clearRecentSearches: { search.clearRecents() }, librarySync: settings.librarySync, synchronize: settings.synchronize,
+                        savedSessions: settings.savedSessions, activeSession: settings.activeSession,
+                        switchAccount: settings.switchAccount, removeAccount: settings.removeAccount,
+                        auth: settings.auth, libraryFilter: settings.libraryFilter, loadLibraries: settings.loadLibraries)
     }
 
     private func beginSignOut() {

@@ -17,9 +17,14 @@ struct OnboardingView: View {
 
     init(auth: AuthService,
          addressStore: ServerAddressStore = UserDefaultsServerAddressStore(),
-         discovery: ServerDiscovery = ServerDiscovery()) {
+         discovery: ServerDiscovery = ServerDiscovery(),
+         activateOnSignIn: Bool = true,
+         onAuthenticated: (@MainActor (UserSession) -> Void)? = nil) {
         self.auth = auth
-        _model = State(initialValue: OnboardingModel(auth: auth, addressStore: addressStore, discovery: discovery))
+        _model = State(initialValue: OnboardingModel(auth: auth, addressStore: addressStore,
+                                                     discovery: discovery,
+                                                     activateOnSignIn: activateOnSignIn,
+                                                     onAuthenticated: onAuthenticated))
     }
 
     var body: some View {

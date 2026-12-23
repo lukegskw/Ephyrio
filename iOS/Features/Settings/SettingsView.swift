@@ -16,6 +16,13 @@ struct SettingsContext {
     let clearRecentSearches: @MainActor () -> Void
     var librarySync: LibrarySyncStatus? = nil
     var synchronize: (@MainActor () async -> Void)? = nil
+    var savedSessions: [UserSession] = []
+    var activeSession: UserSession? = nil
+    var switchAccount: (@MainActor (UserSession) async -> Void)? = nil
+    var removeAccount: (@MainActor (UserSession) async -> Void)? = nil
+    var auth: AuthService? = nil
+    var libraryFilter: MusicLibraryFilterModel? = nil
+    var loadLibraries: (@MainActor () async -> Void)? = nil
 }
 
 extension StreamQuality {
@@ -45,11 +52,15 @@ struct SettingsView: View {
 
     @State private var confirmsClear = false
     @State private var confirmsSignOut = false
+    @State private var showsAddAccount = false
     @State private var siriStatus = INPreferences.siriAuthorizationStatus()
     @Environment(\.openURL) private var openURL
     @State private var cacheByteCount = 0
     private var cacheText: String { Self.size(cacheByteCount) }
     @State private var cacheStatus: String?
+    private var otherSessions: [UserSession] {
+        context.savedSessions.filter { $0 != context.activeSession }
+    }
 
     var body: some View {
         NavigationStack {
@@ -58,8 +69,64 @@ struct SettingsView: View {
                 Section(L10n.text("Account")) {
                     row(L10n.text("User"), context.userName, id: "settings.user")
                     row(L10n.text("Server"), context.serverAddress, id: "settings.server")
+                    ForEach(otherSessions, id: \.self) { session in
+                        Button {
+                            Task { await context.switchAccount?(session) }
+                        } label: {
+                            LabeledContent {
+                                Image(systemName: "arrow.left.arrow.right")
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.muted)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(session.userName).foregroundStyle(Theme.text)
+                                    Text(session.serverURL.host() ?? session.serverURL.absoluteString)
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.muted)
+                                        .lineLimit(1)
+                                }
+                            }
+                        }
+                        .foregroundStyle(Theme.text)
+                        .contextMenu {
+                            Button(L10n.text("Remove account"), role: .destructive) {
+                                Task { await context.removeAccount?(session) }
+                            }
+                        }
+                        .swipeActions(edge: .trailing) {
+                            Button(L10n.text("Remove account"), role: .destructive) {
+                                Task { await context.removeAccount?(session) }
+                            }
+                        }
+                        .accessibilityIdentifier("settings.account.\(session.userName)")
+                    }
+                    if context.auth != nil, context.switchAccount != nil {
+                        Button(L10n.text("Add account")) { showsAddAccount = true }
+                            .accessibilityIdentifier("settings.addAccount")
+                    }
                 }
                 .listRowBackground(Theme.ink2)
+
+                if let libraryFilter = context.libraryFilter {
+                    Section {
+                        Picker(L10n.text("Music library"), selection: Binding(
+                            get: { libraryFilter.selectedLibraryID },
+                            set: { libraryFilter.select($0) })) {
+                            Text(L10n.text("All music libraries")).tag(String?.none)
+                            ForEach(libraryFilter.libraries) { library in
+                                Text(library.name).tag(String?.some(library.id))
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .accessibilityIdentifier("settings.musicLibrary")
+                    } header: {
+                        Text(L10n.text("Music library"))
+                    } footer: {
+                        Text(L10n.text("Show music from only one library across Home, Library and Search."))
+                    }
+                    .listRowBackground(Theme.ink2)
+                    .task { await context.loadLibraries?() }
+                }
 
                 Section {
                     qualityPicker(L10n.text("Wi-Fi"), network: .wifi, id: "settings.quality.wifi")
@@ -195,6 +262,25 @@ struct SettingsView: View {
             }
         }
         .onAppear { cacheByteCount = context.cacheBytes() }
+        .sheet(isPresented: $showsAddAccount) {
+            if let auth = context.auth {
+                NavigationStack {
+                    OnboardingView(auth: auth, activateOnSignIn: false) { newSession in
+                        showsAddAccount = false
+                        Task {
+                            await context.switchAccount?(newSession)
+                            close()
+                        }
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(L10n.text("Cancel")) { showsAddAccount = false }
+                        }
+                    }
+                }
+                .ephyrioTheme()
+            }
+        }
         .accessibilityIdentifier("settings")
     }
 

@@ -1,5 +1,11 @@
 import Foundation
+import Observation
 import JellyCore
+
+@MainActor @Observable
+final class SessionRefreshState {
+    var revision = 0
+}
 
 /// Process-wide services shared by the phone/TV/Mac UI, CarPlay, Watch bridge and remote commands.
 @MainActor
@@ -7,6 +13,7 @@ final class AppEnvironment {
     static let shared = AppEnvironment()
 
     let auth: AuthService
+    let sessionState = SessionRefreshState()
     let client: ClientInfo
     let network: NetworkMonitor
     let player: PlayerEngine
@@ -36,19 +43,24 @@ final class AppEnvironment {
     let notices = NoticeCenter()
     let librarySync = LibrarySyncStatus()
     private var repositorySession: UserSession?
+    private var repositoryScope: String?
     private var repository: LibraryRepository?
     private var syncTask: Task<Void, Never>?
 
     private var artworkSession: UserSession?
     private var artwork: ArtworkImageStore?
     private var homeSession: UserSession?
+    private var homeScope: String?
     private var home: HomeModel?
     private var librarySession: UserSession?
+    private var libraryScope: String?
     private var library: LibraryModel?
     private var searchSession: UserSession?
+    private var searchScope: String?
     private var search: SearchModel?
     private var lyricsSession: UserSession?
     private var lyrics: LyricsModel?
+    private var libraryFilters: [String: MusicLibraryFilterModel] = [:]
     private var remoteReceiverSession: UserSession?
     #if os(iOS)
     private var remoteSessionsSession: UserSession?
@@ -99,16 +111,19 @@ final class AppEnvironment {
     /// A reader of the library for this account. Every one that talks to the server is made here, so a rejected token is
     /// noticed whichever screen (phone, car, widget of the future) made the request.
     func libraryClient(for session: UserSession) -> LibraryClient {
-        let raw = LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
-        if repositorySession != session || repository == nil {
+        let scope = metadataScope(for: session)
+        let libraryID = metadataLibraryID(for: session)
+        let raw = LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler, musicLibraryID: libraryID)
+        if repositorySession != session || repository == nil || repositoryScope != scope {
             if let repository { Task { await repository.deactivate() } }
             syncTask?.cancel(); syncTask = nil
             librarySync.lastSynced = nil; librarySync.error = nil; librarySync.isSyncing = false
             repositorySession = session
-            repository = LibraryRepository(scope: AccountScope.key(session), connected: { [network] in await network.isConnected },
+            repositoryScope = scope
+            repository = LibraryRepository(scope: scope, connected: { [network] in await network.isConnected },
                 changed: { [weak self] in
                     await MainActor.run {
-                        guard let self, self.auth.session == session else { return }
+                        guard let self, self.auth.session == session, self.repositoryScope == scope else { return }
                         for kind in LibraryKind.allCases { self.library?.reloadLists(of: kind) }
                     }
                 }, issue: { [weak self] in
@@ -118,33 +133,85 @@ final class AppEnvironment {
         return raw.cached(using: repository!)
     }
 
+    func musicLibraryFilter(for session: UserSession) -> MusicLibraryFilterModel {
+        let key = AccountScope.key(session)
+        if let existing = libraryFilters[key] { return existing }
+        let model = MusicLibraryFilterModel(scope: key, store: UserDefaultsMusicLibraryFilterStore())
+        model.onSelectionChanged = { [weak self] _ in
+            Task { @MainActor [weak self] in
+                await self?.musicLibraryFilterDidChange(for: session)
+            }
+        }
+        libraryFilters[key] = model
+        return model
+    }
+
+    private func metadataLibraryID(for session: UserSession) -> String? {
+        musicLibraryFilter(for: session).selectedLibraryID.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private func metadataScope(for session: UserSession) -> String {
+        let base = AccountScope.key(session)
+        if let libraryID = metadataLibraryID(for: session) {
+            return base + ":lib:" + libraryID
+        }
+        return base
+    }
+
+    func loadMusicLibraries(for session: UserSession) async {
+        guard auth.session == session, !isSigningOut else { return }
+        let raw = LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
+        let model = musicLibraryFilter(for: session)
+        await model.load { try await raw.musicLibraries() }
+    }
+
+    private func musicLibraryFilterDidChange(for session: UserSession) async {
+        guard auth.session == session, !isSigningOut else { return }
+        await resetLibraryScopedState()
+        sessionState.revision &+= 1
+        await synchronizeLibrary(full: false)
+    }
+
+    private func resetLibraryScopedState() async {
+        syncTask?.cancel(); syncTask = nil
+        if let repository { await repository.deactivate() }
+        repository = nil; repositorySession = nil; repositoryScope = nil
+        librarySync.isSyncing = false; librarySync.lastSynced = nil; librarySync.error = nil
+        home?.invalidate(); home = nil; homeSession = nil; homeScope = nil
+        library?.invalidate(); library = nil; librarySession = nil; libraryScope = nil
+        search?.invalidate(); search = nil; searchSession = nil; searchScope = nil
+    }
+
     func synchronizeLibrary(full: Bool = false) async {
         guard let session = auth.session, !isSigningOut, network.isConnected else { return }
+        let scope = metadataScope(for: session)
+        let libraryID = metadataLibraryID(for: session)
         _ = libraryClient(for: session)
-        guard let repository else { return }
+        guard let repository, repositoryScope == scope else { return }
         if let syncTask { await syncTask.value; if !full { return } }
+        guard repositoryScope == scope else { return }
         if !full, let date = librarySync.lastSynced, Date().timeIntervalSince(date) < 300 {
             if let id = player.currentTrack?.id { await refreshFavorite(id: id, for: session) }
             return
         }
-        let raw = LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
+        let raw = LibraryClient(session: session, client: client, onUnauthorized: Self.rejectionHandler, musicLibraryID: libraryID)
         librarySync.isSyncing = true; librarySync.error = nil
         let task = Task { @MainActor [weak self] in
             do {
                 try await repository.synchronize(full: full) { kind, start, limit, since in
                     try await raw.syncPage(kind: kind, start: start, limit: limit, since: since)
                 }
-                guard let self, self.auth.session == session, !Task.isCancelled else { return }
+                guard let self, self.auth.session == session, self.repositoryScope == scope, !Task.isCancelled else { return }
                 self.librarySync.lastSynced = Date()
             } catch is CancellationError {} catch {
-                guard let self, self.auth.session == session else { return }
+                guard let self, self.auth.session == session, self.repositoryScope == scope else { return }
                 self.librarySync.error = UserFacingError.message(error)
                 self.notices.report(error, id: "library-sync") { [weak self] in await self?.synchronizeLibrary(full: true) }
             }
         }
         syncTask = task
         await task.value
-        if repositorySession == session {
+        if repositorySession == session, repositoryScope == scope {
             librarySync.isSyncing = false; syncTask = nil
             if let id = player.currentTrack?.id { await refreshFavorite(id: id, for: session) }
         }
@@ -181,18 +248,21 @@ final class AppEnvironment {
     }
 
     func homeModel(for session: UserSession) -> HomeModel {
-        if homeSession == session, let home { return home }
+        let scope = metadataScope(for: session)
+        if homeSession == session, homeScope == scope, let home { return home }
         home?.invalidate()
         let library = libraryClient(for: session)
-        let model = HomeModel(store: FileHomeSnapshotStore.standard(session: session)) { try await library.home() }
+        let model = HomeModel(store: FileHomeSnapshotStore.standard(session: session, scope: scope)) { try await library.home() }
         home = model
         homeSession = session
+        homeScope = scope
         return model
     }
 
     /// The Library tab's lists for this server and account. Each list loads its pages on demand.
     func libraryModel(for session: UserSession) -> LibraryModel {
-        if librarySession == session, let library { return library }
+        let scope = metadataScope(for: session)
+        if librarySession == session, libraryScope == scope, let library { return library }
         library?.invalidate()
         let reader = libraryClient(for: session)
         let model = LibraryModel(
@@ -200,17 +270,20 @@ final class AppEnvironment {
             loadOffset: { content, letter in try await reader.libraryOffset(content, before: letter) })
         library = model
         librarySession = session
+        libraryScope = scope
         return model
     }
 
     /// The Search tab's state for this server and account (recent searches are kept per account).
     func searchModel(for session: UserSession) -> SearchModel {
-        if searchSession == session, let search { return search }
+        let scope = metadataScope(for: session)
+        if searchSession == session, searchScope == scope, let search { return search }
         search?.invalidate()
         let reader = libraryClient(for: session)
         let model = SearchModel(store: UserDefaultsRecentSearches(session: session)) { try await reader.search($0) }
         search = model
         searchSession = session
+        searchScope = scope
         return model
     }
 
@@ -334,6 +407,63 @@ final class AppEnvironment {
         return store
     }
 
+    func switchAccount(to target: UserSession) async {
+        guard auth.session != target, !isSigningOut else { return }
+        isSigningOut = true
+        defer { isSigningOut = false }
+        #if os(iOS)
+        chromecast.disconnect()
+        #endif
+        sleepTimer.cancel()
+        remoteReceiver.stop()
+        remoteReceiverSession = nil
+        persister.flushNow()
+        player.stop()
+        await reporter.flush(timeout: .seconds(2))
+        #if os(iOS) || os(macOS)
+        await downloads.deactivate()
+        #endif
+        syncTask?.cancel(); syncTask = nil
+        if let repository { await repository.deactivate() }
+        repository = nil; repositorySession = nil; repositoryScope = nil
+        librarySync.isSyncing = false; librarySync.lastSynced = nil; librarySync.error = nil
+        home?.invalidate(); home = nil; homeSession = nil; homeScope = nil
+        library?.invalidate(); library = nil; librarySession = nil; libraryScope = nil
+        search?.invalidate(); search = nil; searchSession = nil; searchScope = nil
+        lyrics?.invalidate(); lyrics = nil; lyricsSession = nil
+        #if os(iOS)
+        remoteSessionsController?.clear()
+        remoteSessionsController = nil
+        remoteSessionsSession = nil
+        #endif
+        artwork?.clear()
+        artwork = nil
+        artworkSession = nil
+        libraryFilters.removeAll()
+        notices.dismiss()
+        auth.switchSession(to: target)
+        sessionState.revision &+= 1
+        #if os(iOS) || os(macOS)
+        await downloads.activate(target, client: client)
+        #endif
+        let store = FilePlaybackStateStore.standard()
+        if let saved = store.load(), saved.userID == AccountScope.key(target) {
+            await player.restore(saved)
+        }
+        #if os(iOS)
+        watchBridge.notifySessionChanged()
+        widgetBridge.notifySessionChanged()
+        #endif
+    }
+
+    func removeAccount(_ target: UserSession) async {
+        if auth.session == target {
+            await signOut()
+        } else {
+            await auth.removeSession(target)
+        }
+    }
+
     /// Signs out cleanly: playback stops and the server is told, and only then does the session (token) go away.
     func signOut() async { await endSession(expired: false) }
 
@@ -351,7 +481,7 @@ final class AppEnvironment {
         if expired { auth.expireSession() }
         syncTask?.cancel(); syncTask = nil
         if let repository { await repository.deactivate() }
-        repository = nil; repositorySession = nil
+        repository = nil; repositorySession = nil; repositoryScope = nil
         librarySync.isSyncing = false; librarySync.lastSynced = nil; librarySync.error = nil
         let endingSession = homeSession
         let endingLyricsSession = lyricsSession
@@ -382,18 +512,32 @@ final class AppEnvironment {
         if homeSession == endingSession {
             home = nil
             homeSession = nil
+            homeScope = nil
         }
         if searchSession == endingSession {
             search = nil
             searchSession = nil
+            searchScope = nil
         }
         if librarySession == endingSession {
             library = nil
             librarySession = nil
+            libraryScope = nil
         }
         if lyricsSession == endingLyricsSession {
             lyrics = nil
             lyricsSession = nil
+        }
+        libraryFilters.removeAll()
+        sessionState.revision &+= 1
+        if let remaining = auth.session {
+            #if os(iOS) || os(macOS)
+            await downloads.activate(remaining, client: client)
+            #endif
+            #if os(iOS)
+            watchBridge.notifySessionChanged()
+            widgetBridge.notifySessionChanged()
+            #endif
         }
     }
 

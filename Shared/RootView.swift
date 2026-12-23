@@ -19,6 +19,7 @@ struct RootView: View {
         #if DEBUG
         let _ = StartupTrace.rootBody()
         #endif
+        let sessionRevision = AppEnvironment.shared.sessionState.revision
         Group {
             if let session = auth.session {
                 #if os(iOS)
@@ -40,16 +41,24 @@ struct RootView: View {
                             cacheBytes: { AppEnvironment.shared.imageCacheBytes },
                             clearCaches: { await AppEnvironment.shared.clearCaches() },
                             clearRecentSearches: {}, librarySync: AppEnvironment.shared.librarySync,
-                            synchronize: { await AppEnvironment.shared.synchronizeLibrary(full: true) }),
+                            synchronize: { await AppEnvironment.shared.synchronizeLibrary(full: true) },
+                            savedSessions: AppEnvironment.shared.auth.sessions,
+                            activeSession: session,
+                            switchAccount: { await AppEnvironment.shared.switchAccount(to: $0) },
+                            removeAccount: { await AppEnvironment.shared.removeAccount($0) },
+                            auth: AppEnvironment.shared.auth,
+                            libraryFilter: AppEnvironment.shared.musicLibraryFilter(for: session),
+                            loadLibraries: { await AppEnvironment.shared.loadMusicLibraries(for: session) }),
                          favorite: { id, wanted in await AppEnvironment.shared.setFavorite(id: id, wanted: wanted) }, play: { request in
                     try await AppEnvironment.shared.play(request, for: session)
                 }, signOut: { await AppEnvironment.shared.signOut() },
                          downloads: AppEnvironment.shared.downloads,
                          download: { try await AppEnvironment.shared.download($0, for: session) })
+                    .id(AccountScope.key(session) + ":\(sessionRevision)")
                     .environment(\.artworkStore, AppEnvironment.shared.artworkStore(for: session))
                 #elseif os(tvOS)
                 TVAppShell(context: .live(session: session))
-                    .id(session.serverID + ":" + session.userID)
+                    .id(session.serverID + ":" + session.userID + ":\(sessionRevision)")
                     .environment(\.artworkStore, AppEnvironment.shared.artworkStore(for: session))
                 #endif
             } else {

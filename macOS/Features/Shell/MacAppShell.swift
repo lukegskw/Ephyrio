@@ -41,9 +41,10 @@ struct MacRootView: View {
         #if DEBUG
         let _ = StartupTrace.rootBody()
         #endif
+        let revision = environment.sessionState.revision
         Group {
             if let session = environment.auth.session {
-                MacAppShell(context: .live(session)).id(session.serverID + "/" + session.userID)
+                MacAppShell(context: .live(session)).id(session.serverID + "/" + session.userID + ":\(revision)")
             } else {
                 OnboardingView(auth: environment.auth)
                     .frame(minWidth: 900, minHeight: 600)

@@ -21,6 +21,13 @@ import JellyCore
     var synchronize: (@MainActor () async -> Void)? = nil
     var refreshFavorite: @MainActor (String) async -> Void = { _ in }
     var lyrics: LyricsModel = LyricsModel { _ in nil }
+    var savedSessions: [UserSession] = []
+    var activeSession: UserSession? = nil
+    var switchAccount: (@MainActor (UserSession) async -> Void)? = nil
+    var removeAccount: (@MainActor (UserSession) async -> Void)? = nil
+    var auth: AuthService? = nil
+    var libraryFilter: MusicLibraryFilterModel? = nil
+    var loadLibraries: (@MainActor () async -> Void)? = nil
 
     static func live(session: UserSession) -> TVContext {
         let environment = AppEnvironment.shared
@@ -36,7 +43,14 @@ import JellyCore
                          clearCaches: { await environment.clearCaches() }, signOut: { await environment.signOut() }, librarySync: environment.librarySync,
                          synchronize: { await environment.synchronizeLibrary(full: true) },
                          refreshFavorite: { await environment.refreshFavorite(id: $0, for: session) },
-                         lyrics: environment.lyricsModel(for: session))
+                         lyrics: environment.lyricsModel(for: session),
+                         savedSessions: environment.auth.sessions,
+                         activeSession: session,
+                         switchAccount: { await environment.switchAccount(to: $0) },
+                         removeAccount: { await environment.removeAccount($0) },
+                         auth: environment.auth,
+                         libraryFilter: environment.musicLibraryFilter(for: session),
+                         loadLibraries: { await environment.loadMusicLibraries(for: session) })
     }
 }
 
@@ -107,12 +121,24 @@ private struct TVSettingsView: View {
     @State private var confirmsClear = false
     @State private var showsQuality = false
     @State private var showsReplayGain = false
+    @State private var showsMusicLibrary = false
+    @State private var showsAddAccount = false
     @State private var status = ""
     @State private var tabAccess = TVTabAccess()
+    private var otherSessions: [UserSession] {
+        context.savedSessions.filter { $0 != context.activeSession }
+    }
 
     private var qualityTitle: String {
         let quality = context.streaming.quality(for: .wifi)
         return quality == .original ? L10n.text("Original quality") : L10n.text("\(quality.rawValue) kbps")
+    }
+
+    private func selectedLibraryName(_ filter: MusicLibraryFilterModel) -> String {
+        guard let id = filter.selectedLibraryID, let library = filter.libraries.first(where: { $0.id == id }) else {
+            return L10n.text("All music libraries")
+        }
+        return library.name
     }
 
     var body: some View {
@@ -132,6 +158,63 @@ private struct TVSettingsView: View {
                     }
                     .background(Theme.ink2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line, lineWidth: 1.5) }
+                    if !otherSessions.isEmpty {
+                        VStack(spacing: 12) {
+                            ForEach(otherSessions, id: \.self) { session in
+                                Button {
+                                    Task { await context.switchAccount?(session) }
+                                } label: {
+                                    HStack(spacing: 16) {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(session.userName)
+                                            Text(session.serverURL.host() ?? session.serverURL.absoluteString)
+                                                .font(.footnote)
+                                                .foregroundStyle(Theme.muted)
+                                        }
+                                        Spacer(minLength: 16)
+                                        Image(systemName: "arrow.left.arrow.right").opacity(0.7)
+                                    }
+                                }
+                                .jellyRowButton()
+                                .contextMenu {
+                                    Button(L10n.text("Remove account"), role: .destructive) {
+                                        Task { await context.removeAccount?(session) }
+                                    }
+                                }
+                                .accessibilityIdentifier("tv.settings.account.\(session.userName)")
+                            }
+                        }
+                    }
+                    if context.auth != nil, context.switchAccount != nil {
+                        Button {
+                            showsAddAccount = true
+                        } label: {
+                            HStack(spacing: 16) {
+                                Text(L10n.text("Add account"))
+                                Spacer(minLength: 16)
+                                Image(systemName: "plus").font(.footnote.weight(.semibold)).opacity(0.7)
+                            }
+                        }
+                        .jellyRowButton()
+                        .accessibilityIdentifier("tv.settings.addAccount")
+                    }
+                }
+
+                if let libraryFilter = context.libraryFilter {
+                    section(L10n.text("Music library")) {
+                        Button {
+                            showsMusicLibrary = true
+                        } label: {
+                            HStack(spacing: 16) {
+                                Text(L10n.text("Music library"))
+                                Spacer(minLength: 16)
+                                Text(selectedLibraryName(libraryFilter)).opacity(0.85)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.7)
+                            }
+                        }
+                        .jellyRowButton()
+                        .accessibilityIdentifier("tv.settings.musicLibrary")
+                    }
                 }
 
                 section(L10n.text("Streaming quality")) {
@@ -233,11 +316,27 @@ private struct TVSettingsView: View {
             .padding(.vertical, 48)
         }
         .background(TVTabBridge(access: tabAccess).frame(width: 0, height: 0))
+        .task { if context.libraryFilter != nil { await context.loadLibraries?() } }
         .sheet(isPresented: $showsQuality) {
             TVQualitySheet(streaming: context.streaming) { showsQuality = false }
         }
         .sheet(isPresented: $showsReplayGain) {
             TVReplayGainSheet(streaming: context.streaming) { showsReplayGain = false }
+        }
+        .sheet(isPresented: $showsMusicLibrary) {
+            if let libraryFilter = context.libraryFilter {
+                TVMusicLibrarySheet(filter: libraryFilter, loadLibraries: context.loadLibraries) { showsMusicLibrary = false }
+            }
+        }
+        .sheet(isPresented: $showsAddAccount) {
+            if let auth = context.auth {
+                OnboardingView(auth: auth, activateOnSignIn: false) { newSession in
+                    showsAddAccount = false
+                    Task { await context.switchAccount?(newSession) }
+                }
+                .onExitCommand { showsAddAccount = false }
+                .ephyrioTheme()
+            }
         }
         .confirmationDialog(L10n.text("Clear cached data?"), isPresented: $confirmsClear, titleVisibility: .visible) {
             Button(L10n.text("Clear cache"), role: .destructive) { Task { await context.clearCaches(); status = L10n.text("Cache cleared") } }
@@ -356,6 +455,53 @@ private struct TVReplayGainSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ephyrioTheme()
         .onExitCommand(perform: close)
+    }
+}
+
+private struct TVMusicLibrarySheet: View {
+    let filter: MusicLibraryFilterModel
+    let loadLibraries: (@MainActor () async -> Void)?
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 28) {
+            Text(L10n.text("Music library")).font(.title2.bold())
+            ScrollView {
+                VStack(spacing: 14) {
+                    option(title: L10n.text("All music libraries"), id: nil, identifier: "tv.settings.musicLibrary.all")
+                    ForEach(filter.libraries) { library in
+                        option(title: library.name, id: library.id, identifier: "tv.settings.musicLibrary.\(library.id)")
+                    }
+                }
+                .padding(.horizontal, 70)
+                .padding(.vertical, 16)
+            }
+            Button(L10n.text("Done"), action: close)
+                .jellySecondaryButton()
+        }
+        .padding(48)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ephyrioTheme()
+        .task { await loadLibraries?() }
+        .onExitCommand(perform: close)
+    }
+
+    private func option(title: String, id: String?, identifier: String) -> some View {
+        let selected = filter.selectedLibraryID == id
+        return Button {
+            filter.select(id)
+            close()
+        } label: {
+            HStack {
+                Text(title)
+                Spacer()
+                if selected {
+                    Image(systemName: "checkmark").fontWeight(.bold)
+                }
+            }
+        }
+        .jellyRowButton(isActive: selected)
+        .accessibilityIdentifier(identifier)
     }
 }
 
