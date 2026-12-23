@@ -13,8 +13,9 @@ struct TVNowPlayingView: View {
     @State private var favoritePending = false
     @State private var favoriteFailed = false
     @State private var showsLyrics = false
+    @State private var showsSleepTimer = false
     @FocusState private var focus: Control?
-    private enum Control: Hashable { case play, timeline, queue, lyrics }
+    private enum Control: Hashable { case play, timeline, queue, lyrics, sleepTimer }
     private var player: PlayerEngine { context.player }
 
     var body: some View {
@@ -95,6 +96,13 @@ struct TVNowPlayingView: View {
                                     .jellySecondaryButton()
                                     .focused($focus, equals: .lyrics)
                                     .accessibilityIdentifier("tv.player.lyrics")
+                                Button(L10n.text("Sleep timer"), systemImage: context.sleepTimer.isActive ? "moon.zzz.fill" : "moon.zzz") {
+                                    showsSleepTimer = true
+                                }
+                                .buttonStyle(EphyrioFocusButtonStyle(emphasis: .standard, isActive: context.sleepTimer.isActive, activeForeground: Theme.accent))
+                                .focused($focus, equals: .sleepTimer)
+                                .accessibilityValue(context.sleepTimer.isActive ? L10n.text("On") : L10n.text("Off"))
+                                .accessibilityIdentifier("tv.player.sleepTimer")
                             }
                             if player.isBuffering {
                                 Text(L10n.text("Buffering…")).font(.caption).foregroundStyle(Theme.muted)
@@ -110,6 +118,9 @@ struct TVNowPlayingView: View {
         }
         .sheet(isPresented: $showsQueue) { TVQueueView(player: player) }
         .sheet(isPresented: $showsLyrics) { TVLyricsView(player: player, lyrics: context.lyrics) }
+        .sheet(isPresented: $showsSleepTimer) {
+            TVSleepTimerSheet(sleepTimer: context.sleepTimer) { showsSleepTimer = false }
+        }
         .task(id: player.currentTrack?.id) {
             if let id = player.currentTrack?.id { await context.refreshFavorite(id) }
         }
@@ -133,6 +144,82 @@ struct TVNowPlayingView: View {
             .jellyIconButton(isActive: active)
             .accessibilityLabel(title)
             .accessibilityValue(active ? L10n.text("On") : L10n.text("Off"))
+    }
+}
+
+private extension SleepTimerPreset {
+    @MainActor var displayName: String {
+        switch self {
+        case .minutes5: L10n.text("5 minutes")
+        case .minutes15: L10n.text("15 minutes")
+        case .minutes30: L10n.text("30 minutes")
+        case .minutes45: L10n.text("45 minutes")
+        case .minutes60: L10n.text("1 hour")
+        case .endOfTrack: L10n.text("End of track")
+        }
+    }
+}
+
+private struct TVSleepTimerSheet: View {
+    let sleepTimer: SleepTimer
+    let close: () -> Void
+    @FocusState private var focusedPreset: SleepTimerPreset?
+
+    var body: some View {
+        VStack(spacing: 28) {
+            Text(L10n.text("Sleep timer")).font(.title2.bold())
+            ScrollView {
+                VStack(spacing: 14) {
+                    ForEach(SleepTimerPreset.allCases) { preset in
+                        let selected = isSelected(preset)
+                        Button {
+                            sleepTimer.start(preset)
+                            close()
+                        } label: {
+                            HStack(spacing: 16) {
+                                Image(systemName: "moon.zzz")
+                                Text(preset.displayName)
+                                Spacer()
+                                if selected {
+                                    Image(systemName: "checkmark").fontWeight(.bold)
+                                }
+                            }
+                        }
+                        .jellyRowButton(isActive: selected)
+                        .focused($focusedPreset, equals: preset)
+                        .accessibilityIdentifier("tv.sleepTimer.preset.\(preset.rawValue)")
+                    }
+                    if sleepTimer.isActive {
+                        Button(role: .destructive) {
+                            sleepTimer.cancel()
+                            close()
+                        } label: {
+                            HStack(spacing: 16) {
+                                Image(systemName: "moon.zzz.fill")
+                                Text(L10n.text("Turn off timer"))
+                                Spacer()
+                            }
+                        }
+                        .jellyRowButton()
+                        .accessibilityIdentifier("tv.sleepTimer.turnOff")
+                    }
+                }
+                .padding(.horizontal, 70)
+                .padding(.vertical, 16)
+            }
+            Button(L10n.text("Done"), action: close)
+                .jellySecondaryButton()
+        }
+        .padding(48)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ephyrioTheme()
+        .onAppear { focusedPreset = .minutes5 }
+        .onExitCommand(perform: close)
+    }
+
+    private func isSelected(_ preset: SleepTimerPreset) -> Bool {
+        if case .endOfTrack = sleepTimer.mode { return preset == .endOfTrack }
+        return false
     }
 }
 

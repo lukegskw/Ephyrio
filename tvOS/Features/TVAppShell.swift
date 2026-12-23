@@ -5,6 +5,7 @@ import JellyCore
 /// The TV consumes the same account services and one engine as every other surface.
 @MainActor struct TVContext {
     let player: PlayerEngine
+    let sleepTimer: SleepTimer
     let home: HomeModel
     let library: LibraryModel
     let search: SearchModel
@@ -23,7 +24,7 @@ import JellyCore
 
     static func live(session: UserSession) -> TVContext {
         let environment = AppEnvironment.shared
-        return TVContext(player: environment.player, home: environment.homeModel(for: session),
+        return TVContext(player: environment.player, sleepTimer: environment.sleepTimer, home: environment.homeModel(for: session),
                          library: environment.libraryModel(for: session), search: environment.searchModel(for: session),
                          details: environment.detailsProvider(for: session), streaming: environment.streaming,
                          userName: session.userName, serverName: session.serverURL.host() ?? "Jellyfin",
@@ -105,6 +106,7 @@ private struct TVSettingsView: View {
     @State private var confirmsSignOut = false
     @State private var confirmsClear = false
     @State private var showsQuality = false
+    @State private var showsReplayGain = false
     @State private var status = ""
     @State private var tabAccess = TVTabAccess()
 
@@ -165,6 +167,18 @@ private struct TVSettingsView: View {
                     Text(L10n.text("Keep playing similar songs from your library when your queue ends."))
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
+                    Button {
+                        showsReplayGain = true
+                    } label: {
+                        HStack(spacing: 16) {
+                            Text(L10n.text("Volume normalization"))
+                            Spacer(minLength: 16)
+                            Text(context.streaming.replayGain.displayName).opacity(0.85)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.7)
+                        }
+                    }
+                    .jellyRowButton()
+                    .accessibilityIdentifier("tv.settings.replayGain")
                 }
 
                 if let sync = context.librarySync, let synchronize = context.synchronize {
@@ -222,6 +236,9 @@ private struct TVSettingsView: View {
         .sheet(isPresented: $showsQuality) {
             TVQualitySheet(streaming: context.streaming) { showsQuality = false }
         }
+        .sheet(isPresented: $showsReplayGain) {
+            TVReplayGainSheet(streaming: context.streaming) { showsReplayGain = false }
+        }
         .confirmationDialog(L10n.text("Clear cached data?"), isPresented: $confirmsClear, titleVisibility: .visible) {
             Button(L10n.text("Clear cache"), role: .destructive) { Task { await context.clearCaches(); status = L10n.text("Cache cleared") } }
         }
@@ -276,6 +293,57 @@ private struct TVQualitySheet: View {
                             }
                         }
                         .jellyRowButton(isActive: selected)
+                    }
+                }
+                .padding(.horizontal, 70)
+                .padding(.vertical, 16)
+            }
+            Button(L10n.text("Done"), action: close)
+                .jellySecondaryButton()
+        }
+        .padding(48)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ephyrioTheme()
+        .onExitCommand(perform: close)
+    }
+}
+
+private extension ReplayGainMode {
+    @MainActor var displayName: String {
+        switch self {
+        case .off: L10n.text("Off")
+        case .track: L10n.text("Track")
+        case .album: L10n.text("Album")
+        }
+    }
+}
+
+private struct TVReplayGainSheet: View {
+    let streaming: StreamingSettingsModel
+    let close: () -> Void
+
+    var body: some View {
+        let current = streaming.replayGain
+        VStack(spacing: 28) {
+            Text(L10n.text("Volume normalization")).font(.title2.bold())
+            ScrollView {
+                VStack(spacing: 14) {
+                    ForEach(ReplayGainMode.allCases, id: \.self) { mode in
+                        let selected = current == mode
+                        Button {
+                            streaming.setReplayGain(mode)
+                            close()
+                        } label: {
+                            HStack {
+                                Text(mode.displayName)
+                                Spacer()
+                                if selected {
+                                    Image(systemName: "checkmark").fontWeight(.bold)
+                                }
+                            }
+                        }
+                        .jellyRowButton(isActive: selected)
+                        .accessibilityIdentifier("tv.settings.replayGain.\(mode.rawValue)")
                     }
                 }
                 .padding(.horizontal, 70)

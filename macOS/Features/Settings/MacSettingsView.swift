@@ -10,6 +10,16 @@ extension StreamQuality {
     }
 }
 
+extension ReplayGainMode {
+    @MainActor var displayName: String {
+        switch self {
+        case .off: L10n.text("Off")
+        case .track: L10n.text("Track")
+        case .album: L10n.text("Album")
+        }
+    }
+}
+
 struct MacSettingsRoot: View {
     #if DEBUG
     @State private var previewStreaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
@@ -93,6 +103,14 @@ struct MacSettingsView: View {
                 .accessibilityIdentifier("mac.settings.autoplay")
                 Text(L10n.text("Keep playing similar songs from your library when your queue ends."))
                     .font(.caption).foregroundStyle(.secondary)
+                Picker(L10n.text("Volume normalization"), selection: Binding(
+                    get: { streaming.replayGain },
+                    set: { streaming.setReplayGain($0) })) {
+                    ForEach(ReplayGainMode.allCases, id: \.self) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                .accessibilityIdentifier("mac.settings.replayGain")
             }
             if let sync = librarySync, let synchronize {
                 Section(L10n.text("Library sync")) {

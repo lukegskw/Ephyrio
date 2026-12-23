@@ -5,6 +5,7 @@ import JellyCore
 @MainActor
 struct MacLibraryContext {
     let player: PlayerEngine
+    var sleepTimer: SleepTimer
     let home: HomeModel
     let library: LibraryModel
     let search: SearchModel
@@ -28,7 +29,7 @@ struct MacLibraryContext {
 
     static func live(_ session: UserSession) -> Self {
         let env = AppEnvironment.shared
-        return Self(player: env.player, home: env.homeModel(for: session), library: env.libraryModel(for: session),
+        return Self(player: env.player, sleepTimer: env.sleepTimer, home: env.homeModel(for: session), library: env.libraryModel(for: session),
                     search: env.searchModel(for: session), details: env.detailsProvider(for: session),
                     play: { try await env.play($0, for: session) },
                     favorite: { id, wanted in

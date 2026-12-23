@@ -5,6 +5,7 @@ import JellyCore
 /// unified Devices picker (Chromecast and AirPlay) and the queue (drag to reorder, swipe to remove, tap to jump). Everything goes through the shared engine.
 struct NowPlayingView: View {
     let player: PlayerEngine
+    let sleepTimer: SleepTimer
     let lyrics: LyricsModel
     let chromecast: ChromecastService
     var isOnline: Bool = true
@@ -32,6 +33,10 @@ struct NowPlayingView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            if sleepTimer.isActive {
+                SleepTimerStatusPill(sleepTimer: sleepTimer)
+                    .padding(.top, 4)
+            }
             if let device = chromecast.connectedDevice {
                 Button { showsDevices = true } label: {
                     HStack(spacing: 6) {
@@ -233,6 +238,25 @@ struct NowPlayingView: View {
             .accessibilityValue(chromecast.connectedDevice?.name ?? L10n.text("This device"))
             .accessibilityIdentifier("nowPlaying.devices")
             Spacer()
+            Menu {
+                ForEach(SleepTimerPreset.allCases) { preset in
+                    Button(preset.displayName) { sleepTimer.start(preset) }
+                }
+                if sleepTimer.isActive {
+                    Divider()
+                    Button(L10n.text("Turn off timer"), role: .destructive) { sleepTimer.cancel() }
+                }
+            } label: {
+                Image(systemName: sleepTimer.isActive ? "moon.zzz.fill" : "moon.zzz")
+                    .font(.title3)
+                    .foregroundStyle(sleepTimer.isActive ? Theme.accent : Theme.text)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(L10n.text("Sleep timer"))
+            .accessibilityValue(sleepTimer.isActive ? L10n.text("On") : L10n.text("Off"))
+            .accessibilityIdentifier("nowPlaying.sleepTimer")
+            Spacer()
             Button { panel = panel == .queue ? .artwork : .queue } label: {
                 Image(systemName: "list.bullet").font(.title3)
                     .foregroundStyle(panel == .queue ? Theme.accent : Theme.text)
@@ -270,6 +294,50 @@ struct NowPlayingView: View {
 
     private var repeatValue: String {
         switch player.repeatMode { case .off: L10n.text("Off"); case .all: L10n.text("All"); case .one: L10n.text("One") }
+    }
+}
+
+private extension SleepTimerPreset {
+    @MainActor var displayName: String {
+        switch self {
+        case .minutes5: L10n.text("5 minutes")
+        case .minutes15: L10n.text("15 minutes")
+        case .minutes30: L10n.text("30 minutes")
+        case .minutes45: L10n.text("45 minutes")
+        case .minutes60: L10n.text("1 hour")
+        case .endOfTrack: L10n.text("End of track")
+        }
+    }
+}
+
+private struct SleepTimerStatusPill: View {
+    let sleepTimer: SleepTimer
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let status = statusText(at: context.date)
+            HStack(spacing: 6) {
+                Image(systemName: "moon.zzz.fill")
+                Text(status).monospacedDigit()
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Theme.ink2, in: Capsule())
+            .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.text("Sleep timer"))
+            .accessibilityValue(status)
+            .accessibilityIdentifier("nowPlaying.sleepTimerStatus")
+        }
+    }
+
+    private func statusText(at date: Date) -> String {
+        if let remaining = sleepTimer.remainingSeconds(at: date) {
+            return Duration.seconds(max(remaining, 0)).formatted(.time(pattern: .minuteSecond))
+        }
+        return L10n.text("End of track")
     }
 }
 

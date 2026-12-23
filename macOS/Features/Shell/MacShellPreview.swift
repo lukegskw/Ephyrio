@@ -68,9 +68,10 @@ import JellyCore
         }
         if StoreCaptureMode.isActive && StoreCaptureMode.scene == "search" { search.setQuery("Nova"); search.submit() }
         let engine = player
+        let sleepTimer = SleepTimer(engine: engine)
         let details = DetailsProvider(albumTracks: { _ in songs }, artistContent: { _ in ArtistContent(topTracks: songs, albums: albums) },
                                       playlistTracks: { _ in songs })
-        context = MacLibraryContext(player: engine, home: home, library: library, search: search,
+        context = MacLibraryContext(player: engine, sleepTimer: sleepTimer, home: home, library: library, search: search,
             details: details,
             play: { request in
                 let selected: [Track]

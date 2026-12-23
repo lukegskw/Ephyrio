@@ -7,6 +7,7 @@ import JellyCore
 @MainActor @Observable final class TVPreviewData {
     var signedIn = true
     let player: PlayerEngine
+    let sleepTimer: SleepTimer
     let home: HomeModel
     let library: LibraryModel
     let search: SearchModel
@@ -52,7 +53,9 @@ import JellyCore
             return SearchResults(tracks: tracks, albums: albums, artists: artists, playlists: playlists)
         }
         if StoreCaptureMode.isActive && StoreCaptureMode.scene == "search" { search.setQuery("Nova"); search.submit() }
-        player = PlayerEngine(backend: TVSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
+        let engine = PlayerEngine(backend: TVSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
+        player = engine
+        sleepTimer = SleepTimer(engine: engine)
         lyrics = Self.makePreviewLyrics()
         if !ProcessInfo.processInfo.arguments.contains("--tv-empty-queue") { player.play(tracks); player.pause() }
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--tv-query"),
@@ -63,7 +66,7 @@ import JellyCore
     }
 
     var context: TVContext {
-        TVContext(player: player, home: home, library: library, search: search, details: details, streaming: streaming,
+        TVContext(player: player, sleepTimer: sleepTimer, home: home, library: library, search: search, details: details, streaming: streaming,
                   userName: "TV Preview", serverName: "Local fixture", play: { [weak self] request in
             guard let self, self.signedIn, !Task.isCancelled else { throw CancellationError() }
             switch request {

@@ -10,6 +10,7 @@ final class AppEnvironment {
     let client: ClientInfo
     let network: NetworkMonitor
     let player: PlayerEngine
+    let sleepTimer: SleepTimer
     /// Keep these alive for the whole process: they publish "now playing" and answer the remote controls.
     let nowPlaying: NowPlayingService
     let remoteCommands: RemoteCommandService
@@ -326,6 +327,7 @@ final class AppEnvironment {
         library?.invalidate()
         search?.invalidate()
         lyrics?.invalidate()
+        sleepTimer.cancel()
         player.stop()
         #if os(iOS)
         watchBridge.notifySessionChanged()
@@ -415,7 +417,7 @@ final class AppEnvironment {
         #else
         let audioSession: AudioSessionController? = nil   // macOS has no audio session
         #endif
-        player = PlayerEngine(backend: backendForEngine, session: audioSession, localURL: localAudio) { track in
+        let engine = PlayerEngine(backend: backendForEngine, session: audioSession, localURL: localAudio) { track in
             guard let session = auth.session, network.isConnected else { return nil }
             let builder = StreamURLBuilder(session: session, deviceID: deviceID)
             let quality = streaming.quality(for: network.kind)
@@ -426,6 +428,10 @@ final class AppEnvironment {
             #endif
             return builder.url(forTrack: track.id, quality: quality)
         }
+        player = engine
+        engine.setReplayGainMode(streaming.replayGain)
+        streaming.onReplayGainChanged = { [engine] mode in engine.setReplayGainMode(mode) }
+        sleepTimer = SleepTimer(engine: engine)
 
         nowPlaying = NowPlayingService(
             engine: player,

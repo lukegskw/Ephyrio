@@ -27,6 +27,16 @@ extension StreamQuality {
     }
 }
 
+extension ReplayGainMode {
+    @MainActor var displayName: String {
+        switch self {
+        case .off: L10n.text("Off")
+        case .track: L10n.text("Track")
+        case .album: L10n.text("Album")
+        }
+    }
+}
+
 /// Server, account, streaming quality per connection, storage and about, with sign out.
 struct SettingsView: View {
     let context: SettingsContext
@@ -83,6 +93,15 @@ struct SettingsView: View {
                     ))
                     .tint(Theme.accent)
                     .accessibilityIdentifier("settings.autoplay")
+                    Picker(L10n.text("Volume normalization"), selection: Binding(
+                        get: { context.streaming.replayGain },
+                        set: { context.streaming.setReplayGain($0) })) {
+                        ForEach(ReplayGainMode.allCases, id: \.self) { mode in
+                            Text(mode.displayName).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("settings.replayGain")
                 } header: {
                     Text(L10n.text("Playback"))
                 } footer: {

@@ -130,6 +130,7 @@ struct MacExpandedNowPlaying: View {
             HStack {
                 Text(L10n.text("Now Playing")).font(.title2.bold())
                 Spacer()
+                MacSleepTimerMenu(sleepTimer: workspace.context.sleepTimer, identifier: "mac.nowPlaying.sleepTimer")
                 Button {
                     showsLyrics.toggle()
                 } label: {

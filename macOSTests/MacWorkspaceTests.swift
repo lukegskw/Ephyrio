@@ -311,7 +311,7 @@ private actor MacPlaylistWriteRecorder {
     let player = PlayerEngine(backend: MacTestBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
     let home = suppliedHome ?? HomeModel(store: MacTestHomeStore()) { HomeLoadResult(snapshot: HomeSnapshot()) }
     let library = LibraryModel(loadPage: { _, start, _ in LibraryPage(items: [], startIndex: start, totalCount: 0) }, loadOffset: { _, _ in 0 })
-    return MacWorkspace(context: MacLibraryContext(player: player, home: home, library: library,
+    return MacWorkspace(context: MacLibraryContext(player: player, sleepTimer: SleepTimer(engine: player), home: home, library: library,
         search: SearchModel { _ in SearchResults() },
         details: DetailsProvider(albumTracks: { _ in [] }, artistContent: { _ in ArtistContent() }, playlistTracks: { _ in [] }),
         play: play, favorite: { _, _ in true }))

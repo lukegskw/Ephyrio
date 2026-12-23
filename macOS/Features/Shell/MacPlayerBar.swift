@@ -60,6 +60,9 @@ struct MacPlayerBar: View {
                     .accessibilityLabel(L10n.text("Volume"))
                     .accessibilityValue(L10n.text("\(Int(player.volume * 100)) percent"))
                     .accessibilityIdentifier("mac.player.volume")
+                if let sleepTimer = workspace?.context.sleepTimer {
+                    MacSleepTimerMenu(sleepTimer: sleepTimer, identifier: "mac.player.sleepTimer")
+                }
                 Button { showsLyrics.toggle() } label: {
                     Image(systemName: showsLyrics ? "quote.bubble.fill" : "quote.bubble")
                         .foregroundStyle(showsLyrics ? Theme.accent : Theme.text)
@@ -77,7 +80,7 @@ struct MacPlayerBar: View {
                     .accessibilityValue(showsQueue ? L10n.text("Shown") : L10n.text("Hidden"))
                     .accessibilityIdentifier("mac.player.queue")
                     .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace?.dropIntoQueue(values, before: nil) ?? false }
-            }.frame(width: 196)
+            }.frame(width: 232)
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
         .frame(height: 112)
@@ -99,6 +102,45 @@ struct MacPlayerBar: View {
             .accessibilityValue(value ?? (active ? L10n.text("On") : L10n.text("Off")))
             .accessibilityIdentifier("mac.player.\(symbol == "shuffle" ? "shuffle" : symbol == "backward.end.fill" ? "previous" : symbol == "forward.end.fill" ? "next" : "repeat")")
             .disabled(player.currentTrack == nil)
+    }
+}
+
+extension SleepTimerPreset {
+    @MainActor var displayName: String {
+        switch self {
+        case .minutes5: L10n.text("5 minutes")
+        case .minutes15: L10n.text("15 minutes")
+        case .minutes30: L10n.text("30 minutes")
+        case .minutes45: L10n.text("45 minutes")
+        case .minutes60: L10n.text("1 hour")
+        case .endOfTrack: L10n.text("End of track")
+        }
+    }
+}
+
+struct MacSleepTimerMenu: View {
+    let sleepTimer: SleepTimer
+    let identifier: String
+
+    var body: some View {
+        Menu {
+            ForEach(SleepTimerPreset.allCases) { preset in
+                Button(preset.displayName) { sleepTimer.start(preset) }
+            }
+            if sleepTimer.isActive {
+                Divider()
+                Button(L10n.text("Turn off timer"), role: .destructive) { sleepTimer.cancel() }
+            }
+        } label: {
+            Image(systemName: sleepTimer.isActive ? "moon.zzz.fill" : "moon.zzz")
+                .foregroundStyle(sleepTimer.isActive ? Theme.accent : Theme.text)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help(L10n.text("Sleep timer"))
+        .accessibilityLabel(L10n.text("Sleep timer"))
+        .accessibilityValue(sleepTimer.isActive ? L10n.text("On") : L10n.text("Off"))
+        .accessibilityIdentifier(identifier)
     }
 }
 

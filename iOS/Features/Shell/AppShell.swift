@@ -4,6 +4,7 @@ import JellyCore
 /// The iOS navigation shell. Each tab keeps its own stack; all of them observe the same player.
 struct AppShell: View {
     let player: PlayerEngine
+    let sleepTimer: SleepTimer
     let lyrics: LyricsModel
     let chromecast: ChromecastService
     var isOnline: Bool = true
@@ -82,7 +83,7 @@ struct AppShell: View {
             let open = itemActions.open
             actions.open = { destination in showsNowPlaying = false; open(destination) }
             actions.addToPlaylist = { coverPlaylistSource = $0 }
-            return NowPlayingView(player: player, lyrics: lyrics, chromecast: chromecast, isOnline: isOnline) { showsNowPlaying = false }
+            return NowPlayingView(player: player, sleepTimer: sleepTimer, lyrics: lyrics, chromecast: chromecast, isOnline: isOnline) { showsNowPlaying = false }
                 .environment(\.dynamicTypeSize, textSize)
                 .environment(\.itemActions, actions)
                 .sheet(item: $coverPlaylistSource) { source in

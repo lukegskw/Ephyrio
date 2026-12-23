@@ -23,6 +23,7 @@ struct RootView: View {
             if let session = auth.session {
                 #if os(iOS)
                 AppShell(player: AppEnvironment.shared.player,
+                         sleepTimer: AppEnvironment.shared.sleepTimer,
                          lyrics: AppEnvironment.shared.lyricsModel(for: session),
                          chromecast: AppEnvironment.shared.chromecast,
                          isOnline: AppEnvironment.shared.network.isConnected,

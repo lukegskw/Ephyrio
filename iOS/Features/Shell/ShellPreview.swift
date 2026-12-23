@@ -5,6 +5,7 @@ import JellyCore
 /// Local, silent fixtures for previews and opt-in UI tests. Never signs in or creates AppEnvironment.
 struct ShellPreview: View {
     @State private var player: PlayerEngine
+    @State private var sleepTimer: SleepTimer
     @State private var lyrics: LyricsModel
     @State private var chromecast: ChromecastService
     @State private var autoplay: AutoplayService?
@@ -27,6 +28,7 @@ struct ShellPreview: View {
         let player = Self.player(queued: queued)
         _streaming = State(initialValue: streaming)
         _player = State(initialValue: player)
+        _sleepTimer = State(initialValue: SleepTimer(engine: player))
         _lyrics = State(initialValue: Self.previewLyrics())
         let chromecast = ChromecastService(driver: PreviewChromecastDriver())
         chromecast.startDiscovery()
@@ -60,7 +62,7 @@ struct ShellPreview: View {
         if signedOut {
             Text(L10n.text("Signed out")).ephyrioTheme()
         } else {
-            AppShell(player: player, lyrics: lyrics, chromecast: chromecast, isOnline: true, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
+            AppShell(player: player, sleepTimer: sleepTimer, lyrics: lyrics, chromecast: chromecast, isOnline: true, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
                      settings: SettingsContext(streaming: streaming, userName: "lucas", serverAddress: "https://jellyfin.example",
                                                appVersion: "1.0 (1)", cacheBytes: { cacheBytes },
                                                clearCaches: { cacheBytes = 0; lyrics.clearCache(); await home.clearAndReload() }, clearRecentSearches: {}),
