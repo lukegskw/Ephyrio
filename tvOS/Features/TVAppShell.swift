@@ -262,11 +262,20 @@ private struct TVSettingsView: View {
                     }
                     .jellyRowButton()
                     .accessibilityIdentifier("tv.settings.replayGain")
+                    Text(L10n.text("Balances loudness across songs using ReplayGain tags from your server."))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
                 }
 
                 if let sync = context.librarySync, let synchronize = context.synchronize {
                     section(L10n.text("Library sync")) {
-                        if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }
+                        if sync.isSyncing {
+                            HStack(spacing: 16) {
+                                ProgressView()
+                                Text(L10n.text("Syncing library…"))
+                                    .foregroundStyle(Theme.muted)
+                            }
+                        }
                         if let error = sync.error { Text(L10n.key(error)).foregroundStyle(Theme.gold) }
                         Button {
                             Task { await synchronize() }

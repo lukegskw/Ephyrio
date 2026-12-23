@@ -2736,6 +2736,47 @@
         }
       }
     },
+    "Balances loudness across songs using ReplayGain tags from your server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gleicht die Lautstärke zwischen Titeln anhand der ReplayGain-Tags deines Servers an."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances loudness across songs using ReplayGain tags from your server."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equilibra el volumen entre canciones usando las etiquetas ReplayGain de tu servidor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Équilibre le volume entre les morceaux à l’aide des balises ReplayGain de votre serveur."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilancia il volume tra i brani usando i tag ReplayGain del tuo server."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equilibra o volume entre músicas usando as tags ReplayGain do servidor."
+          }
+        }
+      }
+    },
     "Both http:// and https:// addresses work.": {
       "extractionState": "manual",
       "localizations": {

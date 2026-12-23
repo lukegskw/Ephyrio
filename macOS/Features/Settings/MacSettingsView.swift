@@ -169,10 +169,18 @@ struct MacSettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("mac.settings.replayGain")
+                Text(L10n.text("Balances loudness across songs using ReplayGain tags from your server."))
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if let sync = librarySync, let synchronize {
                 Section(L10n.text("Library sync")) {
-                    if sync.isSyncing { ProgressView(L10n.text("Syncing library…")) }
+                    if sync.isSyncing {
+                        HStack(spacing: 10) {
+                            ProgressView().controlSize(.small)
+                            Text(L10n.text("Syncing library…"))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     if let date = sync.lastSynced { Text(L10n.text("Last synced \(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLanguageSettings.shared.locale)))")).font(.caption) }
                     if let error = sync.error { Text(L10n.key(error)).foregroundStyle(.secondary) }
                     Button(L10n.text("Sync library now")) { Task { await synchronize() } }.disabled(sync.isSyncing)

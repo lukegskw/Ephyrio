@@ -4,6 +4,24 @@ struct AppLanguagePicker: View {
     var body: some View {
         #if os(tvOS)
         TVLanguagePicker()
+        #elseif os(iOS)
+        @Bindable var settings = AppLanguageSettings.shared
+        HStack(spacing: 12) {
+            Text(L10n.text("Language"))
+                .foregroundStyle(Theme.text)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 8)
+            Picker(L10n.text("Language"), selection: $settings.selection) {
+                ForEach(AppLanguage.allCases) { language in
+                    Text(language == .system ? L10n.text("System language") : language.nativeName)
+                        .tag(language)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .accessibilityLabel(L10n.text("Language"))
+            .accessibilityIdentifier("settings.language")
+        }
         #else
         @Bindable var settings = AppLanguageSettings.shared
         Picker(L10n.text("Language"), selection: $settings.selection) {

@@ -130,7 +130,13 @@ private struct MacDownloadsContent: View {
     private func tracksSection(available: DownloadAvailability) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.text("Tracks")).font(.title2.bold())
-            if manager.isRestoring { ProgressView(L10n.text("Restoring downloads…")) }
+            if manager.isRestoring {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text(L10n.text("Restoring downloads…"))
+                        .foregroundStyle(.secondary)
+                }
+            }
             if manager.records.isEmpty && !manager.isRestoring {
                 Text(L10n.text("Download music from a song, album, artist or playlist menu."))
                     .foregroundStyle(.secondary)

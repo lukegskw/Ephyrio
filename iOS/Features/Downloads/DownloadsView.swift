@@ -52,13 +52,21 @@ struct DownloadsView: View {
                 Toggle(L10n.text("Download using cellular"), isOn: $allowsCellular)
                     .accessibilityIdentifier("downloads.cellular")
                 if let streaming {
-                    Picker(L10n.text("Download quality"), selection: Binding(
-                        get: { streaming.downloadQuality },
-                        set: { streaming.setDownloadQuality($0) })) {
-                        ForEach(StreamQuality.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    HStack(spacing: 12) {
+                        Text(L10n.text("Download quality"))
+                            .foregroundStyle(Theme.text)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 8)
+                        Picker(L10n.text("Download quality"), selection: Binding(
+                            get: { streaming.downloadQuality },
+                            set: { streaming.setDownloadQuality($0) })) {
+                            ForEach(StreamQuality.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .accessibilityLabel(L10n.text("Download quality"))
+                        .accessibilityIdentifier("downloads.quality")
                     }
-                    .pickerStyle(.menu)
-                    .accessibilityIdentifier("downloads.quality")
                 }
                 Text(L10n.text("\(manager.storedBytes.formatted(.byteCount(style: .file).locale(AppLanguageSettings.shared.locale))) downloaded"))
                     .font(.footnote).foregroundStyle(Theme.muted)
@@ -82,7 +90,13 @@ struct DownloadsView: View {
                 }.listRowBackground(Theme.ink2)
             }
             Section(L10n.text("Tracks")) {
-                if manager.isRestoring { ProgressView(L10n.text("Restoring downloads…")) }
+                if manager.isRestoring {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text(L10n.text("Restoring downloads…"))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
                 if manager.records.isEmpty && !manager.isRestoring {
                     Text(L10n.text("Download music from a song, album, artist or playlist menu.")).foregroundStyle(Theme.muted)
                 }
