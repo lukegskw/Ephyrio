@@ -63,11 +63,21 @@ struct MacRootView: View {
                 await environment.synchronizeLibrary()
             }
             .onChange(of: environment.network.isConnected) { _, connected in
-                if connected { Task { await environment.synchronizeLibrary() } }
+                if connected {
+                    if let session = environment.auth.session {
+                        environment.ensureRemoteReceiver(for: session)
+                    }
+                    Task { await environment.synchronizeLibrary() }
+                }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { environment.persister.flushNow() }
-                else { Task { await environment.synchronizeLibrary() } }
+                else {
+                    if let session = environment.auth.session {
+                        environment.ensureRemoteReceiver(for: session)
+                    }
+                    Task { await environment.synchronizeLibrary() }
+                }
             }
     }
 }

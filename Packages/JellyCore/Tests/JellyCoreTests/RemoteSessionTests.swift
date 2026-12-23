@@ -39,6 +39,8 @@ private func eventually(_ timeout: TimeInterval = 2, _ condition: @MainActor () 
     @Test func keepAliveAndForceKeepAlive() {
         #expect(RemoteControlParser.parse(Data(#"{"MessageType":"KeepAlive"}"#.utf8)) == .keepAlive)
         #expect(RemoteControlParser.parse(Data(#"{"MessageType":"ForceKeepAlive","Data":0}"#.utf8)) == .keepAlive)
+        #expect(RemoteControlParser.parse(Data(#"{"MessageType":"ForceKeepAlive"}"#.utf8)) == .keepAlive)
+        #expect(RemoteControlParser.parse(Data(#"{"MessageType":"ForceKeepAlive","Data":60}"#.utf8)) == .forceKeepAlive(intervalSeconds: 60))
     }
 
     @Test func playCommands() throws {
@@ -104,7 +106,7 @@ private func eventually(_ timeout: TimeInterval = 2, _ condition: @MainActor () 
         #expect(payload["PlayableMediaTypes"] as? [String] == ["Audio"])
         #expect(payload["SupportsMediaControl"] as? Bool == true)
         #expect(payload["SupportsPersistentIdentifier"] as? Bool == true)
-        #expect(payload["SupportedCommands"] as? [String] == ["PlayState", "PlayNext", "PlayMediaSource"])
+        #expect(payload["SupportedCommands"] as? [String] == ["PlayState", "PlayNext", "PlayMediaSource", "Play"])
     }
 
     @Test func controllableSessionsFiltersMapsAndSorts() async throws {
@@ -150,6 +152,38 @@ private func eventually(_ timeout: TimeInterval = 2, _ condition: @MainActor () 
         #expect(sent.url?.path == "/jellyfin/Sessions")
         #expect(remoteQuery(sent.url) == ["controllableByUserId": "user-1", "activeWithinSeconds": "300"])
         #expect(sent.headers["Authorization"] == remoteClientInfo.authorizationHeader(token: "tok"))
+    }
+
+    @Test func controllableSessionsAcceptsResilientFieldVariants() async throws {
+        let body = """
+        [
+          {"Id":"sess-remote","DeviceId":"remote-device","DeviceName":"Remote Device","Client":"Ephyrio","SupportsRemoteControl":true,"PlayableMediaTypes":["Audio"]},
+          {"Id":"sess-cap","DeviceId":"cap-device","DeviceName":"Capability Device","Client":"Ephyrio","Capabilities":{"SupportsMediaControl":true,"PlayableMediaTypes":["Audio"]}},
+          {"Id":"sess-video-cap","DeviceId":"cap-video","DeviceName":"Video Cap","Client":"Ephyrio","SupportsMediaControl":true,"Capabilities":{"PlayableMediaTypes":["Video"]}},
+          {"Id":"sess-unrelated","DeviceId":"unrelated","DeviceName":"Unrelated","Client":"Other","SupportedCommands":[{"Name":"FutureCommand"}],"SupportsMediaControl":false,"PlayableMediaTypes":["Video"],"Extra":{"Nested":[1,2,3]}},
+          {"Id":"sess-unknown-enum","DeviceId":"unknown-enum","DeviceName":"Unknown Enum","Client":"Other","SupportedCommands":["FutureCommand"],"SupportsMediaControl":true,"PlayableMediaTypes":["Audio"]}
+        ]
+        """
+        MockURLProtocol.register(host: "remote-resilient.test") { request in
+            (httpResponse(request.url), Data(body.utf8))
+        }
+
+        let sessions = try await client("remote-resilient.test").controllableSessions()
+
+        #expect(sessions.map(\.id) == ["sess-cap", "sess-remote", "sess-unknown-enum"])
+    }
+
+    @Test func webSocketRequestIncludesAuthorizationAndQuery() throws {
+        let request = try #require(client("remote-ws-request.test", token: "tok+en").webSocketRequest())
+        #expect(request.url?.scheme == "wss")
+        #expect(remoteQuery(request.url) == ["api_key": "tok+en", "deviceId": "dev-1"])
+        #expect(request.value(forHTTPHeaderField: "Authorization") == remoteClientInfo.authorizationHeader(token: "tok+en"))
+
+        let unsupported = RemoteSessionClient(
+            session: UserSession(serverURL: URL(string: "ftp://nas.local/jellyfin")!, serverID: "s", userID: "u", userName: "n", accessToken: "tok"),
+            client: remoteClientInfo
+        )
+        #expect(unsupported.webSocketRequest() == nil)
     }
 
     @Test func sendPlayBuildsQueryAndOmitsOptionalValues() async throws {
@@ -308,18 +342,19 @@ private func eventually(_ timeout: TimeInterval = 2, _ condition: @MainActor () 
 private final class TestRemoteSocketTransport: RemoteSocketTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: AsyncStream<Data>.Continuation?
-    private var connectedURLs: [URL] = []
+    private var connectedRequests: [URLRequest] = []
     private var sentTexts: [String] = []
     private var disconnectCount = 0
 
-    var urls: [URL] { lock.withLock { connectedURLs } }
+    var requests: [URLRequest] { lock.withLock { connectedRequests } }
+    var urls: [URL] { lock.withLock { connectedRequests.compactMap(\.url) } }
     var sent: [String] { lock.withLock { sentTexts } }
     var disconnects: Int { lock.withLock { disconnectCount } }
 
-    func connect(url: URL) -> AsyncStream<Data> {
+    func connect(request: URLRequest) -> AsyncStream<Data> {
         AsyncStream { continuation in
             lock.withLock {
-                connectedURLs.append(url)
+                connectedRequests.append(request)
                 self.continuation = continuation
             }
         }
@@ -365,18 +400,22 @@ private final class RemoteReceiverHarness {
     let receiver: RemoteControlReceiver
     private var reported = 0
 
-    init(tracks: [String: Track]) {
+    init(
+        tracks: [String: Track],
+        keepAliveInterval: TimeInterval = 30,
+        request: URLRequest = URLRequest(url: URL(string: "wss://remote.invalid/socket")!)
+    ) {
         let backend = RemoteTestBackend()
         self.backend = backend
         let player = PlayerEngine(backend: backend) { URL(string: "https://remote.invalid/\($0.id)") }
         self.player = player
         let transport = TestRemoteSocketTransport()
         self.transport = transport
-        let receiver = RemoteControlReceiver(transport: transport, reconnectDelay: { _ in throw CancellationError() })
+        let receiver = RemoteControlReceiver(transport: transport, keepAliveInterval: keepAliveInterval, reconnectDelay: { _ in throw CancellationError() })
         self.receiver = receiver
         receiver.start(
             reportCapabilities: { [weak self] in await self?.noteReport() },
-            webSocketURL: { URL(string: "wss://remote.invalid/socket") },
+            webSocketRequest: { request },
             loadTracks: { ids in ids.compactMap { tracks[$0] } },
             player: player
         )
@@ -406,7 +445,7 @@ private final class RemoteReceiverHarness {
     @Test func playNowLoadsQueueSeeksAndPlays() async {
         let harness = RemoteReceiverHarness(tracks: catalog)
         #expect(await harness.waitUntilConnected())
-        #expect(harness.reportCount == 1)
+        #expect(await eventually { harness.reportCount == 2 })
         #expect(harness.transport.urls.first?.absoluteString == "wss://remote.invalid/socket")
 
         harness.send(#"{"MessageType":"Play","Data":{"PlayCommand":"PlayNow","ItemIds":["a","b"],"StartIndex":1,"StartPositionTicks":25000000}}"#)
@@ -474,12 +513,34 @@ private final class RemoteReceiverHarness {
     @Test func keepAliveRepliesToTheServer() async {
         let harness = RemoteReceiverHarness(tracks: catalog)
         #expect(await harness.waitUntilConnected())
+        #expect(await eventually { harness.transport.sent.count == 1 })
+        let baseline = harness.transport.sent.count
 
         harness.send(#"{"MessageType":"KeepAlive"}"#)
-        #expect(await eventually { harness.transport.sent.count == 1 })
-        harness.send(#"{"MessageType":"ForceKeepAlive","Data":0}"#)
-        #expect(await eventually { harness.transport.sent.count == 2 })
-        #expect(harness.transport.sent == [#"{"MessageType":"KeepAlive"}"#, #"{"MessageType":"KeepAlive"}"#])
+        #expect(await eventually { harness.transport.sent.count == baseline + 1 })
+        harness.send(#"{"MessageType":"ForceKeepAlive","Data":60}"#)
+        #expect(await eventually { harness.transport.sent.count == baseline + 2 && harness.reportCount == 3 })
+        #expect(harness.transport.sent.allSatisfy { $0 == #"{"MessageType":"KeepAlive"}"# })
+    }
+
+    @Test func connectSendsAuthorizationAndReportsCapabilitiesAgain() async {
+        let url = URL(string: "wss://remote.invalid/socket?api_key=tok&deviceId=dev-1")!
+        var request = URLRequest(url: url)
+        request.setValue(remoteClientInfo.authorizationHeader(token: "tok"), forHTTPHeaderField: "Authorization")
+        let harness = RemoteReceiverHarness(tracks: catalog, request: request)
+        #expect(await harness.waitUntilConnected())
+        #expect(await eventually { harness.reportCount == 2 })
+        let connected = harness.transport.requests.first
+        #expect(connected?.url == url)
+        #expect(connected?.value(forHTTPHeaderField: "Authorization") == remoteClientInfo.authorizationHeader(token: "tok"))
+    }
+
+    @Test func sendsPeriodicKeepAliveHeartbeats() async {
+        let harness = RemoteReceiverHarness(tracks: catalog, keepAliveInterval: 0.05)
+        #expect(await harness.waitUntilConnected())
+        #expect(await eventually { harness.transport.sent.count >= 3 })
+        #expect(harness.transport.sent.allSatisfy { $0 == #"{"MessageType":"KeepAlive"}"# })
+        harness.receiver.stop()
     }
 
     @Test func stopDisconnectsAndClearsConnectedState() async {

@@ -54,6 +54,7 @@ public enum RemoteControlMessage: Equatable, Sendable {
     case play(command: RemotePlayCommand, itemIDs: [String], startIndex: Int?, startPositionSeconds: TimeInterval?)
     case playstate(command: RemotePlaystateCommand, seekSeconds: TimeInterval?)
     case keepAlive
+    case forceKeepAlive(intervalSeconds: TimeInterval)
 }
 
 public enum RemoteControlParser {
@@ -94,13 +95,24 @@ public enum RemoteControlParser {
         enum CodingKeys: String, CodingKey { case data = "Data" }
     }
 
+    private struct ForceKeepAliveEnvelope: Decodable {
+        let data: Double?
+        enum CodingKeys: String, CodingKey { case data = "Data" }
+    }
+
     private static let ticksPerSecond = 10_000_000.0
 
     public static func parse(_ data: Data) -> RemoteControlMessage? {
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: data) else { return nil }
         switch header.messageType {
-        case "KeepAlive", "ForceKeepAlive":
+        case "KeepAlive":
+            return .keepAlive
+        case "ForceKeepAlive":
+            let envelope = try? decoder.decode(ForceKeepAliveEnvelope.self, from: data)
+            if let value = envelope?.data, value.isFinite, value > 0 {
+                return .forceKeepAlive(intervalSeconds: value)
+            }
             return .keepAlive
         case "Play":
             guard let envelope = try? decoder.decode(PlayEnvelope.self, from: data),

@@ -299,12 +299,22 @@ final class AppEnvironment {
 
     func startRemoteReceiver(for session: UserSession) {
         guard auth.session == session, !isSigningOut, remoteReceiverSession != session else { return }
+        activateRemoteReceiver(for: session)
+    }
+
+    func ensureRemoteReceiver(for session: UserSession) {
+        guard auth.session == session, !isSigningOut else { return }
+        guard remoteReceiverSession != session || !remoteReceiver.isConnected else { return }
+        activateRemoteReceiver(for: session)
+    }
+
+    private func activateRemoteReceiver(for session: UserSession) {
         remoteReceiverSession = session
         let remoteClient = RemoteSessionClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
         let library = libraryClient(for: session)
         remoteReceiver.start(
             reportCapabilities: { try await remoteClient.reportCapabilities() },
-            webSocketURL: { remoteClient.webSocketURL() },
+            webSocketRequest: { remoteClient.webSocketRequest() },
             loadTracks: { ids in try await library.tracks(ids: ids) },
             player: player
         )

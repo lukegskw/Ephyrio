@@ -1,5 +1,4 @@
 import Foundation
-import JellyfinAPI
 
 public struct RemoteSessionClient: Sendable {
     private let requester: AuthenticatedRequester
@@ -31,7 +30,7 @@ public struct RemoteSessionClient: Sendable {
             playableMediaTypes: ["Audio"],
             supportsMediaControl: true,
             supportsPersistentIdentifier: true,
-            supportedCommands: ["PlayState", "PlayNext", "PlayMediaSource"]
+            supportedCommands: ["PlayState", "PlayNext", "PlayMediaSource", "Play"]
         ))
         try await requester.send(requester.request(url: url, method: "POST", body: body))
     }
@@ -42,15 +41,16 @@ public struct RemoteSessionClient: Sendable {
             ("activeWithinSeconds", "300"),
         ]) else { throw LibraryError.invalidResponse }
         let data = try await requester.send(requester.request(url: url, method: "GET"))
-        guard let dtos = try? JellyfinJSON.decoder().decode([SessionInfoDto].self, from: data) else {
+        guard let dtos = try? JSONDecoder().decode([RemoteSessionDTO].self, from: data) else {
             throw LibraryError.invalidResponse
         }
         let ownDeviceID = requester.client.deviceId
         return dtos.compactMap { dto -> RemoteSession? in
             guard let id = dto.id, !id.isEmpty,
                   dto.deviceID != ownDeviceID,
-                  dto.isSupportsMediaControl == true else { return nil }
-            if let playable = dto.playableMediaTypes, !playable.isEmpty, !playable.contains(.audio) { return nil }
+                  dto.supportsRemoteControl == true || dto.supportsMediaControl == true || dto.capabilities?.supportsMediaControl == true else { return nil }
+            let playable = dto.playableMediaTypes ?? dto.capabilities?.playableMediaTypes ?? []
+            if !playable.isEmpty && !playable.contains(where: { $0.caseInsensitiveCompare("Audio") == .orderedSame }) { return nil }
             let item = dto.nowPlayingItem
             return RemoteSession(
                 id: id,
@@ -108,6 +108,13 @@ public struct RemoteSessionClient: Sendable {
         try await requester.send(requester.request(url: url, method: "POST"))
     }
 
+    public func webSocketRequest() -> URLRequest? {
+        guard let url = webSocketURL() else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue(requester.client.authorizationHeader(token: requester.session.accessToken), forHTTPHeaderField: "Authorization")
+        return request
+    }
+
     public func webSocketURL() -> URL? {
         guard var components = URLComponents(url: requester.session.serverURL, resolvingAgainstBaseURL: false) else { return nil }
         switch components.scheme?.lowercased() {
@@ -122,5 +129,58 @@ public struct RemoteSessionClient: Sendable {
         components.percentEncodedPath = basePath + "/socket"
         components.percentEncodedQuery = "api_key=\(URLEncoding.component(requester.session.accessToken))&deviceId=\(URLEncoding.component(requester.client.deviceId))"
         return components.url
+    }
+}
+
+private struct RemoteSessionDTO: Decodable {
+    struct CapabilitiesDTO: Decodable {
+        let supportsMediaControl: Bool?
+        let playableMediaTypes: [String]?
+        enum CodingKeys: String, CodingKey {
+            case supportsMediaControl = "SupportsMediaControl"
+            case playableMediaTypes = "PlayableMediaTypes"
+        }
+    }
+
+    struct NowPlayingDTO: Decodable {
+        let name: String?
+        let artists: [String]?
+        let albumArtist: String?
+        enum CodingKeys: String, CodingKey {
+            case name = "Name"
+            case artists = "Artists"
+            case albumArtist = "AlbumArtist"
+        }
+    }
+
+    struct PlayStateDTO: Decodable {
+        let isPaused: Bool?
+        enum CodingKeys: String, CodingKey { case isPaused = "IsPaused" }
+    }
+
+    let id: String?
+    let deviceID: String?
+    let deviceName: String?
+    let client: String?
+    let userName: String?
+    let supportsMediaControl: Bool?
+    let supportsRemoteControl: Bool?
+    let playableMediaTypes: [String]?
+    let capabilities: CapabilitiesDTO?
+    let nowPlayingItem: NowPlayingDTO?
+    let playState: PlayStateDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "Id"
+        case deviceID = "DeviceId"
+        case deviceName = "DeviceName"
+        case client = "Client"
+        case userName = "UserName"
+        case supportsMediaControl = "SupportsMediaControl"
+        case supportsRemoteControl = "SupportsRemoteControl"
+        case playableMediaTypes = "PlayableMediaTypes"
+        case capabilities = "Capabilities"
+        case nowPlayingItem = "NowPlayingItem"
+        case playState = "PlayState"
     }
 }

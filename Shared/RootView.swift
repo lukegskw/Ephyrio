@@ -75,7 +75,12 @@ struct RootView: View {
             await AppEnvironment.shared.synchronizeLibrary()
         }
         .onChange(of: AppEnvironment.shared.network.isConnected) { _, connected in
-            if connected { Task { await AppEnvironment.shared.synchronizeLibrary() } }
+            if connected {
+                if let session = auth.session {
+                    AppEnvironment.shared.ensureRemoteReceiver(for: session)
+                }
+                Task { await AppEnvironment.shared.synchronizeLibrary() }
+            }
         }
         .ephyrioTheme()
         .launchAnimation()
@@ -84,7 +89,12 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             // Leaving the foreground may be the last chance to save the position before the system ends the app.
             if phase != .active { AppEnvironment.shared.persister.flushNow() }
-            else { Task { await AppEnvironment.shared.synchronizeLibrary() } }
+            else {
+                if let session = auth.session {
+                    AppEnvironment.shared.ensureRemoteReceiver(for: session)
+                }
+                Task { await AppEnvironment.shared.synchronizeLibrary() }
+            }
         }
     }
 }
