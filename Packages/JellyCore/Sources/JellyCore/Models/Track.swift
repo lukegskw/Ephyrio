@@ -23,12 +23,15 @@ public struct Track: Codable, Hashable, Sendable, Identifiable {
     public let image: ImageRef?
     /// Identifies one entry of a playlist; listeners may repeat the same song with distinct entries.
     public let playlistItemID: String?
+    public let normalizationGain: Double?
+    public let albumNormalizationGain: Double?
 
     public init(id: String, title: String, artistName: String, artists: [EntityRef] = [],
                 albumArtistName: String? = nil, album: EntityRef? = nil, trackNumber: Int? = nil,
                 discNumber: Int? = nil, duration: TimeInterval = 0, year: Int? = nil, genres: [String] = [],
                 container: String? = nil, isFavorite: Bool = false, playCount: Int = 0, image: ImageRef? = nil,
-                playlistItemID: String? = nil) {
+                playlistItemID: String? = nil, normalizationGain: Double? = nil,
+                albumNormalizationGain: Double? = nil) {
         self.id = id
         self.title = title
         self.artistName = artistName
@@ -45,6 +48,8 @@ public struct Track: Codable, Hashable, Sendable, Identifiable {
         self.playCount = playCount
         self.image = image
         self.playlistItemID = playlistItemID
+        self.normalizationGain = normalizationGain
+        self.albumNormalizationGain = albumNormalizationGain
     }
 
     /// The same track with a different favorite flag (models are immutable values).
@@ -52,6 +57,7 @@ public struct Track: Codable, Hashable, Sendable, Identifiable {
         Track(id: id, title: title, artistName: artistName, artists: artists, albumArtistName: albumArtistName,
               album: album, trackNumber: trackNumber, discNumber: discNumber, duration: duration, year: year,
               genres: genres, container: container, isFavorite: value, playCount: playCount, image: image,
-              playlistItemID: playlistItemID)
+              playlistItemID: playlistItemID, normalizationGain: normalizationGain,
+              albumNormalizationGain: albumNormalizationGain)
     }
 }

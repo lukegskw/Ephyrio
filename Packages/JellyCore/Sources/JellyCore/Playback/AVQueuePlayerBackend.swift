@@ -8,9 +8,21 @@ import Foundation
 @MainActor
 public final class AVQueuePlayerBackend: PlaybackBackend {
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
+    private var userVolume: Float = 1
+    private var gainScale: Float = 1
     public var volume: Float {
-        get { player.volume }
-        set { player.volume = newValue }
+        get { userVolume }
+        set {
+            userVolume = min(max(newValue, 0), 1)
+            applyVolume()
+        }
+    }
+    public var normalizationGain: Float {
+        get { gainScale }
+        set {
+            gainScale = min(max(newValue, 0), 1)
+            applyVolume()
+        }
     }
 
     private let player = AVQueuePlayer()
@@ -97,6 +109,10 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     }
 
     // MARK: Observation
+
+    private func applyVolume() {
+        player.volume = max(0, min(1, userVolume * gainScale))
+    }
 
     private func makeItem(_ url: URL) -> AVPlayerItem {
         // Without precise duration and timing, AVPlayer estimates byte offsets linearly on FLAC and VBR MP3

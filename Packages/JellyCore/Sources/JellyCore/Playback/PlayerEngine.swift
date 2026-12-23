@@ -47,6 +47,7 @@ public final class PlayerEngine {
     public private(set) var duration: TimeInterval = 0
     /// App-local gain, kept across track changes and stops for this process.
     public private(set) var volume: Double
+    public private(set) var replayGainMode: ReplayGainMode = .off
     public private(set) var error: PlayerError?
     public private(set) var failureRevision = 0
     public private(set) var lastFailure: PlayerError?
@@ -138,6 +139,26 @@ public final class PlayerEngine {
         backend.volume = Float(volume)
     }
 
+    public func setReplayGainMode(_ mode: ReplayGainMode) {
+        replayGainMode = mode
+        applyNormalizationGain()
+    }
+
+    nonisolated public static func linearGain(for track: Track?, mode: ReplayGainMode) -> Float {
+        guard mode != .off, let track else { return 1 }
+        let gainDB: Double?
+        switch mode {
+        case .off:
+            return 1
+        case .track:
+            gainDB = track.normalizationGain ?? track.albumNormalizationGain
+        case .album:
+            gainDB = track.albumNormalizationGain ?? track.normalizationGain
+        }
+        guard let gainDB, gainDB.isFinite else { return 1 }
+        return Float(min(max(pow(10.0, gainDB / 20.0), 0.05), 1.0))
+    }
+
     public func seek(to seconds: TimeInterval) async {
         guard currentTrack != nil else { return }
         keepsRestoredPosition = false
@@ -168,6 +189,7 @@ public final class PlayerEngine {
     /// Empties the queue and goes silent. Repeat mode is kept.
     public func stop() {
         backend.stop()
+        backend.normalizationGain = 1
         session?.deactivate()
         resumeAfterInterruption = false
         playSessionID = nil
@@ -299,6 +321,7 @@ public final class PlayerEngine {
                 isPlaying = autoplay
                 isBuffering = false
                 if autoplay { session?.activate(forceReclaim: forceReclaim || !wasPlaying) }
+                applyNormalizationGain()
                 backend.load(current: url, next: preloadURL(), autoplay: autoplay)
                 return
             }
@@ -313,6 +336,10 @@ public final class PlayerEngine {
         endedNaturallyAtLastTrack = false
         backend.stop()
         session?.deactivate()
+    }
+
+    private func applyNormalizationGain() {
+        backend.normalizationGain = Self.linearGain(for: currentTrack, mode: replayGainMode)
     }
 
     private func audioURL(_ track: Track) -> URL? {
@@ -347,6 +374,7 @@ public final class PlayerEngine {
         case .advancedToNext:
             guard let next = queueState.indexAfterCurrent(automatic: true) else { return }
             queueState.jump(to: next)
+            applyNormalizationGain()
             positionEpoch += 1
             playSessionID = UUID().uuidString
             endedNaturallyAtLastTrack = false

@@ -24,24 +24,32 @@ public enum StreamQuality: Int, Codable, Sendable, CaseIterable, Equatable {
 }
 
 /// The user's quality choice for each connection type (edited in Settings, P3.9) and playback preferences.
+public enum ReplayGainMode: String, Codable, Sendable, CaseIterable, Equatable {
+    case off
+    case track
+    case album
+}
+
 public struct StreamingSettings: Codable, Sendable, Equatable {
     public var wifi: StreamQuality
     public var cellular: StreamQuality
     public var autoplay: Bool
     /// Quality used for new downloads. Existing downloaded files keep the extension they were saved with.
     public var downloadQuality: StreamQuality
+    public var replayGain: ReplayGainMode
 
     /// Full quality on Wi-Fi, a data-friendly 192 kbps on cellular, with Autoplay enabled and downloads at original quality.
     public init(wifi: StreamQuality = .original, cellular: StreamQuality = .kbps192, autoplay: Bool = true,
-                downloadQuality: StreamQuality = .original) {
+                downloadQuality: StreamQuality = .original, replayGain: ReplayGainMode = .off) {
         self.wifi = wifi
         self.cellular = cellular
         self.autoplay = autoplay
         self.downloadQuality = downloadQuality
+        self.replayGain = replayGain
     }
 
     private enum CodingKeys: String, CodingKey {
-        case wifi, cellular, autoplay, downloadQuality
+        case wifi, cellular, autoplay, downloadQuality, replayGain
     }
 
     public init(from decoder: Decoder) throws {
@@ -50,6 +58,7 @@ public struct StreamingSettings: Codable, Sendable, Equatable {
         cellular = try container.decode(StreamQuality.self, forKey: .cellular)
         autoplay = try container.decodeIfPresent(Bool.self, forKey: .autoplay) ?? true
         downloadQuality = try container.decodeIfPresent(StreamQuality.self, forKey: .downloadQuality) ?? .original
+        replayGain = try container.decodeIfPresent(ReplayGainMode.self, forKey: .replayGain) ?? .off
     }
 
     public func quality(for network: NetworkKind) -> StreamQuality {

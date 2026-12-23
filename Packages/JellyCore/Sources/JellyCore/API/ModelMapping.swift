@@ -70,7 +70,9 @@ extension Track {
             isFavorite: dto.userData?.isFavorite ?? false,
             playCount: dto.userData?.playCount ?? 0,
             image: primaryImage(of: dto) ?? albumImage,
-            playlistItemID: dto.playlistItemID.nonEmpty
+            playlistItemID: dto.playlistItemID.nonEmpty,
+            normalizationGain: dto.normalizationGain.map(Double.init),
+            albumNormalizationGain: dto.albumNormalizationGain.map(Double.init)
         )
     }
 }

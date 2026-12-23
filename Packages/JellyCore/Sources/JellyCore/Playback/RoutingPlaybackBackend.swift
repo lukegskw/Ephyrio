@@ -15,6 +15,10 @@ public final class RoutingPlaybackBackend: PlaybackBackend {
         get { active.volume }
         set { active.volume = newValue }
     }
+    public var normalizationGain: Float {
+        get { local.normalizationGain }
+        set { local.normalizationGain = newValue }
+    }
 
     public init(local: any PlaybackBackend) {
         self.local = local

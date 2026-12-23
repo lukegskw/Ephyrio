@@ -25,6 +25,7 @@ public protocol PlaybackBackend: AnyObject {
     var onEvent: (@MainActor (PlaybackEvent) -> Void)? { get set }
     /// App-local gain, independent of the device's system volume.
     var volume: Float { get set }
+    var normalizationGain: Float { get set }
 
     /// Replaces everything with `current`, plus an optional preloaded `next`.
     func load(current: URL, next: URL?, autoplay: Bool)
@@ -35,4 +36,11 @@ public protocol PlaybackBackend: AnyObject {
     func seek(to seconds: TimeInterval) async
     /// Drops everything and goes silent.
     func stop()
+}
+
+public extension PlaybackBackend {
+    var normalizationGain: Float {
+        get { 1 }
+        set {}
+    }
 }
