@@ -485,7 +485,7 @@ private struct TVLyricsView: View {
     private func scrollTo(_ lineID: Int, proxy: ScrollViewProxy, animated: Bool) {
         let anchor = UnitPoint(x: 0.5, y: 0.30)
         if animated {
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(.easeInOut(duration: 0.35)) {
                 proxy.scrollTo(lineID, anchor: anchor)
             }
         } else {
@@ -529,6 +529,7 @@ private struct TVLyricLineButtonStyle: ButtonStyle {
                 )
                 .scaleEffect(isFocused ? 1.02 : 1.0, anchor: .leading)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isFocused)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: isActive)
         }
     }
 }
@@ -630,7 +631,7 @@ private struct TVAmbientView: View {
                             }
                         }
                         .frame(maxWidth: 920, minHeight: 68)
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: activeLyricLine)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: activeLyricLine)
                     }
                     .padding(.horizontal, 80)
                     .padding(.vertical, 36)
