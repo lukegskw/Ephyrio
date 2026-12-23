@@ -27,6 +27,7 @@ struct RootView: View {
                          lyrics: AppEnvironment.shared.lyricsModel(for: session),
                          chromecast: AppEnvironment.shared.chromecast,
                          isOnline: AppEnvironment.shared.network.isConnected,
+                         remoteSessions: AppEnvironment.shared.remoteSessionController(for: session),
                          home: AppEnvironment.shared.homeModel(for: session),
                          library: AppEnvironment.shared.libraryModel(for: session),
                          search: AppEnvironment.shared.searchModel(for: session),
@@ -59,6 +60,9 @@ struct RootView: View {
             #if os(iOS)
             await AppEnvironment.shared.prepareDownloads()
             #endif
+            if let session = auth.session {
+                AppEnvironment.shared.startRemoteReceiver(for: session)
+            }
             await AppEnvironment.shared.synchronizeLibrary()
         }
         .onChange(of: AppEnvironment.shared.network.isConnected) { _, connected in

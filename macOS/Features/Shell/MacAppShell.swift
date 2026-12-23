@@ -56,6 +56,9 @@ struct MacRootView: View {
             .reviewPrompt(player: environment.player, isSignedIn: environment.auth.session != nil)
             .task(id: environment.auth.session) {
                 await environment.prepareDownloads()
+                if let session = environment.auth.session {
+                    environment.startRemoteReceiver(for: session)
+                }
                 await environment.synchronizeLibrary()
             }
             .onChange(of: environment.network.isConnected) { _, connected in

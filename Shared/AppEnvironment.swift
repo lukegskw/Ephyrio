@@ -14,6 +14,7 @@ final class AppEnvironment {
     /// Keep these alive for the whole process: they publish "now playing" and answer the remote controls.
     let nowPlaying: NowPlayingService
     let remoteCommands: RemoteCommandService
+    let remoteReceiver = RemoteControlReceiver()
     /// Tells the server what is playing (dashboard session, play counts).
     let reporter: PlaybackReporter
     /// Remembers the queue and position between launches; `RootView` flushes it when the app leaves the foreground.
@@ -48,6 +49,11 @@ final class AppEnvironment {
     private var search: SearchModel?
     private var lyricsSession: UserSession?
     private var lyrics: LyricsModel?
+    private var remoteReceiverSession: UserSession?
+    #if os(iOS)
+    private var remoteSessionsSession: UserSession?
+    private var remoteSessionsController: RemoteSessionController?
+    #endif
     private(set) var isSigningOut = false
     private var playbackRequestGeneration = 0
     private var favoriteWrites: [String: Int] = [:]
@@ -218,6 +224,31 @@ final class AppEnvironment {
         return model
     }
 
+    func startRemoteReceiver(for session: UserSession) {
+        guard auth.session == session, !isSigningOut, remoteReceiverSession != session else { return }
+        remoteReceiverSession = session
+        let remoteClient = RemoteSessionClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
+        let library = libraryClient(for: session)
+        remoteReceiver.start(
+            reportCapabilities: { try await remoteClient.reportCapabilities() },
+            webSocketURL: { remoteClient.webSocketURL() },
+            loadTracks: { ids in try await library.tracks(ids: ids) },
+            player: player
+        )
+    }
+
+    #if os(iOS)
+    func remoteSessionController(for session: UserSession) -> RemoteSessionController {
+        if remoteSessionsSession == session, let remoteSessionsController { return remoteSessionsController }
+        remoteSessionsController?.clear()
+        let remoteClient = RemoteSessionClient(session: session, client: client, onUnauthorized: Self.rejectionHandler)
+        let controller = RemoteSessionController.live(client: remoteClient)
+        remoteSessionsController = controller
+        remoteSessionsSession = session
+        return controller
+    }
+    #endif
+
     /// Favorites or unfavorites an item (song, album, artist) for the signed-in account. The queue changes only once the
     /// server accepted it. Returns whether it did.
     func setFavorite(id: String, wanted: Bool) async -> Bool {
@@ -329,6 +360,13 @@ final class AppEnvironment {
         search?.invalidate()
         lyrics?.invalidate()
         sleepTimer.cancel()
+        remoteReceiver.stop()
+        remoteReceiverSession = nil
+        #if os(iOS)
+        remoteSessionsController?.clear()
+        remoteSessionsController = nil
+        remoteSessionsSession = nil
+        #endif
         player.stop()
         #if os(iOS)
         watchBridge.notifySessionChanged()

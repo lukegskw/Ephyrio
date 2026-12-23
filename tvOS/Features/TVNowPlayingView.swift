@@ -3,6 +3,8 @@ import JellyCore
 
 struct TVNowPlayingView: View {
     let context: TVContext
+    @Environment(\.artworkStore) private var store
+    @State private var wash: Color?
     @State private var showsQueue: Bool = {
         #if DEBUG
         return StoreCaptureMode.isActive && StoreCaptureMode.scene == "queue"
@@ -14,16 +16,16 @@ struct TVNowPlayingView: View {
     @State private var favoriteFailed = false
     @State private var showsLyrics = false
     @State private var showsSleepTimer = false
+    @State private var showsAmbient = false
     @FocusState private var focus: Control?
-    private enum Control: Hashable { case play, timeline, queue, lyrics, sleepTimer }
+    private enum Control: Hashable { case play, timeline, queue, ambient, lyrics, sleepTimer }
     private var player: PlayerEngine { context.player }
 
     var body: some View {
         Group {
             if let track = player.currentTrack {
                 ZStack {
-                    ArtworkView(image: track.image, cornerRadius: 0).blur(radius: 65).opacity(0.22)
-                        .ignoresSafeArea().accessibilityHidden(true)
+                    TVLivingRoomBackdrop(image: track.image, wash: wash)
                     HStack(spacing: 80) {
                         ArtworkView(image: track.image, cornerRadius: 24, pixelWidth: 1200)
                             .frame(width: 480, height: 480)
@@ -96,6 +98,10 @@ struct TVNowPlayingView: View {
                                     .jellySecondaryButton()
                                     .focused($focus, equals: .lyrics)
                                     .accessibilityIdentifier("tv.player.lyrics")
+                                Button(L10n.text("Ambient"), systemImage: "sparkles.tv") { showsAmbient = true }
+                                    .jellySecondaryButton()
+                                    .focused($focus, equals: .ambient)
+                                    .accessibilityIdentifier("tv.player.ambient")
                                 Button(L10n.text("Sleep timer"), systemImage: context.sleepTimer.isActive ? "moon.zzz.fill" : "moon.zzz") {
                                     showsSleepTimer = true
                                 }
@@ -120,6 +126,14 @@ struct TVNowPlayingView: View {
         .sheet(isPresented: $showsLyrics) { TVLyricsView(player: player, lyrics: context.lyrics) }
         .sheet(isPresented: $showsSleepTimer) {
             TVSleepTimerSheet(sleepTimer: context.sleepTimer) { showsSleepTimer = false }
+        }
+        .fullScreenCover(isPresented: $showsAmbient) {
+            TVAmbientView(context: context)
+        }
+        .task(id: player.currentTrack?.image) {
+            wash = nil
+            guard let image = player.currentTrack?.image, let store else { return }
+            wash = await store.washColor(for: image, width: 600).map(\.color)
         }
         .task(id: player.currentTrack?.id) {
             if let id = player.currentTrack?.id { await context.refreshFavorite(id) }
@@ -270,18 +284,16 @@ private struct TVLyricsView: View {
     let lyrics: LyricsModel
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.artworkStore) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focusedLine: Int?
+    @State private var wash: Color?
+    @State private var userBrowsingUntil: Date = .distantPast
+    @State private var lastAutoScrolledID: Int?
 
     var body: some View {
         ZStack {
-            if let track = player.currentTrack {
-                ArtworkView(image: track.image, cornerRadius: 0)
-                    .blur(radius: 75)
-                    .opacity(0.20)
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
-            }
+            TVLivingRoomBackdrop(image: player.currentTrack?.image, wash: wash)
             HStack(alignment: .top, spacing: 64) {
                 sidebar
                 lyricsContent
@@ -289,10 +301,19 @@ private struct TVLyricsView: View {
             .padding(.horizontal, 80)
             .padding(.vertical, 56)
         }
+        .task(id: player.currentTrack?.image) {
+            wash = nil
+            guard let image = player.currentTrack?.image, let store else { return }
+            wash = await store.washColor(for: image, width: 600).map(\.color)
+        }
         .task(id: player.currentTrack?.id) {
             if let id = player.currentTrack?.id {
                 lyrics.load(for: id)
             }
+        }
+        .onChange(of: focusedLine) { _, line in
+            guard let line, line != lastAutoScrolledID else { return }
+            userBrowsingUntil = Date().addingTimeInterval(4)
         }
         .ephyrioTheme()
         .onExitCommand { dismiss() }
@@ -382,7 +403,7 @@ private struct TVLyricsView: View {
                             }
                         } label: {
                             Text(line.text)
-                                .font(.title2.bold())
+                                .font(lyricFont(isActive: isActive))
                                 .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -401,10 +422,12 @@ private struct TVLyricsView: View {
             .onAppear {
                 if let target = activeIndex {
                     scrollTo(target, proxy: proxy, animated: false)
+                    lastAutoScrolledID = target
                 }
             }
             .onChange(of: activeIndex) { _, target in
-                guard focusedLine == nil, let target else { return }
+                guard let target, Date() >= userBrowsingUntil else { return }
+                lastAutoScrolledID = target
                 scrollTo(target, proxy: proxy, animated: !reduceMotion)
             }
         }
@@ -442,6 +465,11 @@ private struct TVLyricsView: View {
         }
     }
 
+    private func lyricFont(isActive: Bool) -> Font {
+        if isActive { return .title.bold() }
+        return .title2.weight(.semibold)
+    }
+
     private func clock(_ seconds: TimeInterval) -> String {
         let value = seconds.isFinite ? Int(max(seconds, 0)) : 0
         return String(format: "%d:%02d", value / 60, value % 60)
@@ -466,7 +494,7 @@ private struct TVLyricLineButtonStyle: ButtonStyle {
             configuration.label
                 .padding(.horizontal, 24)
                 .padding(.vertical, 16)
-                .foregroundStyle(isFocused ? Theme.onAccent : (isActive ? Theme.text : Theme.text.opacity(0.45)))
+                .foregroundStyle(isFocused ? Theme.onAccent : (isActive ? Theme.text : Theme.text.opacity(0.72)))
                 .background(
                     isFocused ? Theme.accent : (isActive ? Theme.ink3 : Color.clear),
                     in: RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -474,5 +502,184 @@ private struct TVLyricLineButtonStyle: ButtonStyle {
                 .scaleEffect(isFocused ? 1.02 : 1.0, anchor: .leading)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isFocused)
         }
+    }
+}
+
+private struct TVLivingRoomBackdrop: View {
+    let image: ImageRef?
+    let wash: Color?
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: (wash ?? Theme.brandTint).opacity(0.74), location: 0.0),
+                    .init(color: (wash ?? Theme.brandTint).opacity(0.38), location: 0.42),
+                    .init(color: Theme.ink, location: 1.0)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            if let image {
+                ArtworkView(image: image, cornerRadius: 0)
+                    .blur(radius: 78)
+                    .opacity(0.22)
+                    .scaleEffect(1.08)
+            }
+            RadialGradient(
+                colors: [(wash ?? Theme.accent).opacity(0.30), .clear],
+                center: .topTrailing,
+                startRadius: 24,
+                endRadius: 920
+            )
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+private struct TVAmbientView: View {
+    let context: TVContext
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.artworkStore) private var store
+    @State private var wash: Color?
+    @State private var breathes = false
+    @FocusState private var isFocused: Bool
+
+    private var player: PlayerEngine { context.player }
+
+    var body: some View {
+        Group {
+            if let track = player.currentTrack {
+                ZStack {
+                    ambientBackground(track: track)
+                    VStack(spacing: 18) {
+                        ArtworkView(image: track.image, cornerRadius: 28, pixelWidth: 1200)
+                            .frame(width: 520, height: 520)
+                            .shadow(color: .black.opacity(0.55), radius: 42, y: 22)
+                        VStack(spacing: 4) {
+                            Text(track.title)
+                                .font(.title.bold())
+                                .lineLimit(1)
+                                .accessibilityIdentifier("tv.ambient.title")
+                            Text(track.artistName)
+                                .font(.title3)
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(1)
+                            if let album = track.album {
+                                Text(album.name)
+                                    .font(.body)
+                                    .foregroundStyle(Theme.muted)
+                                    .lineLimit(1)
+                            }
+                        }
+                        VStack(spacing: 8) {
+                            ProgressView(value: progress)
+                                .progressViewStyle(.linear)
+                                .tint(Theme.accent)
+                                .frame(maxWidth: 700)
+                            HStack {
+                                Text(clock(player.elapsed))
+                                Spacer()
+                                Text("−" + clock(max(player.duration - player.elapsed, 0)))
+                            }
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(Theme.muted)
+                            .frame(maxWidth: 700)
+                        }
+                        ZStack {
+                            if let line = activeLyricLine {
+                                Text(line)
+                                    .font(.title2.weight(.semibold))
+                                    .foregroundStyle(Theme.text)
+                                    .multilineTextAlignment(.center)
+                                    .lineLimit(2)
+                                    .contentTransition(.opacity)
+                                    .transition(.opacity)
+                                    .accessibilityIdentifier("tv.ambient.lyric")
+                            }
+                        }
+                        .frame(maxWidth: 920, minHeight: 68)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: activeLyricLine)
+                    }
+                    .padding(.horizontal, 80)
+                    .padding(.vertical, 36)
+                }
+            } else {
+                ContentUnavailableView(
+                    L10n.text("Nothing playing"),
+                    systemImage: "music.note",
+                    description: Text(L10n.text("Choose music from Home, Library or Search."))
+                )
+            }
+        }
+        .task(id: player.currentTrack?.image) {
+            wash = nil
+            guard let image = player.currentTrack?.image, let store else { return }
+            wash = await store.washColor(for: image, width: 600).map(\.color)
+        }
+        .task(id: player.currentTrack?.id) {
+            if let id = player.currentTrack?.id {
+                context.lyrics.load(for: id)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .focusable()
+        .focused($isFocused)
+        .onAppear { isFocused = true }
+        .onPlayPauseCommand { player.togglePlayPause() }
+        .onMoveCommand { direction in
+            switch direction {
+            case .left:
+                player.previous()
+            case .right:
+                player.next()
+            default:
+                break
+            }
+        }
+        .onExitCommand { dismiss() }
+        .ephyrioTheme()
+    }
+
+    @ViewBuilder
+    private func ambientBackground(track: Track) -> some View {
+        ZStack {
+            TVLivingRoomBackdrop(image: track.image, wash: wash)
+            Circle()
+                .fill((wash ?? Theme.accent).opacity(0.24))
+                .frame(width: 980, height: 980)
+                .blur(radius: 140)
+                .scaleEffect(reduceMotion ? 1 : (breathes ? 1.12 : 0.92))
+                .offset(x: 280, y: -180)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 6).repeatForever(autoreverses: true), value: breathes)
+        }
+        .ignoresSafeArea()
+        .onAppear {
+            guard !reduceMotion else { return }
+            breathes = true
+        }
+        .onChange(of: reduceMotion) { _, reduced in
+            breathes = !reduced
+        }
+    }
+
+    private var progress: Double {
+        guard player.duration.isFinite, player.duration > 0 else { return 0 }
+        return min(max(player.elapsed / player.duration, 0), 1)
+    }
+
+    private var activeLyricLine: String? {
+        guard let lyrics = context.lyrics.state.lyrics, lyrics.isSynced,
+              let index = lyrics.activeLineIndex(at: player.elapsed),
+              lyrics.lines.indices.contains(index) else { return nil }
+        return lyrics.lines[index].text
+    }
+
+    private func clock(_ seconds: TimeInterval) -> String {
+        let value = seconds.isFinite ? Int(max(seconds, 0)) : 0
+        return String(format: "%d:%02d", value / 60, value % 60)
     }
 }

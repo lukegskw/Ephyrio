@@ -8,6 +8,7 @@ struct AppShell: View {
     let lyrics: LyricsModel
     let chromecast: ChromecastService
     var isOnline: Bool = true
+    var remoteSessions: RemoteSessionController? = nil
     let home: HomeModel
     let library: LibraryModel
     let search: SearchModel
@@ -83,7 +84,7 @@ struct AppShell: View {
             let open = itemActions.open
             actions.open = { destination in showsNowPlaying = false; open(destination) }
             actions.addToPlaylist = { coverPlaylistSource = $0 }
-            return NowPlayingView(player: player, sleepTimer: sleepTimer, lyrics: lyrics, chromecast: chromecast, isOnline: isOnline) { showsNowPlaying = false }
+            return NowPlayingView(player: player, sleepTimer: sleepTimer, lyrics: lyrics, chromecast: chromecast, isOnline: isOnline, remoteSessions: remoteSessions) { showsNowPlaying = false }
                 .environment(\.dynamicTypeSize, textSize)
                 .environment(\.itemActions, actions)
                 .sheet(item: $coverPlaylistSource) { source in

@@ -1,13 +1,16 @@
 import AVKit
 import SwiftUI
 import UIKit
+import JellyCore
 
 /// Unified Spotify-style device picker combining This iPhone/iPad, Chromecast devices, and AirPlay & Bluetooth.
 struct DevicesSheetView: View {
     private static let deviceRowMinHeight: CGFloat = 64
 
     let chromecast: ChromecastService
+    let player: PlayerEngine
     let isOnline: Bool
+    var remoteSessions: RemoteSessionController? = nil
     let close: () -> Void
 
     var body: some View {
@@ -156,6 +159,82 @@ struct DevicesSheetView: View {
                     }
                 }
 
+                Section(L10n.text("Jellyfin devices")) {
+                    if let remoteSessions {
+                        if remoteSessions.isLoading && remoteSessions.sessions.isEmpty {
+                            ProgressView()
+                                .tint(Theme.text)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Theme.ink2)
+                                .accessibilityIdentifier("devices.jellyfin.loading")
+                        } else if remoteSessions.sessions.isEmpty {
+                            Text(L10n.text("No other Jellyfin devices active"))
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.muted)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Theme.ink2)
+                                .accessibilityIdentifier("devices.jellyfin.empty")
+                        } else {
+                            ForEach(remoteSessions.sessions) { session in
+                                jellyfinDeviceButton(session, controller: remoteSessions)
+                                if remoteSessions.activeSessionID == session.id || session.nowPlayingTitle != nil {
+                                    jellyfinTransportRow(session, controller: remoteSessions)
+                                }
+                            }
+                        }
+
+                        if let error = remoteSessions.lastError {
+                            Text(L10n.key(error))
+                                .font(.caption)
+                                .foregroundStyle(Theme.gold)
+                                .listRowBackground(Theme.ink2)
+                                .accessibilityIdentifier("devices.jellyfin.error")
+                        }
+
+                        Button {
+                            Task { await remoteSessions.refresh() }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.title3)
+                                    .foregroundStyle(Theme.text)
+                                    .frame(width: 28)
+                                Text(L10n.text("Refresh"))
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Theme.text)
+                                Spacer()
+                                if remoteSessions.isLoading {
+                                    ProgressView().tint(Theme.text)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(!isOnline || remoteSessions.isLoading)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Theme.ink2)
+                        .accessibilityIdentifier("devices.jellyfin.refresh")
+                    } else {
+                        Text(L10n.text("No other Jellyfin devices active"))
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.muted)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Theme.ink2)
+                            .accessibilityIdentifier("devices.jellyfin.empty")
+                    }
+                }
+
                 Section(L10n.text("AirPlay & Bluetooth")) {
                     HStack(spacing: 12) {
                         Image(systemName: "airplayaudio")
@@ -185,6 +264,11 @@ struct DevicesSheetView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ink.ignoresSafeArea())
+            .task {
+                if isOnline {
+                    await remoteSessions?.refresh()
+                }
+            }
             .navigationTitle(L10n.text("Connect to a device"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -195,6 +279,94 @@ struct DevicesSheetView: View {
             }
         }
         .ephyrioTheme()
+    }
+
+    private func jellyfinDeviceButton(_ session: RemoteSession, controller: RemoteSessionController) -> some View {
+        let isActive = controller.activeSessionID == session.id
+        let canHandoff = !player.queue.isEmpty && isOnline && !session.id.isEmpty
+        return Button {
+            Task { _ = await controller.handoff(to: session, from: player) }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: deviceSymbol(for: session))
+                    .font(.title3)
+                    .foregroundStyle(isActive ? Theme.accent : Theme.text)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(session.deviceName.isEmpty ? session.clientName : session.deviceName)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(isActive ? Theme.accent : Theme.text)
+                    let subtitle = sessionSubtitle(session)
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer()
+                Text(L10n.text("Send"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(canHandoff ? Theme.accent : Theme.muted)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: Self.deviceRowMinHeight, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!canHandoff)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Theme.ink2)
+        .accessibilityIdentifier("devices.jellyfin.\(session.id)")
+    }
+
+    private func jellyfinTransportRow(_ session: RemoteSession, controller: RemoteSessionController) -> some View {
+        HStack(spacing: 0) {
+            jellyfinTransportButton("backward.fill", label: L10n.text("Previous"), id: "devices.jellyfin.previous.\(session.id)") {
+                Task { _ = await controller.send(.previousTrack, to: session) }
+            }
+            jellyfinTransportButton("playpause.fill", label: L10n.text("Play/Pause"), id: "devices.jellyfin.playPause.\(session.id)") {
+                Task { _ = await controller.send(.playPause, to: session) }
+            }
+            jellyfinTransportButton("forward.fill", label: L10n.text("Next"), id: "devices.jellyfin.next.\(session.id)") {
+                Task { _ = await controller.send(.nextTrack, to: session) }
+            }
+            jellyfinTransportButton("stop.fill", label: L10n.text("Stop"), id: "devices.jellyfin.stop.\(session.id)") {
+                Task { _ = await controller.send(.stop, to: session) }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Theme.ink2)
+    }
+
+    private func jellyfinTransportButton(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.text)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    private func deviceSymbol(for session: RemoteSession) -> String {
+        let descriptor = session.deviceName + " " + session.clientName
+        if descriptor.localizedCaseInsensitiveContains("tv") { return "appletv" }
+        if descriptor.localizedCaseInsensitiveContains("mac") { return "desktopcomputer" }
+        return "hifispeaker"
+    }
+
+    private func sessionSubtitle(_ session: RemoteSession) -> String {
+        var parts: [String] = []
+        if !session.clientName.isEmpty { parts.append(session.clientName) }
+        if let title = session.nowPlayingTitle, !title.isEmpty { parts.append(title) }
+        return parts.joined(separator: " · ")
     }
 }
 

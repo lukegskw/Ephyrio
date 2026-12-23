@@ -9,6 +9,7 @@ struct NowPlayingView: View {
     let lyrics: LyricsModel
     let chromecast: ChromecastService
     var isOnline: Bool = true
+    var remoteSessions: RemoteSessionController? = nil
     let close: () -> Void
 
     private enum Panel: Equatable { case artwork, queue, lyrics }
@@ -87,7 +88,7 @@ struct NowPlayingView: View {
         }
         .onChange(of: player.currentTrack == nil) { _, empty in if empty { close() } }
         .sheet(isPresented: $showsDevices) {
-            DevicesSheetView(chromecast: chromecast, isOnline: isOnline) { showsDevices = false }
+            DevicesSheetView(chromecast: chromecast, player: player, isOnline: isOnline, remoteSessions: remoteSessions) { showsDevices = false }
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
         // No identifier on this container: it would replace the identifiers of everything inside it.

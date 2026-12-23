@@ -12,6 +12,7 @@ struct ShellPreview: View {
     @State private var home: HomeModel
     @State private var library: LibraryModel
     @State private var search: SearchModel
+    @State private var remoteSessions: RemoteSessionController
     @State private var editor = PlaylistPreviewData.editor()
     @State private var streaming: StreamingSettingsModel
     @State private var cacheBytes = 38_000_000
@@ -43,6 +44,7 @@ struct ShellPreview: View {
         _home = State(initialValue: HomePreviewData.model())
         _library = State(initialValue: LibraryPreviewData.model())
         _search = State(initialValue: SearchPreviewData.model())
+        _remoteSessions = State(initialValue: Self.remoteSessionsStub())
     }
 
     /// The launch animation is off in the preview shell (UI tests would wait for it) unless a test asks for it.
@@ -62,7 +64,7 @@ struct ShellPreview: View {
         if signedOut {
             Text(L10n.text("Signed out")).ephyrioTheme()
         } else {
-            AppShell(player: player, sleepTimer: sleepTimer, lyrics: lyrics, chromecast: chromecast, isOnline: true, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
+            AppShell(player: player, sleepTimer: sleepTimer, lyrics: lyrics, chromecast: chromecast, isOnline: true, remoteSessions: remoteSessions, home: home, library: library, search: search, details: DetailPreviewData.provider, editor: editor,
                      settings: SettingsContext(streaming: streaming, userName: "lucas", serverAddress: "https://jellyfin.example",
                                                appVersion: "1.0 (1)", cacheBytes: { cacheBytes },
                                                clearCaches: { cacheBytes = 0; lyrics.clearCache(); await home.clearAndReload() }, clearRecentSearches: {}),
@@ -137,6 +139,22 @@ struct ShellPreview: View {
             if StoreCaptureMode.isActive { player.pause() }
         }
         return player
+    }
+
+    static func remoteSessionsStub() -> RemoteSessionController {
+        let session = RemoteSession(
+            id: "preview-living-room",
+            deviceID: "preview-apple-tv",
+            deviceName: "Living Room Apple TV",
+            clientName: "Ephyrio",
+            userName: "lucas",
+            supportsMediaControl: true
+        )
+        return RemoteSessionController(
+            fetchSessions: { [session] in [session] },
+            sendPlay: { _, _, _, _, _ in },
+            sendPlaystate: { _, _, _ in }
+        )
     }
 
     static func previewLyrics() -> LyricsModel {
