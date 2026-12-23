@@ -23,6 +23,14 @@ public struct FileHomeSnapshotStore: HomeSnapshotStore {
         return Self(fileURL: fileURL(serverURL: session.serverURL, userID: session.userID, directory: base))
     }
 
+    public static func standard(session: UserSession, scope: String) -> Self {
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        let partition = SHA256.hash(data: Data(scope.utf8)).map { String(format: "%02x", $0) }.joined()
+        return Self(fileURL: base.appendingPathComponent("Ephyrio/Home", isDirectory: true)
+            .appendingPathComponent("\(partition).json"))
+    }
+
     public static func fileURL(serverURL: URL, userID: String, directory: URL) -> URL {
         // Length-delimited identity: two different server/account pairs cannot alias at a separator.
         let address = serverURL.absoluteString

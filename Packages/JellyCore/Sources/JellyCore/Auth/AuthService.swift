@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// A signed-in user on one server. The password is never stored: only this token-bearing session.
-public struct UserSession: Codable, Sendable, Equatable {
+public struct UserSession: Codable, Sendable, Equatable, Hashable {
     public let serverURL: URL
     public let serverID: String
     public let userID: String
@@ -39,8 +39,11 @@ public struct QuickConnectChallenge: Sendable, Equatable {
 @MainActor @Observable
 public final class AuthService {
     static let sessionKey = "session"
+    static let sessionsKey = "sessions.v1"
+    static let activeKey = "activeSessionKey.v1"
 
     public private(set) var session: UserSession?
+    public private(set) var sessions: [UserSession] = []
     public var isSignedIn: Bool { session != nil }
     /// True after the server rejected the stored token: the user did not sign out, the sign-in simply stopped working. The
     /// sign-in screens (phone and car) say so until the next successful sign-in.
@@ -54,21 +57,38 @@ public final class AuthService {
         self.store = store
         self.client = client
         self.urlSession = urlSession
-        self.session = Self.loadSession(from: store)
+        if let data = try? store.data(for: Self.sessionsKey) {
+            if let decoded = try? JSONDecoder().decode([UserSession].self, from: data) {
+                sessions = decoded
+                let active = (try? store.data(for: Self.activeKey)).flatMap(Self.decodeActiveKey)
+                session = active.flatMap { key in decoded.first { AccountScope.key($0) == key } } ?? decoded.first
+            } else {
+                try? store.remove(Self.sessionsKey)
+                try? store.remove(Self.activeKey)
+                try? store.remove(Self.sessionKey)
+            }
+        } else if let data = try? store.data(for: Self.sessionKey) {
+            if let legacy = try? JSONDecoder().decode(UserSession.self, from: data) {
+                sessions = [legacy]
+                session = legacy
+                try? store.set(JSONEncoder().encode(sessions), for: Self.sessionsKey)
+                try? store.set(Data(AccountScope.key(legacy).utf8), for: Self.activeKey)
+            } else {
+                try? store.remove(Self.sessionKey)
+            }
+        }
     }
 
-    /// A stored session that cannot be decoded is dropped, which signs the user out cleanly.
-    private static func loadSession(from store: SecretStore) -> UserSession? {
-        guard let data = try? store.data(for: sessionKey) else { return nil }
-        if let session = try? JSONDecoder().decode(UserSession.self, from: data) { return session }
-        try? store.remove(sessionKey)
-        return nil
+    private static func decodeActiveKey(_ data: Data) -> String? {
+        if let decoded = try? JSONDecoder().decode(String.self, from: data), !decoded.isEmpty { return decoded }
+        guard let raw = String(data: data, encoding: .utf8), !raw.isEmpty else { return nil }
+        return raw
     }
 
     // MARK: Sign in
 
     @discardableResult
-    public func signIn(to server: URL, username: String, password: String) async throws -> UserSession {
+    public func signIn(to server: URL, username: String, password: String, activate: Bool = true) async throws -> UserSession {
         var request = URLRequest(url: server.appendingPathComponent("Users/AuthenticateByName"))
         request.httpMethod = "POST"
         request.timeoutInterval = 15
@@ -83,11 +103,11 @@ public final class AuthService {
         case 401: throw AuthError.invalidCredentials
         default: throw AuthError.httpStatus(status)
         }
-        return try completeSignIn(data: data, server: server)
+        return try completeSignIn(data: data, server: server, activate: activate)
     }
 
     /// Decodes an `AuthenticationResult`, persists the session and publishes it.
-    private func completeSignIn(data: Data, server: URL) throws -> UserSession {
+    private func completeSignIn(data: Data, server: URL, activate: Bool) throws -> UserSession {
         guard let result = try? JSONDecoder().decode(AuthenticationResult.self, from: data),
               !result.accessToken.isEmpty, !result.user.id.isEmpty
         else { throw AuthError.invalidResponse }
@@ -99,13 +119,27 @@ public final class AuthService {
             userName: result.user.name,
             accessToken: result.accessToken
         )
+        var updated = sessions
+        let key = AccountScope.key(newSession)
+        if let index = updated.firstIndex(where: { AccountScope.key($0) == key }) {
+            updated[index] = newSession
+        } else {
+            updated.append(newSession)
+        }
         do {
-            try store.set(JSONEncoder().encode(newSession), for: Self.sessionKey)
+            try store.set(JSONEncoder().encode(updated), for: Self.sessionsKey)
+            if activate {
+                try store.set(JSONEncoder().encode(newSession), for: Self.sessionKey)
+                try store.set(Data(key.utf8), for: Self.activeKey)
+            }
         } catch {
             throw AuthError.storageFailed
         }
-        session = newSession
-        sessionExpired = false
+        sessions = updated
+        if activate {
+            session = newSession
+            sessionExpired = false
+        }
         return newSession
     }
 
@@ -155,7 +189,8 @@ public final class AuthService {
     public func completeQuickConnect(
         _ challenge: QuickConnectChallenge,
         pollInterval: Duration = .seconds(3),
-        timeout: Duration = .seconds(300)
+        timeout: Duration = .seconds(300),
+        activate: Bool = true
     ) async throws -> UserSession {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: timeout)
@@ -176,7 +211,7 @@ public final class AuthService {
             guard clock.now < deadline else { throw AuthError.quickConnectExpired }
             try await Task.sleep(for: pollInterval)
         }
-        return try await authenticate(with: challenge)
+        return try await authenticate(with: challenge, activate: activate)
     }
 
     private func isQuickConnectApproved(_ challenge: QuickConnectChallenge) async throws -> Bool {
@@ -202,7 +237,7 @@ public final class AuthService {
         return progress.authenticated
     }
 
-    private func authenticate(with challenge: QuickConnectChallenge) async throws -> UserSession {
+    private func authenticate(with challenge: QuickConnectChallenge, activate: Bool) async throws -> UserSession {
         var request = URLRequest(url: challenge.serverURL.appendingPathComponent("Users/AuthenticateWithQuickConnect"))
         request.httpMethod = "POST"
         request.timeoutInterval = 15
@@ -217,7 +252,7 @@ public final class AuthService {
         case 400, 401, 404: throw AuthError.quickConnectExpired
         default: throw AuthError.httpStatus(status)
         }
-        return try completeSignIn(data: data, server: challenge.serverURL)
+        return try completeSignIn(data: data, server: challenge.serverURL, activate: activate)
     }
 
     // MARK: Sign out
@@ -226,8 +261,9 @@ public final class AuthService {
     /// The device id is kept: it identifies the install, not the user.
     public func signOut() async {
         guard let current = session else { return }
-        session = nil
-        try? store.remove(Self.sessionKey)
+        sessions.removeAll { AccountScope.key($0) == AccountScope.key(current) }
+        session = sessions.first
+        persistCurrentSelection()
 
         var request = URLRequest(url: current.serverURL.appendingPathComponent("Sessions/Logout"))
         request.httpMethod = "POST"
@@ -236,13 +272,57 @@ public final class AuthService {
         _ = try? await send(request)
     }
 
+    public func switchSession(to target: UserSession) {
+        guard let matched = sessions.first(where: { AccountScope.key($0) == AccountScope.key(target) }) else { return }
+        session = matched
+        sessionExpired = false
+        try? store.set(JSONEncoder().encode(matched), for: Self.sessionKey)
+        try? store.set(Data(AccountScope.key(matched).utf8), for: Self.activeKey)
+    }
+
+    public func removeSession(_ target: UserSession) async {
+        let key = AccountScope.key(target)
+        if let current = session, AccountScope.key(current) == key {
+            await signOut()
+            return
+        }
+        guard let matched = sessions.first(where: { AccountScope.key($0) == key }) else { return }
+        sessions.removeAll { AccountScope.key($0) == key }
+        if let data = try? JSONEncoder().encode(sessions) {
+            try? store.set(data, for: Self.sessionsKey)
+        }
+        var request = URLRequest(url: matched.serverURL.appendingPathComponent("Sessions/Logout"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 5
+        request.setValue(client.authorizationHeader(token: matched.accessToken), forHTTPHeaderField: "Authorization")
+        _ = try? await send(request)
+    }
+
+    private func persistCurrentSelection() {
+        if let data = try? JSONEncoder().encode(sessions) {
+            try? store.set(data, for: Self.sessionsKey)
+        }
+        if let session {
+            try? store.set(JSONEncoder().encode(session), for: Self.sessionKey)
+            try? store.set(Data(AccountScope.key(session).utf8), for: Self.activeKey)
+        } else {
+            try? store.remove(Self.sessionKey)
+            try? store.remove(Self.activeKey)
+        }
+    }
+
     /// The server rejected the token: end the session locally and remember why. No request is made, the token is no
     /// good. (A manual sign-out is `signOut()`.)
     public func expireSession() {
-        guard session != nil else { return }
-        sessionExpired = true       // before the session goes, so whoever observes the sign-out already sees the reason
-        session = nil
+        guard let current = session else { return }
+        sessions.removeAll { AccountScope.key($0) == AccountScope.key(current) }
+        if let data = try? JSONEncoder().encode(sessions) {
+            try? store.set(data, for: Self.sessionsKey)
+        }
+        try? store.remove(Self.activeKey)
         try? store.remove(Self.sessionKey)
+        sessionExpired = true
+        session = nil
     }
 
     // MARK: Networking

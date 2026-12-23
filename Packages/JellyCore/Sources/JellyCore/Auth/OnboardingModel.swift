@@ -59,6 +59,8 @@ public final class OnboardingModel {
     @ObservationIgnored private let addressStore: ServerAddressStore
     @ObservationIgnored private let discovery: ServerDiscovery
     @ObservationIgnored private let pollInterval: Duration
+    @ObservationIgnored private let activateOnSignIn: Bool
+    @ObservationIgnored private let onAuthenticated: (@MainActor (UserSession) -> Void)?
     @ObservationIgnored private var quickConnectTask: Task<Void, Never>?
 
     /// `addressStore` has no default on purpose: tests must pass an in-memory one so they never touch real defaults.
@@ -67,12 +69,16 @@ public final class OnboardingModel {
         auth: AuthService,
         addressStore: ServerAddressStore,
         discovery: ServerDiscovery = ServerDiscovery(),
-        quickConnectPollInterval: Duration = .seconds(3)
+        quickConnectPollInterval: Duration = .seconds(3),
+        activateOnSignIn: Bool = true,
+        onAuthenticated: (@MainActor (UserSession) -> Void)? = nil
     ) {
         self.auth = auth
         self.addressStore = addressStore
         self.discovery = discovery
         self.pollInterval = quickConnectPollInterval
+        self.activateOnSignIn = activateOnSignIn
+        self.onAuthenticated = onAuthenticated
         self.serverAddress = addressStore.lastServerAddress() ?? ""
     }
 
@@ -120,8 +126,9 @@ public final class OnboardingModel {
         defer { isBusy = false }
         do {
             // An empty password is valid on Jellyfin (accounts without one), so it is not rejected here.
-            try await auth.signIn(to: server.url, username: name, password: password)
+            let session = try await auth.signIn(to: server.url, username: name, password: password, activate: activateOnSignIn)
             password = ""
+            onAuthenticated?(session)
         } catch is CancellationError {
             return
         } catch {
@@ -141,8 +148,9 @@ public final class OnboardingModel {
             do {
                 let challenge = try await auth.startQuickConnect(on: server.url)
                 quickConnect = .waiting(code: challenge.code)
-                try await auth.completeQuickConnect(challenge, pollInterval: pollInterval)
+                let session = try await auth.completeQuickConnect(challenge, pollInterval: pollInterval, activate: self.activateOnSignIn)
                 quickConnect = .idle
+                self.onAuthenticated?(session)
             } catch is CancellationError {
                 // cancelQuickConnect() already reset the state
             } catch {

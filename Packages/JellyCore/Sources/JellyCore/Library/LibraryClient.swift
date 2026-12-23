@@ -14,13 +14,45 @@ public enum LibraryError: Error, Equatable, Sendable {
 public struct LibraryClient: Sendable {
     private let requester: AuthenticatedRequester
     private var repository: LibraryRepository?
+    public let musicLibraryID: String?
     public func cached(using repository: LibraryRepository) -> Self { var value = self; value.repository = repository; return value }
     public func withoutCache() -> Self { var value = self; value.repository = nil; return value }
 
     /// - Parameter onUnauthorized: called when the server rejects the session's token (an expired or revoked sign-in).
     public init(session: UserSession, client: ClientInfo, urlSession: URLSession = .shared,
-                onUnauthorized: (@Sendable (UserSession) -> Void)? = nil) {
+                onUnauthorized: (@Sendable (UserSession) -> Void)? = nil,
+                musicLibraryID: String? = nil) {
         requester = AuthenticatedRequester(session: session, client: client, urlSession: urlSession, onUnauthorized: onUnauthorized)
+        self.musicLibraryID = musicLibraryID.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private init(requester: AuthenticatedRequester, repository: LibraryRepository?, musicLibraryID: String?) {
+        self.requester = requester
+        self.repository = repository
+        self.musicLibraryID = musicLibraryID
+    }
+
+    public func scoped(toLibrary libraryID: String?) -> Self {
+        Self(requester: requester, repository: nil, musicLibraryID: libraryID.flatMap { $0.isEmpty ? nil : $0 })
+    }
+
+    private func libraryParentQuery() -> [(String, String)] {
+        musicLibraryID.flatMap { $0.isEmpty ? nil : [("ParentId", $0)] } ?? []
+    }
+
+    public func musicLibraries() async throws -> [MusicLibrary] {
+        guard let url = requester.url(path: "/UserViews", query: [("userId", requester.session.userID)]) else {
+            throw LibraryError.invalidResponse
+        }
+        let data = try await requester.send(requester.request(url: url, method: "GET"))
+        guard let result = try? JellyfinJSON.decoder().decode(BaseItemDtoQueryResult.self, from: data) else {
+            throw LibraryError.invalidResponse
+        }
+        return (result.items ?? []).compactMap { dto -> MusicLibrary? in
+            guard dto.collectionType == .music, let id = dto.id, !id.isEmpty,
+                  let name = dto.name, !name.isEmpty else { return nil }
+            return MusicLibrary(id: id, name: name)
+        }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     /// Random tracks from the whole library (`/Items?SortBy=Random`).
@@ -32,7 +64,7 @@ public struct LibraryClient: Sendable {
             ("Limit", String(max(limit, 1))),
             ("Fields", "Genres"),
             ("UserId", requester.session.userID),
-        ]) else { throw LibraryError.invalidResponse }
+        ] + libraryParentQuery()) else { throw LibraryError.invalidResponse }
 
         let data = try await requester.send(requester.request(url: url, method: "GET"))
         guard let page = try? JellyfinJSON.decoder().decode(BaseItemDtoQueryResult.self, from: data) else {
@@ -69,7 +101,7 @@ public struct LibraryClient: Sendable {
         let page = try await items([
             ("IncludeItemTypes", "Audio"), ("SortBy", "DatePlayed"), ("SortOrder", "Descending"),
             ("IsPlayed", "true"), ("Limit", String(fetchLimit))
-        ])
+        ] + libraryParentQuery())
         return Self.latestTrackPerAlbum(unique((page.items ?? []).tracks), limit: target)
     }
 
@@ -89,7 +121,7 @@ public struct LibraryClient: Sendable {
     public func recentlyAddedAlbums(limit: Int = 12) async throws -> [Album] {
         let data = try await read(path: "/Items/Latest", query: [
             ("IncludeItemTypes", "MusicAlbum"), ("GroupItems", "false"), ("Limit", String(shelfLimit(limit)))
-        ])
+        ] + libraryParentQuery())
         guard let values = try? JellyfinJSON.decoder().decode([BaseItemDto].self, from: data) else {
             throw LibraryError.invalidResponse
         }
@@ -100,7 +132,7 @@ public struct LibraryClient: Sendable {
         let page = try await items([
             ("IncludeItemTypes", "Audio,MusicAlbum,MusicArtist"), ("IsFavorite", "true"),
             ("SortBy", "SortName"), ("SortOrder", "Ascending"), ("Limit", String(shelfLimit(limit)))
-        ])
+        ] + libraryParentQuery())
         return unique((page.items ?? []).compactMap { item in
             if let track = Track(item) { return HomeFavorite.track(track) }
             if let album = Album(item) { return HomeFavorite.album(album) }
@@ -112,7 +144,7 @@ public struct LibraryClient: Sendable {
     public func randomAlbums(limit: Int = 12) async throws -> [Album] {
         let page = try await items([
             ("IncludeItemTypes", "MusicAlbum"), ("SortBy", "Random"), ("Limit", String(shelfLimit(limit)))
-        ])
+        ] + libraryParentQuery())
         return unique((page.items ?? []).albums)
     }
 
@@ -122,7 +154,7 @@ public struct LibraryClient: Sendable {
         let page = try await items([
             ("IncludeItemTypes", "Audio"), ("IsPlayed", "true"), ("SortBy", "PlayCount"),
             ("SortOrder", "Descending"), ("Limit", "200")
-        ])
+        ] + libraryParentQuery())
         var scores: [String: (name: String, count: Int)] = [:]
         for track in unique((page.items ?? []).tracks) {
             for artist in unique(track.artists) {
@@ -143,7 +175,7 @@ public struct LibraryClient: Sendable {
     public func discoverArtists(limit: Int = 30) async throws -> [Artist] {
         let page = try await page(path: "/Artists/AlbumArtists", query: [
             ("SortBy", "Random"), ("Limit", String(shelfLimit(limit))), ("Fields", "ItemCounts")
-        ])
+        ] + libraryParentQuery())
         return unique((page.items ?? []).compactMap(Artist.init))
     }
 
@@ -332,14 +364,15 @@ public struct LibraryClient: Sendable {
         let term = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return SearchResults() }
         let count = String(min(max(limit, 1), 50))
+        let libraryParent = libraryParentQuery()
         @Sendable func ask(_ kind: String, extra: [(String, String)] = []) -> [(String, String)] {
             [("IncludeItemTypes", kind), ("SearchTerm", term), ("Limit", count)] + extra
         }
-        async let songs = attempt { try await self.items(ask("Audio")) }
-        async let albums = attempt { try await self.items(ask("MusicAlbum")) }
+        async let songs = attempt { try await self.items(ask("Audio", extra: libraryParent)) }
+        async let albums = attempt { try await self.items(ask("MusicAlbum", extra: libraryParent)) }
         async let playlists = attempt { try await self.items(ask("Playlist", extra: [("MediaTypes", "Audio")])) }
         async let artists = attempt {
-            try await self.page(path: "/Artists/AlbumArtists", query: [("SearchTerm", term), ("Limit", count), ("Fields", "ItemCounts")])
+            try await self.page(path: "/Artists/AlbumArtists", query: [("SearchTerm", term), ("Limit", count), ("Fields", "ItemCounts")] + libraryParent)
         }
         let (songResult, albumResult, playlistResult, artistResult) = await (songs, albums, playlists, artists)
         try Task.checkCancellation()
@@ -441,17 +474,21 @@ public struct LibraryClient: Sendable {
             path = "/Items"
             query += [("IncludeItemTypes", "MusicAlbum"), ("Recursive", "true")]
             if let genreID = content.genreID { query.append(("GenreIds", genreID)) }
+            query += libraryParentQuery()
         case .tracks:
             path = "/Items"
             query += [("IncludeItemTypes", "Audio"), ("Recursive", "true")]
+            query += libraryParentQuery()
         case .playlists:
             path = "/Items"
             query += [("IncludeItemTypes", "Playlist"), ("MediaTypes", "Audio"), ("Recursive", "true")]
         case .artists:
             path = "/Artists/AlbumArtists"
             query.append(("Fields", "ItemCounts"))
+            query += libraryParentQuery()
         case .genres:
             path = "/MusicGenres"
+            query += libraryParentQuery()
         }
         if content.favoritesOnly { query.append(("IsFavorite", "true")) }
         return try await page(path: path, query: query + extra)
