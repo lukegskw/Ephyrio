@@ -41,6 +41,26 @@ public struct LibraryClient: Sendable {
         return (page.items ?? []).tracks
     }
 
+    public func tracks(ids: [String]) async throws -> [Track] {
+        let requested = ids.filter { !$0.isEmpty }
+        guard !requested.isEmpty else { return [] }
+        var seen = Set<String>()
+        let uniqueIDs = requested.filter { seen.insert($0).inserted }
+        var byID: [String: Track] = [:]
+        for start in stride(from: 0, to: uniqueIDs.count, by: 100) {
+            try Task.checkCancellation()
+            let chunk = uniqueIDs[start..<min(start + 100, uniqueIDs.count)]
+            let page = try await items([
+                ("IncludeItemTypes", "Audio"),
+                ("Ids", chunk.joined(separator: ",")),
+            ])
+            for track in (page.items ?? []).tracks {
+                byID[track.id] = track
+            }
+        }
+        return requested.compactMap { byID[$0] }
+    }
+
     /// Actual listened-to tracks, rather than album dates (which need not change when a child song plays).
     /// Over-fetches so keeping only the latest played track per album still fills `limit` shelves.
     public func recentlyPlayed(limit: Int = 12) async throws -> [Track] {
