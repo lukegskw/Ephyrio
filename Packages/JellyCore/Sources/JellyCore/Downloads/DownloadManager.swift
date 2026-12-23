@@ -41,16 +41,19 @@ import Observation
     @ObservationIgnored private var validations = 0
     @ObservationIgnored private var finishedEvents = false
     @ObservationIgnored private let rejected: @MainActor (UserSession) -> Void
+    @ObservationIgnored private let downloadQuality: @MainActor () -> StreamQuality
 
     public init(store: DownloadFileStore = .standard, transport: (any DownloadTransport)? = nil,
                 retry: RetryPolicy = .standard,
                 validate: @escaping @Sendable (URL) async -> Bool = { await DownloadedAudioValidator.isPlayable($0) },
-                rejected: @escaping @MainActor (UserSession) -> Void = { _ in }) {
+                rejected: @escaping @MainActor (UserSession) -> Void = { _ in },
+                quality: @escaping @MainActor () -> StreamQuality = { .original }) {
         self.retryPolicy = retry
         self.store = store
         self.transport = transport ?? BackgroundDownloadTransport(incoming: store.root.appendingPathComponent("incoming"))
         self.validate = validate
         self.rejected = rejected
+        self.downloadQuality = quality
         let (events, continuation) = AsyncStream<DownloadEvent>.makeStream()
         self.transport.setEvents { @Sendable event in continuation.yield(event) }
         eventTask = Task { @MainActor [weak self] in
@@ -142,6 +145,7 @@ import Observation
                     if let account { try? store.remove(records[index], scope: AccountScope.key(account)) }
                     records[index].attempt = UUID(); records[index].state = .queued; records[index].message = nil
                     records[index].received = 0; records[index].expected = 0; records[index].filename = nil
+                    records[index].targetExtension = nil
                 }
             } else { records.append(DownloadRecord(track: track)) }
         }
@@ -239,8 +243,12 @@ import Observation
     private func pump() {
         guard !isRestoring, manifestReadable, let account, let client else { return }
         var available = max(0, 3 - records.filter { $0.state == .downloading }.count)
+        let chosenQuality = downloadQuality()
         for index in records.indices where records[index].state == .queued && available > 0 {
-            guard var request = DownloadRequest.make(track: records[index].track, session: account, client: client) else { continue }
+            guard var request = DownloadRequest.make(track: records[index].track, session: account, client: client,
+                                                     quality: chosenQuality) else { continue }
+            // Remember what this attempt actually asked for before any asynchronous delivery can arrive.
+            records[index].targetExtension = DownloadRequest.fileExtension(for: records[index].track, quality: chosenQuality)
             request.allowsCellularAccess = allowsCellular
             records[index].state = .downloading
             guard persist() else { records[index].state = .failed; continue }

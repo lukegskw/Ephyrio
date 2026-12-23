@@ -28,16 +28,20 @@ public struct StreamingSettings: Codable, Sendable, Equatable {
     public var wifi: StreamQuality
     public var cellular: StreamQuality
     public var autoplay: Bool
+    /// Quality used for new downloads. Existing downloaded files keep the extension they were saved with.
+    public var downloadQuality: StreamQuality
 
-    /// Full quality on Wi-Fi, a data-friendly 192 kbps on cellular, with Autoplay enabled.
-    public init(wifi: StreamQuality = .original, cellular: StreamQuality = .kbps192, autoplay: Bool = true) {
+    /// Full quality on Wi-Fi, a data-friendly 192 kbps on cellular, with Autoplay enabled and downloads at original quality.
+    public init(wifi: StreamQuality = .original, cellular: StreamQuality = .kbps192, autoplay: Bool = true,
+                downloadQuality: StreamQuality = .original) {
         self.wifi = wifi
         self.cellular = cellular
         self.autoplay = autoplay
+        self.downloadQuality = downloadQuality
     }
 
     private enum CodingKeys: String, CodingKey {
-        case wifi, cellular, autoplay
+        case wifi, cellular, autoplay, downloadQuality
     }
 
     public init(from decoder: Decoder) throws {
@@ -45,6 +49,7 @@ public struct StreamingSettings: Codable, Sendable, Equatable {
         wifi = try container.decode(StreamQuality.self, forKey: .wifi)
         cellular = try container.decode(StreamQuality.self, forKey: .cellular)
         autoplay = try container.decodeIfPresent(Bool.self, forKey: .autoplay) ?? true
+        downloadQuality = try container.decodeIfPresent(StreamQuality.self, forKey: .downloadQuality) ?? .original
     }
 
     public func quality(for network: NetworkKind) -> StreamQuality {

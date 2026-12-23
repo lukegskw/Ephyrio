@@ -160,6 +160,34 @@ public struct LibraryClient: Sendable {
         return tracks
     }
 
+    /// Every song credited to the artist, in album/disc/track order, every page.
+    public func artistTracks(artistID: String) async throws -> [Track] {
+        if let repository { let raw = withoutCache(); return try await repository.value(key: "artistTracks.\(artistID)") { try await raw.artistTracks(artistID: artistID) } }
+        guard !artistID.isEmpty else { throw LibraryError.invalidResponse }
+        var offset = 0
+        var tracks: [Track] = []
+        var seen = Set<String>()
+        var pages = 0
+        while true {
+            try Task.checkCancellation()
+            let page = try await items([
+                ("IncludeItemTypes", "Audio"), ("ArtistIds", artistID),
+                ("SortBy", "Album,ParentIndexNumber,IndexNumber,SortName"), ("SortOrder", "Ascending"),
+                ("StartIndex", String(offset)), ("Limit", "200")
+            ])
+            let raw = page.items ?? []
+            let added = raw.tracks.filter { seen.insert($0.id).inserted }
+            tracks.append(contentsOf: added)
+            offset += raw.count
+            if raw.isEmpty || (page.totalRecordCount.map { offset >= $0 } ?? (raw.count < 200)) { break }
+            // A server ignoring StartIndex must not keep the client fetching the same page for ever.
+            guard !added.isEmpty else { throw LibraryError.invalidResponse }
+            pages += 1
+            guard pages < 200 else { throw LibraryError.invalidResponse }
+        }
+        return tracks
+    }
+
     // MARK: Browsing the library
 
     /// One window of a library list, with the total size of the list. `limit` is capped to what a server handles well.

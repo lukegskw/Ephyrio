@@ -68,6 +68,10 @@ final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
         while !condition(), ContinuousClock.now < end { await Task.yield() }
         return condition()
     }
+    private func queryItems(_ request: URLRequest) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: (URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? [])
+            .map { ($0.name, $0.value ?? "") })
+    }
     @Test func requestsUseHeadersAndFiniteAudioRatherThanTokenURLsOrHLS() throws {
         let original = try #require(DownloadRequest.make(track: track, session: session(), client: client))
         #expect(original.url?.path == "/jellyfin/Items/a/Download")
@@ -77,6 +81,96 @@ final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
         let transcode = try #require(DownloadRequest.make(track: opus, session: session(), client: client))
         #expect(transcode.url?.path.hasSuffix("/stream.mp3") == true)
         #expect(DownloadRequest.fileExtension(for: opus) == "mp3")
+    }
+    @Test func transcodedDownloadsRequestTheChosenBitrateAndKeepTheTokenInTheHeader() throws {
+        let flac = Track(id: "flac", title: "Lossless", artistName: "Artist", container: "flac")
+        let opus = Track(id: "opus", title: "Opus", artistName: "Artist", container: "opus")
+
+        let originalClips = try #require(DownloadRequest.make(track: flac, session: session(), client: client, quality: .original))
+        #expect(originalClips.url?.path == "/jellyfin/Items/flac/Download")
+        #expect(DownloadRequest.fileExtension(for: flac, quality: .original) == "flac")
+        #expect(queryItems(originalClips).isEmpty)
+
+        let at192 = try #require(DownloadRequest.make(track: flac, session: session(), client: client, quality: .kbps192))
+        #expect(at192.url?.path == "/jellyfin/Audio/flac/stream.mp3")
+        #expect(queryItems(at192)["AudioCodec"] == "mp3")
+        #expect(queryItems(at192)["AudioBitRate"] == "192000")
+        #expect(queryItems(at192)["Static"] == "false")
+        #expect(queryItems(at192)["UserId"] == "user")
+        #expect(queryItems(at192)["DeviceId"] == "test")
+        #expect(at192.value(forHTTPHeaderField: "Authorization")?.contains("secret-fixture") == true)
+        #expect(!at192.url!.absoluteString.contains("secret-fixture"))
+        #expect(DownloadRequest.fileExtension(for: flac, quality: .kbps192) == "mp3")
+
+        let originalOpus = try #require(DownloadRequest.make(track: opus, session: session(), client: client, quality: .original))
+        #expect(originalOpus.url?.path == "/jellyfin/Audio/opus/stream.mp3")
+        #expect(queryItems(originalOpus)["AudioBitRate"] == "320000")
+        #expect(DownloadRequest.fileExtension(for: opus, quality: .original) == "mp3")
+
+        let at320 = try #require(DownloadRequest.make(track: opus, session: session(), client: client, quality: .kbps320))
+        #expect(at320.url?.path == "/jellyfin/Audio/opus/stream.mp3")
+        #expect(queryItems(at320)["AudioBitRate"] == "320000")
+        #expect(queryItems(at320)["AudioCodec"] == "mp3")
+        #expect(queryItems(at320)["Static"] == "false")
+        #expect(at320.value(forHTTPHeaderField: "Authorization")?.contains("secret-fixture") == true)
+        #expect(!at320.url!.absoluteString.contains("secret-fixture"))
+
+        let flacAt320 = try #require(DownloadRequest.make(track: flac, session: session(), client: client, quality: .kbps320))
+        #expect(flacAt320.url?.path == "/jellyfin/Audio/flac/stream.mp3")
+        #expect(queryItems(flacAt320)["AudioBitRate"] == "320000")
+        #expect(DownloadRequest.fileExtension(for: flac, quality: .kbps320) == "mp3")
+        let opusAt192 = try #require(DownloadRequest.make(track: opus, session: session(), client: client, quality: .kbps192))
+        #expect(opusAt192.url?.path == "/jellyfin/Audio/opus/stream.mp3")
+        #expect(queryItems(opusAt192)["AudioBitRate"] == "192000")
+        #expect(DownloadRequest.fileExtension(for: opus, quality: .kbps192) == "mp3")
+    }
+    @Test func inFlightTranscodeKeepsItsMP3ExtensionWhenQualityChanges() async throws {
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let transport = TestDownloadTransport()
+        let quality = DownloadQualityBox(.kbps192)
+        let manager = DownloadManager(store: DownloadFileStore(root: root), transport: transport,
+                                      validate: { _ in true }, quality: { quality.value })
+        await manager.activate(session(), client: client)
+        let flac = Track(id: "flac", title: "Lossless", artistName: "Artist", container: "flac")
+        manager.enqueue([flac])
+        let start = try #require(transport.starts.first)
+        #expect(start.0.url?.path == "/jellyfin/Audio/flac/stream.mp3")
+        #expect(manager.records.first?.targetExtension == "mp3")
+
+        quality.value = .original
+        let attempt = start.1
+        let staged = temporary(); try Data([1, 2, 3]).write(to: staged)
+        transport.emit(.staged(attempt, staged, bytes: 3))
+        #expect(await until { manager.records.first?.state == .complete })
+        let local = try #require(manager.localURL(for: flac))
+        #expect(local.pathExtension == "mp3")
+        #expect(manager.localURL(for: flac, session: session())?.pathExtension == "mp3")
+    }
+    @Test func artistCollectionsRoundTripAndCancelWithAlbumsAndPlaylists() async throws {
+        let artist = Artist(id: "ar-1", name: "Artist")
+        let sources: [DownloadCollection.Source] = [
+            .album(Album(id: "al-1", title: "Album", artistName: "Artist")),
+            .playlist(Playlist(id: "pl-1", name: "Playlist")),
+            .artist(artist),
+        ]
+        for source in sources {
+            let data = try JSONEncoder().encode(source)
+            let decoded = try JSONDecoder().decode(DownloadCollection.Source.self, from: data)
+            // Albums and playlists from older manifests decode unchanged; artists round-trip too.
+            #expect(decoded == source)
+        }
+        let collection = DownloadCollection(source: .artist(artist), tracks: [track])
+        #expect(collection.id == "artist-ar-1")
+        #expect(collection.title == "Artist")
+
+        let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
+        let transport = TestDownloadTransport()
+        let manager = DownloadManager(store: DownloadFileStore(root: root), transport: transport, validate: { _ in true })
+        await manager.activate(session(), client: client)
+        manager.enqueue([track], collection: collection)
+        #expect(manager.collections == [collection] && transport.starts.count == 1)
+        manager.cancelCollection(collection.id)
+        #expect(manager.records.allSatisfy { $0.state == .cancelled })
     }
     @Test func progressCancellationLateCallbacksAndAccountIsolation() async throws {
         let root = temporary(); defer { try? FileManager.default.removeItem(at: root) }
@@ -147,6 +241,11 @@ final class TestDownloadTransport: DownloadTransport, @unchecked Sendable {
         #expect(store.file(record, scope: AccountScope.key(session())) == nil)
         #expect(AccountScope.key(session()) != AccountScope.key(session("other")))
     }
+}
+
+@MainActor private final class DownloadQualityBox {
+    var value: StreamQuality
+    init(_ value: StreamQuality) { self.value = value }
 }
 
 private actor DownloadRestoreGate {

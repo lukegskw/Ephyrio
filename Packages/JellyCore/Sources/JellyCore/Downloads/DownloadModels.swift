@@ -28,24 +28,38 @@ public struct DownloadRecord: Codable, Sendable, Identifiable, Equatable {
     public var received: Int64
     public var expected: Int64
     public var filename: String?
+    /// The container extension requested for this attempt. Kept so a quality change cannot mismatch an in-flight file.
+    public var targetExtension: String?
     public var message: String?
     public let created: Date
     public init(track: Track) {
         id = UUID(); self.track = track; attempt = UUID(); state = .queued
-        received = 0; expected = 0; filename = nil; message = nil; created = Date()
+        received = 0; expected = 0; filename = nil; targetExtension = nil; message = nil; created = Date()
     }
     public var progress: Double? { expected > 0 ? min(1, max(0, Double(received) / Double(expected))) : nil }
 }
 
 public struct DownloadCollection: Codable, Sendable, Identifiable, Equatable {
-    public enum Source: Codable, Sendable, Equatable { case album(Album), playlist(Playlist) }
+    public enum Source: Codable, Sendable, Equatable {
+        case album(Album)
+        case playlist(Playlist)
+        case artist(Artist)
+    }
     public let source: Source
     public let tracks: [Track]
     public var id: String {
-        switch source { case .album(let a): "album-" + a.id; case .playlist(let p): "playlist-" + p.id }
+        switch source {
+        case .album(let a): "album-" + a.id
+        case .playlist(let p): "playlist-" + p.id
+        case .artist(let a): "artist-" + a.id
+        }
     }
     public var title: String {
-        switch source { case .album(let a): a.title; case .playlist(let p): p.name }
+        switch source {
+        case .album(let a): a.title
+        case .playlist(let p): p.name
+        case .artist(let a): a.name
+        }
     }
     public init(source: Source, tracks: [Track]) { self.source = source; self.tracks = tracks }
 }
@@ -78,19 +92,24 @@ public protocol DownloadTransport: Sendable {
 
 /// Original files when AVPlayer supports the container; otherwise a finite progressive MP3, never an HLS playlist.
 public enum DownloadRequest {
-    public static func fileExtension(for track: Track) -> String {
+    static let supportedExtensions = ["mp3", "aac", "m4a", "m4b", "flac", "alac", "wav"]
+
+    /// Transcoded downloads are always MP3; original downloads keep a supported container or fall back to MP3.
+    public static func fileExtension(for track: Track, quality: StreamQuality = .original) -> String {
+        guard quality == .original else { return "mp3" }
         let container = (track.container ?? "").lowercased()
-        return ["mp3", "aac", "m4a", "m4b", "flac", "alac", "wav"].contains(container) ? container : "mp3"
+        return supportedExtensions.contains(container) ? container : "mp3"
     }
-    public static func make(track: Track, session: UserSession, client: ClientInfo) -> URLRequest? {
+    public static func make(track: Track, session: UserSession, client: ClientInfo, quality: StreamQuality = .original) -> URLRequest? {
         guard !track.id.isEmpty else { return nil }
         let reader = AuthenticatedRequester(session: session, client: client, urlSession: .shared)
-        let ext = fileExtension(for: track)
-        let original = (track.container ?? "").lowercased() == ext
+        let ext = fileExtension(for: track, quality: quality)
+        let original = quality == .original && (track.container ?? "").lowercased() == ext
         let path = original ? "/Items/\(URLEncoding.component(track.id))/Download" : "/Audio/\(URLEncoding.component(track.id))/stream.mp3"
+        let bitrate = quality.maxBitrate ?? 320_000
         let query: [(String, String)] = original ? [] : [
             ("UserId", session.userID), ("DeviceId", client.deviceId), ("AudioCodec", "mp3"),
-            ("AudioBitRate", "320000"), ("Static", "false")]
+            ("AudioBitRate", String(bitrate)), ("Static", "false")]
         guard let url = reader.url(path: path, query: query) else { return nil }
         var request = reader.request(url: url, method: "GET")
         request.setValue("audio/*, application/octet-stream", forHTTPHeaderField: "Accept")

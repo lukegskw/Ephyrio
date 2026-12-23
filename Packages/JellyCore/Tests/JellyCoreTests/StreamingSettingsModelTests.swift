@@ -51,6 +51,25 @@ private func scratchDefaults() -> (UserDefaults, String) {
         #expect(bitrate() == nil, "original means no limit")
     }
 
+    @Test func downloadQualityDefaultsPersistsAndDecodesLegacyPayload() {
+        let (defaults, suite) = scratchDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let model = StreamingSettingsModel(store: UserDefaultsStreamingSettingsStore(defaults: defaults))
+        #expect(model.downloadQuality == .original)
+        model.setDownloadQuality(.kbps256)
+        #expect(model.downloadQuality == .kbps256)
+
+        let reopened = StreamingSettingsModel(store: UserDefaultsStreamingSettingsStore(defaults: defaults))
+        #expect(reopened.downloadQuality == .kbps256)
+        #expect(reopened.settings == StreamingSettings(wifi: .original, cellular: .kbps192, autoplay: true, downloadQuality: .kbps256))
+
+        defaults.set(Data(#"{"wifi":320,"cellular":96,"autoplay":false}"#.utf8), forKey: "streamingSettings.v1")
+        let legacy = UserDefaultsStreamingSettingsStore(defaults: defaults).load()
+        #expect(legacy.downloadQuality == .original)
+        #expect(legacy == StreamingSettings(wifi: .kbps320, cellular: .kbps96, autoplay: false, downloadQuality: .original))
+    }
+
     @Test func autoplayDefaultsToOnPersistsAndDecodesLegacyV1Payload() throws {
         let (defaults, suite) = scratchDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }

@@ -35,17 +35,25 @@ public struct DownloadFileStore: Sendable {
               size[.type] as? FileAttributeType == .typeRegular, (size[.size] as? NSNumber)?.int64Value == record.received, record.received > 0 else { return nil }
         return url
     }
+    /// The extension this download attempt asked for, falling back to the track's container for older manifests.
+    private func expectedExtension(for record: DownloadRecord) -> String {
+        if let target = record.targetExtension?.lowercased(), !target.isEmpty,
+           DownloadRequest.supportedExtensions.contains(target) {
+            return target
+        }
+        return DownloadRequest.fileExtension(for: record.track)
+    }
     /// URLSession temporary names carry no container hint. AVURLAsset requires it even for valid WAV/M4A bytes.
     /// Keep the attempt prefix so interrupted validation remains recoverable on the next launch.
     func prepareForValidation(_ temporary: URL, record: DownloadRecord) throws -> URL {
-        let ext = DownloadRequest.fileExtension(for: record.track)
+        let ext = expectedExtension(for: record)
         guard temporary.pathExtension.lowercased() != ext else { return temporary }
         let typed = temporary.appendingPathExtension(ext)
         try FileManager.default.moveItem(at: temporary, to: typed)
         return typed
     }
     func install(_ temporary: URL, record: DownloadRecord, scope: String) throws -> String {
-        let name = record.attempt.uuidString + "." + DownloadRequest.fileExtension(for: record.track)
+        let name = record.attempt.uuidString + "." + expectedExtension(for: record)
         let directory = folder(scope)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let target = directory.appendingPathComponent(name)
@@ -68,7 +76,7 @@ public struct DownloadFileStore: Sendable {
         }
         var result: [DownloadEvent] = []
         for record in active {
-            let installed = folder(scope).appendingPathComponent(record.attempt.uuidString + "." + DownloadRequest.fileExtension(for: record.track))
+            let installed = folder(scope).appendingPathComponent(record.attempt.uuidString + "." + expectedExtension(for: record))
             let candidates = [installed] + incoming.filter { $0.lastPathComponent.hasPrefix(record.attempt.uuidString + "_") }
             for url in candidates {
                 guard let values = try? FileManager.default.attributesOfItem(atPath: url.path),
@@ -83,7 +91,7 @@ public struct DownloadFileStore: Sendable {
         guard record.state != .complete else { return }
         let incoming = (try? FileManager.default.contentsOfDirectory(at: root.appendingPathComponent("incoming"), includingPropertiesForKeys: nil)) ?? []
         for url in incoming where url.lastPathComponent.hasPrefix(record.attempt.uuidString + "_") { try? FileManager.default.removeItem(at: url) }
-        let installed = folder(scope).appendingPathComponent(record.attempt.uuidString + "." + DownloadRequest.fileExtension(for: record.track))
+        let installed = folder(scope).appendingPathComponent(record.attempt.uuidString + "." + expectedExtension(for: record))
         try? FileManager.default.removeItem(at: installed)
     }
     /// Published audio is removed only by explicit storage actions, never by an obsolete delivery callback.

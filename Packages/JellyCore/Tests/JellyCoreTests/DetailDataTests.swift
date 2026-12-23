@@ -97,6 +97,31 @@ private func params(_ url: URL?) -> [String: String] {
     @Test func anEmptyArtistIdIsRejected() async {
         await #expect(throws: LibraryError.invalidResponse) { try await library("artist-empty.test").artistAlbums(artistID: "") }
         await #expect(throws: LibraryError.invalidResponse) { try await library("artist-empty.test").artistTopTracks(artistID: "") }
+        await #expect(throws: LibraryError.invalidResponse) { try await library("artist-empty.test").artistTracks(artistID: "") }
+    }
+
+    @Test func artistTracksPagesInAlbumOrderAndDropsDuplicates() async throws {
+        let first = (0..<200).map { itemJSON("Audio", "t\($0)", "Song \($0)") }
+        let second = [itemJSON("Audio", "t5", "Duplicate of t5"), itemJSON("Audio", "t300", "Last")]
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "artist-tracks-pages.test") { request in
+            recorder.record(request)
+            let start = Int(params(request.url)["StartIndex"] ?? "0") ?? 0
+            return (httpResponse(request.url), listJSON(start == 0 ? first : second, total: 202))
+        }
+
+        let tracks = try await library("artist-tracks-pages.test").artistTracks(artistID: "ar-1")
+
+        #expect(tracks.count == 201, "200 + one new song; the duplicate is dropped")
+        #expect(tracks.last?.title == "Last")
+        #expect(recorder.recorded.map { params($0.url)["StartIndex"] } == ["0", "200"])
+        let query = params(try #require(recorder.recorded.first?.url))
+        #expect(query["IncludeItemTypes"] == "Audio")
+        #expect(query["ArtistIds"] == "ar-1")
+        #expect(query["SortBy"] == "Album,ParentIndexNumber,IndexNumber,SortName")
+        #expect(query["SortOrder"] == "Ascending")
+        #expect(query["Recursive"] == "true")
+        #expect(query["Limit"] == "200")
     }
 
     // MARK: Both halves of the page
