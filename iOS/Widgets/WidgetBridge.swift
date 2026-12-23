@@ -1,5 +1,4 @@
 #if os(iOS)
-import ActivityKit
 import Foundation
 import JellyCore
 import Observation
@@ -7,78 +6,9 @@ import UIKit
 import WidgetKit
 
 @MainActor
-protocol LiveActivityDriver: AnyObject {
-    var areActivitiesEnabled: Bool { get }
-    func start(attributes: EphyrioNowPlayingAttributes, state: EphyrioNowPlayingAttributes.ContentState)
-    func update(_ state: EphyrioNowPlayingAttributes.ContentState)
-    func end()
-}
-
-final class LiveActivityBox: @unchecked Sendable {
-    private let activity: Activity<EphyrioNowPlayingAttributes>
-
-    init(_ activity: Activity<EphyrioNowPlayingAttributes>) {
-        self.activity = activity
-    }
-
-    func update(_ content: ActivityContent<EphyrioNowPlayingAttributes.ContentState>) async {
-        await activity.update(content)
-    }
-
-    func end() async {
-        await activity.end(nil, dismissalPolicy: .immediate)
-    }
-}
-
-@MainActor
-final class SystemLiveActivityDriver: LiveActivityDriver {
-    private var activity: LiveActivityBox?
-    private var pending: Task<Void, Never>?
-
-    var areActivitiesEnabled: Bool {
-        ActivityAuthorizationInfo().areActivitiesEnabled
-    }
-
-    func start(attributes: EphyrioNowPlayingAttributes, state: EphyrioNowPlayingAttributes.ContentState) {
-        guard areActivitiesEnabled else { return }
-        if activity != nil {
-            update(state)
-            return
-        }
-        let content = ActivityContent(state: state, staleDate: nil)
-        do {
-            activity = LiveActivityBox(try Activity.request(attributes: attributes, content: content))
-        } catch {
-            activity = nil
-        }
-    }
-
-    func update(_ state: EphyrioNowPlayingAttributes.ContentState) {
-        let content = ActivityContent(state: state, staleDate: nil)
-        let target = activity
-        let previous = pending
-        pending = Task { @MainActor in
-            await previous?.value
-            await target?.update(content)
-        }
-    }
-
-    func end() {
-        let target = activity
-        activity = nil
-        let previous = pending
-        pending = Task { @MainActor in
-            await previous?.value
-            await target?.end()
-        }
-    }
-}
-
-@MainActor
 final class WidgetBridge {
     private let player: PlayerEngine
     private let store: WidgetSnapshotStore
-    private let driver: any LiveActivityDriver
     private let isSignedIn: @MainActor () -> Bool
     private let isSigningOut: @MainActor () -> Bool
     private let now: @MainActor () -> Date
@@ -91,12 +21,10 @@ final class WidgetBridge {
     private var artworkTrackID: String?
     private var artworkRef: ImageRef?
     private var artworkFileName: String?
-    private var hasLiveActivity = false
 
     init(
         player: PlayerEngine,
         store: WidgetSnapshotStore = WidgetSnapshotStore(),
-        driver: any LiveActivityDriver = SystemLiveActivityDriver(),
         isSignedIn: @escaping @MainActor () -> Bool,
         isSigningOut: @escaping @MainActor () -> Bool = { false },
         now: @escaping @MainActor () -> Date = { Date() },
@@ -107,7 +35,6 @@ final class WidgetBridge {
     ) {
         self.player = player
         self.store = store
-        self.driver = driver
         self.isSignedIn = isSignedIn
         self.isSigningOut = isSigningOut
         self.now = now
@@ -179,26 +106,6 @@ final class WidgetBridge {
             artworkFileName: artworkName
         )
         store.save(snapshot)
-        let state = EphyrioNowPlayingAttributes.ContentState(
-            trackID: track.id,
-            title: track.title,
-            artist: track.artistName,
-            album: track.album?.name,
-            isPlaying: player.isPlaying,
-            isFavorite: track.isFavorite,
-            elapsed: elapsed,
-            duration: duration,
-            updatedAt: updatedAt,
-            artworkFileName: artworkName
-        )
-        if driver.areActivitiesEnabled {
-            if hasLiveActivity {
-                driver.update(state)
-            } else {
-                driver.start(attributes: EphyrioNowPlayingAttributes(sessionScope: "now-playing"), state: state)
-                hasLiveActivity = true
-            }
-        }
         reloadTimelines()
     }
 
@@ -211,10 +118,6 @@ final class WidgetBridge {
         store.clear()
         if signedIn {
             store.save(.empty(isSignedIn: true))
-        }
-        if hasLiveActivity {
-            driver.end()
-            hasLiveActivity = false
         }
         reloadTimelines()
     }

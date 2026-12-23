@@ -5,6 +5,5 @@ import WidgetKit
 struct EphyrioWidgetBundle: WidgetBundle {
     var body: some Widget {
         EphyrioNowPlayingWidget()
-        EphyrioLiveActivity()
     }
 }

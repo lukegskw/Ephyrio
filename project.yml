@@ -48,7 +48,6 @@ targets:
       properties:
         EphyrioAppStoreID: "6835109205"
         ITSAppUsesNonExemptEncryption: false
-        NSSupportsLiveActivities: true
         INIntentsSupported: [INPlayMediaIntent]
         INSupportedMediaCategories: [INMediaCategoryMusic]
         NSSiriUsageDescription: Use Siri to play songs, albums, artists and playlists from your Jellyfin library.

@@ -21401,43 +21401,43 @@
         }
       }
     },
-    "Control Ephyrio from your Home and Lock Screen.": {
+    "Control Ephyrio from your Home Screen.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Control Ephyrio from your Home and Lock Screen."
+            "value": "Control Ephyrio from your Home Screen."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Controle o Ephyrio na Tela de Início e na Tela de Bloqueio."
+            "value": "Controle o Ephyrio na Tela de Início."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Controla Ephyrio desde la pantalla de inicio y la pantalla de bloqueo."
+            "value": "Controla Ephyrio desde la pantalla de inicio."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Steuere Ephyrio über den Home-Bildschirm und den Sperrbildschirm."
+            "value": "Steuere Ephyrio über den Home-Bildschirm."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contrôlez Ephyrio depuis l’écran d’accueil et l’écran verrouillé."
+            "value": "Contrôlez Ephyrio depuis l’écran d’accueil."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Controlla Ephyrio dalla schermata Home e dalla schermata di blocco."
+            "value": "Controlla Ephyrio dalla schermata Home."
           }
         }
       }

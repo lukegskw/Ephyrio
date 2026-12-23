@@ -25,26 +25,6 @@ private final class StubWidgetBackend: PlaybackBackend {
 }
 
 @MainActor
-private final class FakeLiveActivityDriver: LiveActivityDriver {
-    var areActivitiesEnabled = true
-    var started: [(attributes: EphyrioNowPlayingAttributes, state: EphyrioNowPlayingAttributes.ContentState)] = []
-    var updates: [EphyrioNowPlayingAttributes.ContentState] = []
-    var endCount = 0
-
-    func start(attributes: EphyrioNowPlayingAttributes, state: EphyrioNowPlayingAttributes.ContentState) {
-        started.append((attributes, state))
-    }
-
-    func update(_ state: EphyrioNowPlayingAttributes.ContentState) {
-        updates.append(state)
-    }
-
-    func end() {
-        endCount += 1
-    }
-}
-
-@MainActor
 private final class FlagBox {
     var value: Bool
 
@@ -224,64 +204,18 @@ private func makeTemporaryRoot() -> URL {
             artworkFileName: nil
         )
         #expect(zeroDuration.playbackInterval == nil)
-
-        let activeState = EphyrioNowPlayingAttributes.ContentState(
-            trackID: "t1",
-            title: "Title",
-            artist: "Artist",
-            album: nil,
-            isPlaying: true,
-            isFavorite: false,
-            elapsed: 50,
-            duration: 200,
-            updatedAt: updated,
-            artworkFileName: nil
-        )
-        let stateInterval = try #require(activeState.playbackInterval)
-        #expect(stateInterval.lowerBound == updated.addingTimeInterval(-50))
-        #expect(stateInterval.upperBound == updated.addingTimeInterval(150))
-
-        let pausedState = EphyrioNowPlayingAttributes.ContentState(
-            trackID: "t1",
-            title: "Title",
-            artist: "Artist",
-            album: nil,
-            isPlaying: false,
-            isFavorite: false,
-            elapsed: 50,
-            duration: 200,
-            updatedAt: updated,
-            artworkFileName: nil
-        )
-        #expect(pausedState.playbackInterval == nil)
-
-        let zeroState = EphyrioNowPlayingAttributes.ContentState(
-            trackID: "t1",
-            title: "Title",
-            artist: "Artist",
-            album: nil,
-            isPlaying: true,
-            isFavorite: false,
-            elapsed: 50,
-            duration: 0,
-            updatedAt: updated,
-            artworkFileName: nil
-        )
-        #expect(zeroState.playbackInterval == nil)
     }
 
-    @Test func bridgePublishesSnapshotsUpdatesLiveActivityAndIgnoresElapsedTicks() async throws {
+    @Test func bridgePublishesSnapshotsAndIgnoresElapsedTicks() async throws {
         let root = makeTemporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = WidgetSnapshotStore(root: root)
-        let driver = FakeLiveActivityDriver()
         let (engine, backend) = makeEngine()
         var reloads = 0
         let fixedDate = Date(timeIntervalSince1970: 1_700_000_000)
         let bridge = WidgetBridge(
             player: engine,
             store: store,
-            driver: driver,
             isSignedIn: { true },
             now: { fixedDate },
             reloadTimelines: { reloads += 1 }
@@ -304,41 +238,28 @@ private func makeTemporaryRoot() -> URL {
         #expect(snapshot.updatedAt == fixedDate)
         #expect(reloads >= 2)
 
-        let started = try #require(driver.started.first)
-        #expect(started.attributes.sessionScope == "now-playing")
-        #expect(started.state.trackID == "track-0")
-        #expect(started.state.isPlaying)
-        #expect(started.state.duration == 180)
-
         engine.pause()
         #expect(await waitUntil { !store.load().isPlaying })
-        #expect(driver.updates.last?.trackID == "track-0")
-        #expect(driver.updates.last?.isPlaying == false)
 
         engine.setFavorite(true, forTrackID: "track-0")
         #expect(await waitUntil { store.load().isFavorite })
-        #expect(driver.updates.last?.isFavorite == true)
 
         let reloadsBeforeTick = reloads
-        let updatesBeforeTick = driver.updates.count
         backend.onEvent?(.timeChanged(elapsed: 12.5, duration: nil))
         for _ in 0..<20 { await Task.yield() }
         #expect(engine.elapsed == 12.5)
         #expect(reloads == reloadsBeforeTick)
-        #expect(driver.updates.count == updatesBeforeTick)
         #expect(store.load().elapsed == 0)
 
         engine.stop()
-        #expect(await waitUntil { driver.endCount == 1 && store.load() == .empty(isSignedIn: true) })
+        #expect(await waitUntil { store.load() == .empty(isSignedIn: true) })
         #expect(store.load() == .empty(isSignedIn: true))
-        #expect(driver.endCount == 1)
     }
 
     @Test func bridgeDownscalesAndPublishesArtwork() async throws {
         let root = makeTemporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = WidgetSnapshotStore(root: root)
-        let driver = FakeLiveActivityDriver()
         let (engine, _) = makeEngine()
         let imageRef = ImageRef(itemID: "artwork-1", tag: "1")
         let format = UIGraphicsImageRendererFormat()
@@ -353,7 +274,6 @@ private func makeTemporaryRoot() -> URL {
         let bridge = WidgetBridge(
             player: engine,
             store: store,
-            driver: driver,
             isSignedIn: { true },
             loadArtwork: { ref in
                 loadedRefs.append(ref)
@@ -372,44 +292,39 @@ private func makeTemporaryRoot() -> URL {
         let image = try #require(UIImage(data: jpeg))
         let cgImage = try #require(image.cgImage)
         #expect(max(cgImage.width, cgImage.height) == 240)
-        #expect(driver.updates.last?.artworkFileName == fileName)
 
         let direct = try #require(WidgetBridge.downscaledArtworkJPEG(from: sourceData))
         let directImage = try #require(UIImage(data: direct)?.cgImage)
         #expect(max(directImage.width, directImage.height) == 240)
     }
 
-    @Test func bridgeClearsSnapshotAndEndsActivityOnSignOut() async throws {
+    @Test func bridgeClearsSnapshotOnSignOut() async throws {
         let root = makeTemporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = WidgetSnapshotStore(root: root)
-        let driver = FakeLiveActivityDriver()
         let (engine, _) = makeEngine()
         let signedIn = FlagBox(true)
         let signingOut = FlagBox(false)
         let bridge = WidgetBridge(
             player: engine,
             store: store,
-            driver: driver,
             isSignedIn: { signedIn.value },
             isSigningOut: { signingOut.value },
             reloadTimelines: {}
         )
         bridge.start()
         engine.play([makeTrack("track-0")])
-        #expect(await waitUntil { store.load().trackID == "track-0" && driver.started.count == 1 })
+        #expect(await waitUntil { store.load().trackID == "track-0" })
 
         signingOut.value = true
         bridge.notifySessionChanged()
         #expect(store.load() == .empty(isSignedIn: false))
-        #expect(driver.endCount == 1)
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("snapshot.json").path))
 
         signedIn.value = false
         signingOut.value = false
         bridge.notifySessionChanged()
         #expect(store.load() == .empty(isSignedIn: false))
-        #expect(driver.endCount == 1)
     }
 
     @Test func intentActionsAndSleepTimerOptionsMapAndExecute() async throws {

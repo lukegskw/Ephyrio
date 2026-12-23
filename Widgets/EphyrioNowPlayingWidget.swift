@@ -70,8 +70,8 @@ struct EphyrioNowPlayingWidget: Widget {
             EphyrioNowPlayingWidgetView(entry: entry)
         }
         .configurationDisplayName("Now Playing")
-        .description("Control Ephyrio from your Home and Lock Screen.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
+        .description("Control Ephyrio from your Home Screen.")
+        .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }
 }
@@ -88,21 +88,13 @@ struct EphyrioNowPlayingWidgetView: View {
     var body: some View {
         content
             .containerBackground(for: .widget) {
-                if family == .accessoryRectangular || family == .accessoryCircular {
-                    Color.clear
-                } else {
-                    WidgetStyle.background
-                }
+                WidgetStyle.background
             }
     }
 
     @ViewBuilder
     private var content: some View {
         switch family {
-        case .accessoryRectangular:
-            accessoryRectangular
-        case .accessoryCircular:
-            accessoryCircular
         case .systemMedium:
             medium
         default:
@@ -145,27 +137,42 @@ struct EphyrioNowPlayingWidgetView: View {
     private var medium: some View {
         HStack(spacing: 14) {
             artwork(size: 92, cornerRadius: 16)
-            VStack(alignment: .leading, spacing: 4) {
-                if snapshot.trackID != nil {
-                    Text(snapshot.title ?? "")
-                        .font(.headline)
-                        .foregroundStyle(WidgetStyle.text)
-                        .lineLimit(1)
-                    Text(snapshot.artist ?? "")
-                        .font(.subheadline)
-                        .foregroundStyle(WidgetStyle.muted)
-                        .lineLimit(1)
-                } else {
-                    Text(snapshot.isSignedIn ? "Nothing playing" : "Sign in to Ephyrio")
-                        .font(.headline)
-                        .foregroundStyle(WidgetStyle.text)
-                        .lineLimit(2)
-                    Text("Ephyrio")
-                        .font(.subheadline)
-                        .foregroundStyle(WidgetStyle.muted)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if snapshot.trackID != nil {
+                            Text(snapshot.title ?? "")
+                                .font(.headline)
+                                .foregroundStyle(WidgetStyle.text)
+                                .lineLimit(1)
+                            Text(snapshot.artist ?? "")
+                                .font(.subheadline)
+                                .foregroundStyle(WidgetStyle.muted)
+                                .lineLimit(1)
+                        } else {
+                            Text(snapshot.isSignedIn ? "Nothing playing" : "Sign in to Ephyrio")
+                                .font(.headline)
+                                .foregroundStyle(WidgetStyle.text)
+                                .lineLimit(2)
+                            Text("Ephyrio")
+                                .font(.subheadline)
+                                .foregroundStyle(WidgetStyle.muted)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    Button(intent: ToggleFavoriteIntent()) {
+                        Image(systemName: snapshot.isFavorite ? "heart.fill" : "heart")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(snapshot.isFavorite ? WidgetStyle.gold : WidgetStyle.text)
+                            .frame(width: 32, height: 32)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(snapshot.trackID == nil)
+                    .accessibilityLabel(snapshot.isFavorite ? Text("Remove from favorites") : Text("Add to favorites"))
                 }
-                Spacer(minLength: 4)
-                HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                HStack(spacing: 16) {
+                    Spacer(minLength: 0)
                     Button(intent: PreviousTrackIntent()) {
                         Image(systemName: "backward.fill")
                             .font(.system(size: 18, weight: .semibold))
@@ -184,62 +191,11 @@ struct EphyrioNowPlayingWidgetView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Next track"))
                     Spacer(minLength: 0)
-                    Button(intent: ToggleFavoriteIntent()) {
-                        Image(systemName: snapshot.isFavorite ? "heart.fill" : "heart")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(snapshot.isFavorite ? WidgetStyle.gold : WidgetStyle.text)
-                            .frame(width: 36, height: 36)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(snapshot.isFavorite ? Text("Remove from favorites") : Text("Add to favorites"))
                 }
                 .disabled(snapshot.trackID == nil)
             }
         }
         .padding(16)
-    }
-
-    private var accessoryRectangular: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if snapshot.trackID != nil {
-                Text(snapshot.title ?? "")
-                    .font(.headline)
-                    .lineLimit(1)
-                Text(snapshot.artist ?? "")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Image(systemName: snapshot.isPlaying ? "waveform" : "pause.fill")
-                    .font(.caption2)
-                    .foregroundStyle(WidgetStyle.accent)
-            } else {
-                Text(snapshot.isSignedIn ? "Nothing playing" : "Sign in to Ephyrio")
-                    .font(.headline)
-                    .lineLimit(2)
-                Text("Ephyrio")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var accessoryCircular: some View {
-        ZStack {
-            if snapshot.trackID != nil, snapshot.duration > 0 {
-                let progress = min(max(snapshot.elapsed / snapshot.duration, 0), 1)
-                Circle()
-                    .stroke(WidgetStyle.muted.opacity(0.35), lineWidth: 3)
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(WidgetStyle.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            Image(systemName: snapshot.trackID == nil ? "music.note" : (snapshot.isPlaying ? "waveform" : "pause.fill"))
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(snapshot.trackID == nil ? WidgetStyle.muted : WidgetStyle.text)
-        }
-        .padding(8)
     }
 
     private func playbackButton(size: CGFloat) -> some View {
