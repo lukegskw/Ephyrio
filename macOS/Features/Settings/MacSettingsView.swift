@@ -174,16 +174,19 @@ struct MacSettingsView: View {
             }
             if let sync = librarySync, let synchronize {
                 Section(L10n.text("Library sync")) {
-                    if sync.isSyncing {
-                        HStack(spacing: 10) {
-                            ProgressView().controlSize(.small)
-                            Text(L10n.text("Syncing library…"))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
                     if let date = sync.lastSynced { Text(L10n.text("Last synced \(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLanguageSettings.shared.locale)))")).font(.caption) }
                     if let error = sync.error { Text(L10n.key(error)).foregroundStyle(.secondary) }
-                    Button(L10n.text("Sync library now")) { Task { await synchronize() } }.disabled(sync.isSyncing)
+                    Button {
+                        Task { await synchronize() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if sync.isSyncing {
+                                ProgressView().controlSize(.small)
+                            }
+                            Text(sync.isSyncing ? L10n.text("Syncing library…") : L10n.text("Sync library now"))
+                        }
+                    }
+                    .disabled(sync.isSyncing)
                 }
             }
             Section(L10n.text("About")) { RateAppButton(); SupportButton(); PrivacyPolicyButton(); LicensesButton() }

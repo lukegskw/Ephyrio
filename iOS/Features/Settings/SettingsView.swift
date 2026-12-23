@@ -109,7 +109,7 @@ struct SettingsView: View {
 
                 if let libraryFilter = context.libraryFilter {
                     Section {
-                        menuRow(L10n.text("Music library"), selection: Binding(
+                        menuRow(L10n.text("Library"), value: selectedLibraryName(libraryFilter), selection: Binding(
                             get: { libraryFilter.selectedLibraryID },
                             set: { libraryFilter.select($0) }), id: "settings.musicLibrary") {
                             Text(L10n.text("All music libraries")).tag(String?.none)
@@ -137,7 +137,7 @@ struct SettingsView: View {
                 .listRowBackground(Theme.ink2)
 
                 Section {
-                    menuRow(L10n.text("Download quality"), selection: Binding(
+                    menuRow(L10n.text("Download quality"), value: context.streaming.downloadQuality.displayName, selection: Binding(
                         get: { context.streaming.downloadQuality },
                         set: { context.streaming.setDownloadQuality($0) }), id: "settings.quality.download") {
                         ForEach(StreamQuality.allCases, id: \.self) { Text($0.displayName).tag($0) }
@@ -164,7 +164,7 @@ struct SettingsView: View {
                 .listRowBackground(Theme.ink2)
 
                 Section {
-                    menuRow(L10n.text("Volume normalization"), selection: Binding(
+                    menuRow(L10n.text("Volume normalization"), value: context.streaming.replayGain.displayName, selection: Binding(
                         get: { context.streaming.replayGain },
                         set: { context.streaming.setReplayGain($0) }), id: "settings.replayGain") {
                         ForEach(ReplayGainMode.allCases, id: \.self) { mode in
@@ -178,17 +178,20 @@ struct SettingsView: View {
 
                 if let sync = context.librarySync, let synchronize = context.synchronize {
                     Section(L10n.text("Library sync")) {
-                        if sync.isSyncing {
-                            HStack(spacing: 12) {
-                                ProgressView()
-                                Text(L10n.text("Syncing library…"))
-                                    .foregroundStyle(Theme.muted)
-                            }
-                        }
                         if let date = sync.lastSynced { Text(L10n.text("Last synced \(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLanguageSettings.shared.locale)))")).font(.footnote) }
                         if let error = sync.error { Text(L10n.key(error)).foregroundStyle(Theme.gold) }
-                        Button(L10n.text("Sync library now")) { Task { await synchronize() } }.disabled(sync.isSyncing)
-                            .accessibilityIdentifier("settings.syncLibrary")
+                        Button {
+                            Task { await synchronize() }
+                        } label: {
+                            HStack(spacing: 10) {
+                                if sync.isSyncing {
+                                    ProgressView()
+                                }
+                                Text(sync.isSyncing ? L10n.text("Syncing library…") : L10n.text("Sync library now"))
+                            }
+                        }
+                        .disabled(sync.isSyncing)
+                        .accessibilityIdentifier("settings.syncLibrary")
                     }.listRowBackground(Theme.ink2)
                 }
                 Section {
@@ -290,8 +293,15 @@ struct SettingsView: View {
         .accessibilityIdentifier("settings")
     }
 
+    private func selectedLibraryName(_ filter: MusicLibraryFilterModel) -> String {
+        guard let id = filter.selectedLibraryID, let library = filter.libraries.first(where: { $0.id == id }) else {
+            return L10n.text("All music libraries")
+        }
+        return library.name
+    }
+
     private func qualityPicker(_ title: String, network: NetworkKind, id: String) -> some View {
-        menuRow(title, selection: Binding(get: { context.streaming.quality(for: network) },
+        menuRow(title, value: context.streaming.quality(for: network).displayName, selection: Binding(get: { context.streaming.quality(for: network) },
                                           set: { context.streaming.setQuality($0, for: network) }), id: id) {
             ForEach(StreamQuality.allCases, id: \.self) { Text($0.displayName).tag($0) }
         }
@@ -299,6 +309,7 @@ struct SettingsView: View {
 
     private func menuRow<SelectionValue: Hashable, Content: View>(
         _ title: String,
+        value: String,
         selection: Binding<SelectionValue>,
         id: String,
         @ViewBuilder content: () -> Content
@@ -306,14 +317,24 @@ struct SettingsView: View {
         HStack(spacing: 12) {
             Text(title)
                 .foregroundStyle(Theme.text)
-                .multilineTextAlignment(.leading)
+                .lineLimit(1)
             Spacer(minLength: 8)
-            Picker(title, selection: selection) {
-                content()
+            Menu {
+                Picker(title, selection: selection) {
+                    content()
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(value)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.semibold))
+                }
+                .foregroundStyle(Theme.accent)
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .accessibilityLabel(title)
+            .layoutPriority(1)
+            .accessibilityLabel("\(title), \(value)")
             .accessibilityIdentifier(id)
         }
     }

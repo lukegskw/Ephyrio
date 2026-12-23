@@ -1,6 +1,11 @@
 import SwiftUI
 
 struct AppLanguagePicker: View {
+    private var currentTitle: String {
+        let selection = AppLanguageSettings.shared.selection
+        return selection == .system ? L10n.text("System language") : selection.nativeName
+    }
+
     var body: some View {
         #if os(tvOS)
         TVLanguagePicker()
@@ -9,17 +14,27 @@ struct AppLanguagePicker: View {
         HStack(spacing: 12) {
             Text(L10n.text("Language"))
                 .foregroundStyle(Theme.text)
-                .multilineTextAlignment(.leading)
+                .lineLimit(1)
             Spacer(minLength: 8)
-            Picker(L10n.text("Language"), selection: $settings.selection) {
-                ForEach(AppLanguage.allCases) { language in
-                    Text(language == .system ? L10n.text("System language") : language.nativeName)
-                        .tag(language)
+            Menu {
+                Picker(L10n.text("Language"), selection: $settings.selection) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language == .system ? L10n.text("System language") : language.nativeName)
+                            .tag(language)
+                    }
                 }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(currentTitle)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.semibold))
+                }
+                .foregroundStyle(Theme.accent)
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .accessibilityLabel(L10n.text("Language"))
+            .layoutPriority(1)
+            .accessibilityLabel("\(L10n.text("Language")), \(currentTitle)")
             .accessibilityIdentifier("settings.language")
         }
         #else

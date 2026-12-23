@@ -55,16 +55,26 @@ struct DownloadsView: View {
                     HStack(spacing: 12) {
                         Text(L10n.text("Download quality"))
                             .foregroundStyle(Theme.text)
-                            .multilineTextAlignment(.leading)
+                            .lineLimit(1)
                         Spacer(minLength: 8)
-                        Picker(L10n.text("Download quality"), selection: Binding(
-                            get: { streaming.downloadQuality },
-                            set: { streaming.setDownloadQuality($0) })) {
-                            ForEach(StreamQuality.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                        Menu {
+                            Picker(L10n.text("Download quality"), selection: Binding(
+                                get: { streaming.downloadQuality },
+                                set: { streaming.setDownloadQuality($0) })) {
+                                ForEach(StreamQuality.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(streaming.downloadQuality.displayName)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.caption2.weight(.semibold))
+                            }
+                            .foregroundStyle(Theme.accent)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .accessibilityLabel(L10n.text("Download quality"))
+                        .layoutPriority(1)
+                        .accessibilityLabel("\(L10n.text("Download quality")), \(streaming.downloadQuality.displayName)")
                         .accessibilityIdentifier("downloads.quality")
                     }
                 }

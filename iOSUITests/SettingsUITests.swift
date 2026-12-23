@@ -8,7 +8,9 @@ final class SettingsUITests: XCTestCase {
         let app = openSettings()
         XCTAssertEqual(app.descendants(matching: .any)["settings.user"].value as? String, "lucas")
         XCTAssertEqual(app.descendants(matching: .any)["settings.server"].value as? String, "https://jellyfin.example")
-        XCTAssertFalse((app.descendants(matching: .any)["settings.cacheSize"].value as? String ?? "").isEmpty, "the cache size is shown")
+        let cacheSize = app.descendants(matching: .any)["settings.cacheSize"]
+        reveal(cacheSize, in: app)
+        XCTAssertFalse((cacheSize.value as? String ?? "").isEmpty, "the cache size is shown")
         let version = app.descendants(matching: .any)["settings.version"]
         reveal(version, in: app)
         XCTAssertEqual(version.value as? String, "1.0 (1)")

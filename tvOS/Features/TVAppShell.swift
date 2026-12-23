@@ -269,18 +269,16 @@ private struct TVSettingsView: View {
 
                 if let sync = context.librarySync, let synchronize = context.synchronize {
                     section(L10n.text("Library sync")) {
-                        if sync.isSyncing {
-                            HStack(spacing: 16) {
-                                ProgressView()
-                                Text(L10n.text("Syncing library…"))
-                                    .foregroundStyle(Theme.muted)
-                            }
-                        }
                         if let error = sync.error { Text(L10n.key(error)).foregroundStyle(Theme.gold) }
                         Button {
                             Task { await synchronize() }
                         } label: {
-                            Text(L10n.text("Sync library now"))
+                            HStack(spacing: 16) {
+                                if sync.isSyncing {
+                                    ProgressView()
+                                }
+                                Text(sync.isSyncing ? L10n.text("Syncing library…") : L10n.text("Sync library now"))
+                            }
                         }
                         .jellyRowButton()
                         .disabled(sync.isSyncing)
