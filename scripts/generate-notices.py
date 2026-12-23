@@ -10,11 +10,15 @@ OUTPUT = ROOT / "Shared/Resources/ThirdPartyNotices.txt"
 
 
 def checkout_path(package: Path, name: str) -> Path:
-    dir_name = "Get" if name == "get" else name
+    dir_name = {"get": "Get", "sparkle": "Sparkle"}.get(name, name)
     local = package / ".build/checkouts" / dir_name
     if local.exists():
         return local
-    derived = sorted((Path.home() / "Library/Developer/Xcode/DerivedData").glob(f"Ephyrio-*/SourcePackages/checkouts/{dir_name}"))
+    derived = sorted(
+        (Path.home() / "Library/Developer/Xcode/DerivedData").glob(f"Ephyrio-*/SourcePackages/checkouts/{dir_name}"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
     if derived:
         return derived[0]
     return local
@@ -30,7 +34,12 @@ def resolved_pins(package: Path) -> list[dict]:
             for pin in json.loads(resolved.read_text()).get("pins", []):
                 pins_by_id[pin["identity"]] = pin
     if len(pins_by_id) <= len(json.loads((package / "Package.resolved").read_text()).get("pins", [])):
-        for state_file in sorted((Path.home() / "Library/Developer/Xcode/DerivedData").glob("Ephyrio-*/SourcePackages/workspace-state.json")):
+        state_files = sorted(
+            (Path.home() / "Library/Developer/Xcode/DerivedData").glob("Ephyrio-*/SourcePackages/workspace-state.json"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        for state_file in state_files:
             data = json.loads(state_file.read_text())
             for dep in data.get("object", {}).get("dependencies", []):
                 ref = dep.get("packageRef", {})
