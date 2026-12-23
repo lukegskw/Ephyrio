@@ -4,10 +4,10 @@ import CoreImage.CIFilterBuiltins
 #endif
 
 enum Support {
-    static let url = URL(string: "https://lukegskw.github.io/vouchpass-frontend/support")!
+    static let url = URL(string: "https://lukegskw.github.io/Ephyrio/support.html")!
 }
 enum PrivacyPolicy {
-    static let url = URL(string: "https://lukegskw.github.io/vouchpass-frontend/privacy-ephyrio")!
+    static let url = URL(string: "https://lukegskw.github.io/Ephyrio/privacy.html")!
 }
 enum AppStoreReview {
     static var writeReviewURL: URL {

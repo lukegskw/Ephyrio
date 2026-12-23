@@ -231,6 +231,7 @@
   "bundle_identifier": "com.gigliodev.ephyrio",
   "app_store_id": "6835109205",
   "version": "1.0.4",
-  "support_url": "https://lukegskw.github.io/vouchpass-frontend/support",
-  "privacy_policy_url": "https://lukegskw.github.io/vouchpass-frontend/privacy-ephyrio"
+  "support_url": "https://lukegskw.github.io/Ephyrio/support.html",
+  "privacy_policy_url": "https://lukegskw.github.io/Ephyrio/privacy.html",
+  "marketing_url": "https://lukegskw.github.io/Ephyrio/"
 }

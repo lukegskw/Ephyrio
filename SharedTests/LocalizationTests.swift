@@ -56,7 +56,9 @@ import JellyCore
     }
 
     @Test func supportUsesExactlyTheOwnerSelectedExternalChannel() {
-        #expect(Support.url.absoluteString == "https://lukegskw.github.io/vouchpass-frontend/support")
+        #expect(Support.url.absoluteString == "https://lukegskw.github.io/Ephyrio/support.html")
         #expect(Support.url.query == nil && Support.url.fragment == nil)
+        #expect(PrivacyPolicy.url.absoluteString == "https://lukegskw.github.io/Ephyrio/privacy.html")
+        #expect(PrivacyPolicy.url.query == nil && PrivacyPolicy.url.fragment == nil)
     }
 }
