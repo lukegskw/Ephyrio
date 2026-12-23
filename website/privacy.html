@@ -24,7 +24,7 @@
 
   <main class="container prose-page">
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: December 22, 2026</p>
+    <p class="updated">Last updated: December 23, 2026</p>
 
     <p>
       Ephyrio is a client for your own self-hosted Jellyfin server. The developer does not operate a music backend, does not require an Ephyrio account, and does not include analytics, advertising, or tracking SDKs.
@@ -39,8 +39,9 @@
 
     <h2>Data stored on your device</h2>
     <ul>
-      <li>Access tokens are stored in the Apple Keychain on your device. Passwords are never saved.</li>
-      <li>Library metadata caches, artwork caches, lyrics caches, recent searches, playback queue state, language/quality preferences, and iPhone/iPad offline downloads are stored locally in the app container.</li>
+      <li>Access tokens for your signed-in accounts are stored in the Apple Keychain on your device. Passwords are never saved.</li>
+      <li>Library metadata caches, artwork caches, lyrics caches, recent searches, playback queue state, language/quality/ReplayGain preferences, and iPhone, iPad, and macOS offline downloads are stored locally in the app container.</li>
+      <li>On iOS, a minimal Now Playing snapshot (track title, artist, album, playback state, and a local artwork thumbnail) is stored in the on-device App Group solely to power Home Screen widgets. No server URLs or access tokens are stored there.</li>
       <li>Signing out removes your stored session and clears account-scoped caches. Clearing caches in Settings keeps your downloaded audio separate.</li>
     </ul>
 
@@ -49,6 +50,7 @@
       <li>If you enable Siri, Apple processes voice requests under Apple's privacy terms before handing resolved media requests to Ephyrio.</li>
       <li>If you use Chromecast on iOS, discovery happens over local Wi-Fi/Bonjour only (no Bluetooth permission is requested). Streaming connects the Cast device to the URL provided by your Jellyfin server.</li>
       <li>If you use Apple Watch, playback state and small artwork thumbnails stay on your paired devices via Apple WatchConnectivity.</li>
+      <li>On the direct macOS GitHub download build (outside the Mac App Store), Ephyrio uses Sparkle to check <code>github.com/lukegskw/Ephyrio</code> for app updates without sending personal or library data. You can disable automatic checks in Settings.</li>
     </ul>
 
     <h2>Open source &amp; contact</h2>

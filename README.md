@@ -12,22 +12,22 @@
 ## Download
 
 - **macOS (Direct Download — Universal Apple Silicon & Intel, macOS 15+):**
-  Signed with Developer ID and notarized by Apple. Grab the latest `.dmg` from **[GitHub Releases](https://github.com/lukegskw/Ephyrio/releases/latest)** or the **[Ephyrio website](https://lukegskw.github.io/Ephyrio/)**.
+  Signed with Developer ID, notarized by Apple, and includes built-in Sparkle 2 updates. Grab the latest `.dmg` from **[GitHub Releases](https://github.com/lukegskw/Ephyrio/releases/latest)** or the **[Ephyrio website](https://lukegskw.github.io/Ephyrio/)**.
 - **iPhone, iPad, CarPlay, Apple Watch & Apple TV:**
   Download on the **[App Store](https://apps.apple.com/app/id6835109205)**.
 
 ## Features
 
-- **Direct play & smart transcoding:** FLAC, ALAC, WAV, MP3, and AAC direct play, with configurable HLS/AAC transcoding per network (Wi-Fi vs. cellular).
+- **Direct play, transcoding & ReplayGain:** FLAC, ALAC, WAV, MP3, and AAC direct play, configurable HLS/AAC transcoding per network (Wi-Fi vs. cellular), ReplayGain loudness normalization (track or album), and Sleep Timer.
 - **Home & discovery:** Recently played (deduplicated by album), recently added albums, favorites, top artists, random albums, balanced Artist Mixes, and automatic continuous playback (Autoplay via `InstantMix`).
-- **Full library & search:** Browse albums, artists, songs, playlists, genres, and favorites with sparse paging, sorting, an A–Z index, and debounced grouped search.
+- **Full library, playlists & multi-account:** Browse albums, artists, songs, playlists, genres, and favorites with sparse paging, sorting, A–Z index, Music Library filter, multiple Jellyfin accounts, and full playlist editing (reorder, remove, rename, delete).
 - **Synced lyrics (iOS, macOS, tvOS):** Fetches lyrics directly from your Jellyfin server (`GET /Audio/{id}/Lyrics`) with zero third-party network calls, line-by-line sync, scroll takeover, tap/click/select-to-seek, plain-text fallback, and offline disk cache.
-- **Offline downloads (iOS/iPadOS & CarPlay):** Background `URLSession` transfers with per-account isolation, Wi-Fi-only/cellular toggle, and seamless local playback.
-- **CarPlay & Siri:** Native CarPlay tabs (Home, Library with in-list A–Z paging, Playlists, Search) and in-app Siri media intents (`INPlayMediaIntent`).
-- **Casting & output routing:** Chromecast audio casting (Wi-Fi/Bonjour only, no Bluetooth prompt) alongside AirPlay on iOS.
+- **Offline downloads (iOS/iPadOS, CarPlay & macOS):** Background `URLSession` transfers for songs, albums, artists, and playlists with selectable transcoding quality (Original to 96 kbps), per-account isolation, Wi-Fi-only/cellular toggle, and live offline status badges.
+- **Widgets, Shortcuts, CarPlay & Siri:** Home Screen Now Playing widgets (Small & Medium), Apple Shortcuts actions, native CarPlay tabs (Home, Library with in-list A–Z paging, Playlists, Search), and in-app Siri media intents (`INPlayMediaIntent`).
+- **Casting & remote playback handoff:** Jellyfin remote session control & queue handoff to Apple TV and Mac, Chromecast audio casting (Wi-Fi/Bonjour only, no Bluetooth prompt), and AirPlay.
 - **Apple Watch companion remote:** `WatchConnectivity` remote with Now Playing, Digital Crown volume, Up Next queue, and quick library browsing.
-- **Mac workspace:** Native `NavigationSplitView` sidebar, sortable track `Table`, trailing queue/lyrics inspector, expanded player, drag-and-drop into queue/playlists, keyboard shortcuts, and media-key support.
-- **Apple TV experience:** Focus-driven shelves, timeline seeking, queue sheet, synced lyrics, and QR links for support/privacy.
+- **Mac workspace:** Native `NavigationSplitView` sidebar, dedicated Downloads view, sortable track `Table`, trailing queue/lyrics inspector, expanded player, drag-and-drop into queue/playlists, keyboard shortcuts, media keys, and built-in Sparkle 2 updates on the direct DMG.
+- **Apple TV experience:** Living Room Ambient full-screen mode with dominant-color artwork backdrops and synced lyrics, iPhone playback handoff receiver, focus-driven shelves, timeline seeking, queue sheet, and QR links for support/privacy.
 - **6 languages:** English, Brazilian Portuguese, Spanish, German, French, and Italian (system default or in-app override).
 
 ## Quick start (build from source)

@@ -45,7 +45,7 @@
           </a>
         </div>
         <p id="release-meta" class="release-meta">
-          Universal macOS build (Apple Silicon &amp; Intel) · macOS 15+ · Signed &amp; notarized by Apple
+          Universal macOS build (Apple Silicon &amp; Intel) · macOS 15+ · Signed, notarized &amp; built-in auto-updates
         </p>
       </div>
     </section>
@@ -67,15 +67,15 @@
         <div class="showcase-frame">
           <div class="showcase-panel" role="tabpanel" id="panel-mac" aria-labelledby="tab-mac">
             <img class="showcase-img" src="assets/screenshots/mac-home.jpg" alt="Ephyrio on macOS showing Home shelves, sidebar navigation, and persistent bottom player bar" />
-            <p class="showcase-caption">Native sidebar workspace, sortable track table, trailing queue and synced lyrics inspector, drag-and-drop playlists, and Mac media keys.</p>
+            <p class="showcase-caption">Native sidebar workspace, offline downloads with quality transcoding, sortable track table, queue &amp; synced lyrics inspector, full playlist editing, ReplayGain, Sleep Timer, remote handoff receiver, and Mac media keys.</p>
           </div>
           <div class="showcase-panel" role="tabpanel" id="panel-iphone" aria-labelledby="tab-iphone" hidden>
             <img class="showcase-img showcase-img-portrait" src="assets/screenshots/iphone-home.jpg" alt="Ephyrio on iPhone showing Home shelves and persistent mini-player" />
-            <p class="showcase-caption">Background offline downloads, CarPlay with A–Z index and Siri playback, Chromecast and AirPlay casting, and Apple Music-style synced lyrics.</p>
+            <p class="showcase-caption">Offline downloads with selectable quality &amp; artist downloads, Home Screen widgets &amp; Shortcuts, full playlist editing, CarPlay with A–Z index and Siri, Chromecast &amp; AirPlay, remote handoff, and synced lyrics.</p>
           </div>
           <div class="showcase-panel" role="tabpanel" id="panel-tv" aria-labelledby="tab-tv" hidden>
             <img class="showcase-img" src="assets/screenshots/tv-home.jpg" alt="Ephyrio on Apple TV showing focus-driven Home shelves" />
-            <p class="showcase-caption">Focus-driven shelves, big-screen synced lyrics with remote seek, queue sheet, and full Siri Remote control.</p>
+            <p class="showcase-caption">Living Room Ambient full-screen mode with dominant-color artwork backdrops and synced lyrics, iPhone playback handoff receiver, ReplayGain, Sleep Timer, multi-account support, and full Siri Remote control.</p>
           </div>
           <div class="showcase-panel" role="tabpanel" id="panel-watch" aria-labelledby="tab-watch" hidden>
             <img class="showcase-img showcase-img-watch" src="assets/screenshots/watch-player.jpg" alt="Ephyrio companion remote on Apple Watch showing Now Playing controls" />
@@ -95,38 +95,38 @@
         <div class="feature-grid">
           <article class="card">
             <span class="card-tag">Audio</span>
-            <h3>Direct play lossless</h3>
-            <p>Stream FLAC, ALAC, WAV, MP3, and AAC directly, or configure HLS/AAC transcoding separately for Wi-Fi and cellular.</p>
+            <h3>Direct play &amp; ReplayGain</h3>
+            <p>Stream FLAC, ALAC, WAV, MP3, and AAC directly or transcode per network, with ReplayGain loudness normalization (track or album) and Sleep Timer.</p>
           </article>
           <article class="card">
-            <span class="card-tag">Lyrics</span>
-            <h3>Synced lyrics</h3>
-            <p>Reads embedded tags, <code>.lrc</code> files, or server plugins straight from Jellyfin with tap-to-seek and offline caching. Zero third-party calls.</p>
+            <span class="card-tag">Lyrics &amp; TV</span>
+            <h3>Synced lyrics &amp; Ambient</h3>
+            <p>Reads embedded tags, <code>.lrc</code> files, or server plugins straight from Jellyfin with tap-to-seek, offline caching, and Apple TV Living Room Ambient mode.</p>
           </article>
           <article class="card">
             <span class="card-tag">Offline</span>
-            <h3>Background downloads</h3>
-            <p>Save songs, albums, and playlists on iPhone and iPad with account isolation and Wi-Fi-only or cellular control.</p>
+            <h3>Smart offline downloads</h3>
+            <p>Save songs, albums, entire artists, and playlists on iPhone, iPad, and macOS with selectable transcoding quality (Original to 96 kbps) and live offline badges.</p>
           </article>
           <article class="card">
-            <span class="card-tag">In the car</span>
-            <h3>CarPlay &amp; Siri</h3>
-            <p>Native CarPlay tabs with A–Z browsing suited to driving limits, plus in-app Siri voice requests to play your library hands-free.</p>
+            <span class="card-tag">Playlists &amp; Library</span>
+            <h3>Full editing &amp; multi-account</h3>
+            <p>Reorder, remove, rename, and delete Jellyfin playlists, filter to a specific music library, and switch seamlessly between multiple Jellyfin accounts or servers.</p>
           </article>
           <article class="card">
-            <span class="card-tag">Casting</span>
-            <h3>Chromecast &amp; AirPlay</h3>
-            <p>Cast audio over Wi-Fi/Bonjour from iOS with no Bluetooth prompt, or switch effortlessly to AirPlay speakers and headphones.</p>
+            <span class="card-tag">Ecosystem</span>
+            <h3>Widgets, Shortcuts &amp; CarPlay</h3>
+            <p>Home Screen Now Playing widgets, Apple Shortcuts actions, native CarPlay A–Z browsing, Siri voice playback, and Apple Watch companion remote.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Connected</span>
+            <h3>Handoff, Cast &amp; AirPlay</h3>
+            <p>Hand off your queue and control playback remotely on Apple TV and Mac via Jellyfin sessions, plus Chromecast (Wi-Fi/Bonjour) and AirPlay audio routing.</p>
           </article>
           <article class="card">
             <span class="card-tag">Discovery</span>
-            <h3>Autoplay &amp; Artist Mixes</h3>
-            <p>Keep music playing seamlessly via Jellyfin InstantMix when your queue ends, and explore balanced mixes seeded from your library.</p>
-          </article>
-          <article class="card">
-            <span class="card-tag">Localization</span>
-            <h3>Six languages</h3>
-            <p>English, Brazilian Portuguese, Spanish, German, French, and Italian — following your system language or an in-app override.</p>
+            <h3>Autoplay &amp; six languages</h3>
+            <p>Continuous Autoplay via Jellyfin InstantMix and balanced Artist Mixes, localized in English, Portuguese, Spanish, German, French, and Italian.</p>
           </article>
           <article class="card">
             <span class="card-tag">Open source</span>
@@ -163,6 +163,7 @@
             <li><strong>Architecture:</strong> <span>Universal (Apple Silicon arm64 &amp; Intel x86_64)</span></li>
             <li><strong>Requirements:</strong> <span>macOS 15 Sequoia or later &amp; a Jellyfin server</span></li>
             <li><strong>Security:</strong> <span>Hardened Runtime, Developer ID signed &amp; Apple Notarized</span></li>
+            <li><strong>Updates:</strong> <span>Built-in Sparkle 2 updates (EdDSA-verified via GitHub Releases)</span></li>
             <li><strong>Install:</strong> <span>Open the .dmg and drag Ephyrio into Applications</span></li>
           </ul>
         </div>
