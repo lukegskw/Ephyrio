@@ -431,7 +431,7 @@ private struct TVLyricsView: View {
                             }
                         } label: {
                             Text(line.text)
-                                .font(lyricFont(isActive: isActive))
+                                .font(.title2.bold())
                                 .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -493,11 +493,6 @@ private struct TVLyricsView: View {
         }
     }
 
-    private func lyricFont(isActive: Bool) -> Font {
-        if isActive { return .title.bold() }
-        return .title2.weight(.semibold)
-    }
-
     private func clock(_ seconds: TimeInterval) -> String {
         let value = seconds.isFinite ? Int(max(seconds, 0)) : 0
         return String(format: "%d:%02d", value / 60, value % 60)
@@ -522,14 +517,13 @@ private struct TVLyricLineButtonStyle: ButtonStyle {
             configuration.label
                 .padding(.horizontal, 24)
                 .padding(.vertical, 16)
-                .foregroundStyle(isFocused ? Theme.onAccent : (isActive ? Theme.text : Theme.text.opacity(0.72)))
+                .foregroundStyle(isFocused ? Theme.onAccent : (isActive ? Theme.text : Theme.text.opacity(0.45)))
                 .background(
                     isFocused ? Theme.accent : (isActive ? Theme.ink3 : Color.clear),
                     in: RoundedRectangle(cornerRadius: 18, style: .continuous)
                 )
                 .scaleEffect(isFocused ? 1.02 : 1.0, anchor: .leading)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isFocused)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: isActive)
         }
     }
 }
