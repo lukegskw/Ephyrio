@@ -17,7 +17,10 @@ struct MacLibraryContext {
     var restoresWindow = false
     var playlists = PlaylistEditor(playlists: { [] }, add: { _, _ in }, create: { name, tracks in
         Playlist(id: UUID().uuidString, name: name, trackCount: tracks.count)
-    })
+    }, remove: { _, _ in throw LibraryError.invalidResponse },
+       move: { _, _, _ in throw LibraryError.invalidResponse },
+       rename: { _, _ in throw LibraryError.invalidResponse },
+       delete: { _ in throw LibraryError.invalidResponse })
     var lyrics: LyricsModel = LyricsModel { _ in nil }
 
     static func live(_ session: UserSession) -> Self {
@@ -59,6 +62,9 @@ final class MacWorkspace {
     var selectedItem: LibraryEntry?
     var selectedQueueID: UUID?
     var playlistSelection: MacTrackSelection?
+    var renamingPlaylist: Playlist?
+    var deletingPlaylist: Playlist?
+    var renamePlaylistDraft = ""
     var notice: String?
     var playlistRevision = 0
     @ObservationIgnored var edits: [UUID: Task<Void, Never>] = [:]
@@ -213,6 +219,11 @@ struct MacMusicMenu: View {
         if item.canFavorite {
             Button(workspace.favorites.isFavorite(item.entityID, fallback: item.isFavorite) ? L10n.text("Unfavorite") : L10n.text("Favorite"),
                    systemImage: "heart") { workspace.toggleFavorite(item) }
+        }
+        if case .playlist(let playlist) = item {
+            Divider()
+            Button(L10n.text("Rename Playlist…"), systemImage: "pencil") { workspace.beginRenaming(playlist) }
+            Button(L10n.text("Delete Playlist…"), systemImage: "trash", role: .destructive) { workspace.beginDeleting(playlist) }
         }
         if case .track(let track) = item {
             if let album = track.albumForNavigation {

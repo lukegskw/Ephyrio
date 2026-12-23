@@ -70,6 +70,189 @@ private func params(_ url: URL?) -> [String: String] {
         await #expect(throws: LibraryError.invalidResponse) { try await library("pl-bad.test").createPlaylist(name: "   ", trackIDs: []) }
         await #expect(throws: LibraryError.invalidResponse) { try await library("pl-bad.test").createPlaylist(name: "Mix", trackIDs: []) }
     }
+
+    @Test func removingSongsDeletesEntryIdsFromPlaylist() async throws {
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "pl-remove.test") { request in
+            recorder.record(request)
+            return (httpResponse(request.url, status: 204), Data())
+        }
+        try await library("pl-remove.test").removeFromPlaylist(playlistID: "pl 1", entryIDs: ["e1", "", "e2"])
+
+        let request = try #require(recorder.recorded.first)
+        #expect(request.method == "DELETE")
+        #expect(request.url?.path == "/Playlists/pl%201/Items" || request.url?.path == "/Playlists/pl 1/Items")
+        #expect(params(request.url)["entryIds"] == "e1,e2", "empty entry ids are dropped")
+    }
+
+    @Test func removingManyEntriesIsChunkedAndEmptySelectionsAskNobody() async throws {
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "pl-remove-chunks.test") { request in
+            recorder.record(request)
+            return (httpResponse(request.url, status: 204), Data())
+        }
+        try await library("pl-remove-chunks.test").removeFromPlaylist(playlistID: "p", entryIDs: (0..<230).map { "e\($0)" })
+        let sent = recorder.recorded.map { params($0.url)["entryIds"]?.split(separator: ",").count ?? 0 }
+        #expect(sent == [100, 100, 30])
+
+        let emptyRecorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "pl-remove-none.test") { request in
+            emptyRecorder.record(request)
+            return (httpResponse(request.url, status: 204), Data())
+        }
+        try await library("pl-remove-none.test").removeFromPlaylist(playlistID: "p", entryIDs: ["", ""])
+        #expect(emptyRecorder.recorded.isEmpty)
+
+        MockURLProtocol.register(host: "pl-remove-fail.test") { request in (httpResponse(request.url, status: 403), Data()) }
+        await #expect(throws: LibraryError.httpStatus(403)) {
+            try await library("pl-remove-fail.test").removeFromPlaylist(playlistID: "p", entryIDs: ["e"])
+        }
+        await #expect(throws: LibraryError.invalidResponse) {
+            try await library("pl-remove-fail.test").removeFromPlaylist(playlistID: "", entryIDs: ["e"])
+        }
+    }
+
+    @Test func movingPlaylistItemPostsMoveEndpoint() async throws {
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "pl-move.test") { request in
+            recorder.record(request)
+            return (httpResponse(request.url, status: 204), Data())
+        }
+        try await library("pl-move.test").movePlaylistItem(playlistID: "pl 1", entryID: "entry/1", toIndex: 2)
+
+        let request = try #require(recorder.recorded.first)
+        #expect(request.method == "POST")
+        #expect(request.url?.path == "/Playlists/pl%201/Items/entry%2F1/Move/2"
+                || request.url?.path == "/Playlists/pl 1/Items/entry/1/Move/2")
+
+        await #expect(throws: LibraryError.invalidResponse) {
+            try await library("pl-move.test").movePlaylistItem(playlistID: "", entryID: "e", toIndex: 0)
+        }
+        await #expect(throws: LibraryError.invalidResponse) {
+            try await library("pl-move.test").movePlaylistItem(playlistID: "p", entryID: "", toIndex: 0)
+        }
+        await #expect(throws: LibraryError.invalidResponse) {
+            try await library("pl-move.test").movePlaylistItem(playlistID: "p", entryID: "e", toIndex: -1)
+        }
+        #expect(recorder.recorded.count == 1, "invalid arguments never reach the server")
+
+        MockURLProtocol.register(host: "pl-move-fail.test") { request in (httpResponse(request.url, status: 500), Data()) }
+        await #expect(throws: LibraryError.httpStatus(500)) {
+            try await library("pl-move-fail.test").movePlaylistItem(playlistID: "p", entryID: "e", toIndex: 0)
+        }
+    }
+
+    @Test func renamingPlaylistPostsOnlyName() async throws {
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "pl-rename.test") { request in
+            recorder.record(request)
+            return (httpResponse(request.url, status: 204), Data())
+        }
+        try await library("pl-rename.test").renamePlaylist(playlistID: "pl 1", name: "  Road trip  ")
+
+        let request = try #require(recorder.recorded.first)
+        #expect(request.method == "POST")
+        #expect(request.url?.path == "/Playlists/pl%201" || request.url?.path == "/Playlists/pl 1")
+        let json = try #require(try JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+        #expect(Set(json.keys) == ["Name"], "only the name is sent so items and permissions stay intact")
+        #expect(json["Name"] as? String == "Road trip")
+
+        await #expect(throws: LibraryError.invalidResponse) {
+            try await library("pl-rename.test").renamePlaylist(playlistID: "p", name: "   ")
+        }
+        await #expect(throws: LibraryError.invalidResponse) {
+            try await library("pl-rename.test").renamePlaylist(playlistID: "", name: "Name")
+        }
+        #expect(recorder.recorded.count == 1, "blank names and empty ids never reach the server")
+
+        MockURLProtocol.register(host: "pl-rename-fail.test") { request in (httpResponse(request.url, status: 503), Data()) }
+        await #expect(throws: LibraryError.httpStatus(503)) {
+            try await library("pl-rename-fail.test").renamePlaylist(playlistID: "p", name: "Name")
+        }
+    }
+
+    @Test func deletingPlaylistDeletesItem() async throws {
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "pl-delete.test") { request in
+            recorder.record(request)
+            return (httpResponse(request.url, status: 204), Data())
+        }
+        try await library("pl-delete.test").deletePlaylist(playlistID: "pl 1")
+
+        let request = try #require(recorder.recorded.first)
+        #expect(request.method == "DELETE")
+        #expect(request.url?.path == "/Items/pl%201" || request.url?.path == "/Items/pl 1")
+
+        await #expect(throws: LibraryError.invalidResponse) {
+            try await library("pl-delete.test").deletePlaylist(playlistID: "")
+        }
+        #expect(recorder.recorded.count == 1)
+
+        MockURLProtocol.register(host: "pl-delete-fail.test") { request in (httpResponse(request.url, status: 404), Data()) }
+        await #expect(throws: LibraryError.httpStatus(404)) {
+            try await library("pl-delete-fail.test").deletePlaylist(playlistID: "p")
+        }
+    }
+
+    @Test func playlistTracksPreservesPlaylistItemID() async throws {
+        let items = #"""
+        {"Items":[
+          {"Id":"t1","Name":"Song","Type":"Audio","PlaylistItemId":"entry-a"},
+          {"Id":"t1","Name":"Song","Type":"Audio","PlaylistItemId":"entry-b"}
+        ],"TotalRecordCount":2}
+        """#
+        MockURLProtocol.register(host: "pl-items.test") { request in
+            (httpResponse(request.url), Data(items.utf8))
+        }
+
+        let tracks = try await library("pl-items.test").playlistTracks(playlistID: "pl-1")
+
+        #expect(tracks.count == 2, "duplicate songs stay two entries")
+        #expect(tracks.map(\.id) == ["t1", "t1"])
+        #expect(tracks.map(\.playlistItemID) == ["entry-a", "entry-b"])
+    }
+
+    @Test func playlistWritesInvalidateCachedPlaylistData() async throws {
+        let page = #"""
+        {"Items":[{"Id":"t1","Name":"Song","Type":"Audio","PlaylistItemId":"entry-a"}],"TotalRecordCount":1}
+        """#
+        let recorder = FullRequestRecorder()
+        MockURLProtocol.register(host: "pl-cache.test") { request in
+            recorder.record(request)
+            if request.httpMethod == "GET" {
+                return (httpResponse(request.url), Data(page.utf8))
+            }
+            return (httpResponse(request.url, status: 204), Data())
+        }
+        let repository = LibraryRepository(scope: "playlist-writes",
+                                           store: Task { try LibraryCacheStore.open(inMemory: true) })
+        let cached = library("pl-cache.test").cached(using: repository)
+
+        func cachedGets() -> Int { recorder.recorded.filter { $0.method == "GET" }.count }
+        func checkInvalidates(_ name: String, _ operation: () async throws -> Void) async throws {
+            _ = try await cached.playlistTracks(playlistID: "pl-1")
+            let afterWarm = cachedGets()
+            let cachedTracks = try await cached.playlistTracks(playlistID: "pl-1")
+            #expect(cachedTracks.map(\.id) == ["t1"], "\(name): warm cache still serves the playlist")
+            #expect(cachedGets() == afterWarm, "\(name): a second read before the write must come from cache")
+            try await operation()
+            _ = try await cached.playlistTracks(playlistID: "pl-1")
+            #expect(cachedGets() == afterWarm + 1, "\(name): the write must invalidate cached playlist data")
+        }
+
+        try await checkInvalidates("remove") {
+            try await cached.removeFromPlaylist(playlistID: "pl-1", entryIDs: ["entry-a"])
+        }
+        try await checkInvalidates("move") {
+            try await cached.movePlaylistItem(playlistID: "pl-1", entryID: "entry-a", toIndex: 0)
+        }
+        try await checkInvalidates("rename") {
+            try await cached.renamePlaylist(playlistID: "pl-1", name: "Renamed")
+        }
+        try await checkInvalidates("delete") {
+            try await cached.deletePlaylist(playlistID: "pl-1")
+        }
+    }
 }
 
 @MainActor @Suite struct FavoriteStoreTests {

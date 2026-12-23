@@ -494,6 +494,53 @@ public struct LibraryClient: Sendable {
         await repository?.invalidateQueries()
     }
 
+    /// Removes playlist entries (`DELETE /Playlists/{id}/Items?entryIds=...`). Does nothing for no entries.
+    public func removeFromPlaylist(playlistID: String, entryIDs: [String]) async throws {
+        guard !playlistID.isEmpty else { throw LibraryError.invalidResponse }
+        let ids = entryIDs.filter { !$0.isEmpty }
+        guard !ids.isEmpty else { return }
+        // Entry ids go in the query; long selections are chunked so the address stays a sane length.
+        for start in stride(from: 0, to: ids.count, by: 100) {
+            let chunk = ids[start..<min(start + 100, ids.count)]
+            guard let url = requester.url(path: "/Playlists/\(URLEncoding.component(playlistID))/Items",
+                                          query: [("entryIds", chunk.joined(separator: ","))])
+            else { throw LibraryError.invalidResponse }
+            try await requester.send(requester.request(url: url, method: "DELETE"))
+        }
+        await repository?.invalidateQueries()
+    }
+
+    /// Moves one playlist entry to a zero-based position (`POST /Playlists/{id}/Items/{entryId}/Move/{newIndex}`).
+    public func movePlaylistItem(playlistID: String, entryID: String, toIndex newIndex: Int) async throws {
+        guard !playlistID.isEmpty, !entryID.isEmpty, newIndex >= 0,
+              let url = requester.url(path: "/Playlists/\(URLEncoding.component(playlistID))/Items/\(URLEncoding.component(entryID))/Move/\(newIndex)")
+        else { throw LibraryError.invalidResponse }
+        try await requester.send(requester.request(url: url, method: "POST"))
+        await repository?.invalidateQueries()
+    }
+
+    /// Renames a playlist without sending its songs or permissions (`POST /Playlists/{id}`).
+    public func renamePlaylist(playlistID: String, name: String) async throws {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !playlistID.isEmpty, !name.isEmpty,
+              let url = requester.url(path: "/Playlists/\(URLEncoding.component(playlistID))")
+        else { throw LibraryError.invalidResponse }
+        struct Body: Encodable {
+            let name: String
+            enum CodingKeys: String, CodingKey { case name = "Name" }
+        }
+        let body = try JSONEncoder().encode(Body(name: name))
+        try await requester.send(requester.request(url: url, method: "POST", body: body))
+        await repository?.invalidateQueries()
+    }
+
+    /// Deletes a playlist item (`DELETE /Items/{id}`). The server keeps the songs in the library.
+    public func deletePlaylist(playlistID: String) async throws {
+        guard !playlistID.isEmpty else { throw LibraryError.invalidResponse }
+        try await deleteItem(id: playlistID)
+        await repository?.invalidateQueries()
+    }
+
     /// Creates a music playlist with these songs (`POST /Playlists`) and returns it.
     public func createPlaylist(name: String, trackIDs: [String]) async throws -> Playlist {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)

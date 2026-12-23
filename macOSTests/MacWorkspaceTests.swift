@@ -103,6 +103,126 @@ import JellyCore
     }
 }
 
+private actor MacPlaylistWriteRecorder {
+    var lastRemove: (playlist: String, entries: [String])?
+    var lastMove: (playlist: String, entry: String, index: Int)?
+    var lastRename: (playlist: String, name: String)?
+    var lastDelete: String?
+    var calls = 0
+    var failure: Error?
+    func setFailure(_ error: Error?) { failure = error }
+    func remove(_ playlist: Playlist, _ entryIDs: [String]) throws {
+        if let failure { throw failure }
+        calls += 1; lastRemove = (playlist.id, entryIDs)
+    }
+    func move(_ playlist: Playlist, _ entryID: String, _ index: Int) throws {
+        if let failure { throw failure }
+        calls += 1; lastMove = (playlist.id, entryID, index)
+    }
+    func rename(_ playlist: Playlist, _ name: String) throws {
+        if let failure { throw failure }
+        calls += 1; lastRename = (playlist.id, name)
+    }
+    func delete(_ playlist: Playlist) throws {
+        if let failure { throw failure }
+        calls += 1; lastDelete = playlist.id
+    }
+}
+
+@MainActor @Suite struct MacPlaylistEditingTests {
+    private func workspace(_ recorder: MacPlaylistWriteRecorder) -> MacWorkspace {
+        var context = makeWorkspace().context
+        context.playlists = PlaylistEditor(
+            playlists: { [] }, add: { _, _ in },
+            create: { name, tracks in Playlist(id: "new", name: name, trackCount: tracks.count) },
+            remove: { playlist, entryIDs in try await recorder.remove(playlist, entryIDs) },
+            move: { playlist, entryID, index in try await recorder.move(playlist, entryID, index) },
+            rename: { playlist, name in try await recorder.rename(playlist, name) },
+            delete: { playlist in try await recorder.delete(playlist) })
+        return MacWorkspace(context: context)
+    }
+
+    @Test func renamePlaylistUpdatesOpenPathAndReportsFailure() async {
+        let recorder = MacPlaylistWriteRecorder()
+        let subject = workspace(recorder)
+        let playlist = Playlist(id: "p", name: "Old")
+        subject.path = [.item(.playlist(playlist))]
+        subject.selectedItem = .playlist(playlist)
+        let oldPlaylists = subject.context.library.list(for: LibraryContent(kind: .playlists))
+
+        #expect(await subject.renamePlaylist(playlist, name: "  New name  "))
+        #expect(await recorder.lastRename?.playlist == "p")
+        #expect(await recorder.lastRename?.name == "New name")
+        #expect(subject.path == [.item(.playlist(Playlist(id: "p", name: "New name")))])
+        #expect(subject.selectedItem == .playlist(Playlist(id: "p", name: "New name")))
+        #expect(subject.notice == "Playlist renamed")
+        #expect(subject.playlistRevision == 1)
+        #expect(subject.context.library.list(for: LibraryContent(kind: .playlists)) !== oldPlaylists)
+
+        await recorder.setFailure(LibraryError.httpStatus(500))
+        #expect(await subject.renamePlaylist(playlist, name: "Another") == false)
+        #expect(subject.path == [.item(.playlist(Playlist(id: "p", name: "New name")))], "failed rename leaves the path untouched")
+        #expect(subject.error == "Couldn't rename this playlist. Check your connection and try again.")
+        #expect(subject.playlistRevision == 1)
+        #expect(await recorder.calls == 1)
+        #expect(await subject.renamePlaylist(playlist, name: "   ") == false)
+    }
+
+    @Test func deletePlaylistPopsTheOpenPlaylistAndReportsFailure() async {
+        let recorder = MacPlaylistWriteRecorder()
+        let subject = workspace(recorder)
+        let playlist = Playlist(id: "p", name: "Road trip")
+        let other = Playlist(id: "q", name: "Other")
+        let album = Album(id: "a", title: "Album", artistName: "Artist")
+        subject.path = [.item(.playlist(other)), .item(.playlist(playlist)), .item(.album(album))]
+        subject.selectedItem = .playlist(playlist)
+        let oldPlaylists = subject.context.library.list(for: LibraryContent(kind: .playlists))
+
+        #expect(await subject.deletePlaylist(playlist))
+        #expect(await recorder.lastDelete == "p")
+        #expect(subject.path == [.item(.playlist(other)), .item(.album(album))])
+        #expect(subject.selectedItem == nil)
+        #expect(subject.notice == "Deleted Road trip")
+        #expect(subject.playlistRevision == 1)
+        #expect(subject.context.library.list(for: LibraryContent(kind: .playlists)) !== oldPlaylists)
+
+        await recorder.setFailure(LibraryError.httpStatus(500))
+        #expect(await subject.deletePlaylist(other) == false)
+        #expect(subject.path == [.item(.playlist(other)), .item(.album(album))], "failed delete leaves the path untouched")
+        #expect(subject.error == "Couldn't delete this playlist. Check your connection and try again.")
+        #expect(subject.playlistRevision == 1)
+    }
+
+    @Test func removeAndMovePlaylistEntriesReportSuccessAndFailure() async {
+        let recorder = MacPlaylistWriteRecorder()
+        let subject = workspace(recorder)
+        let playlist = Playlist(id: "p", name: "Road trip")
+
+        #expect(await subject.removeFromPlaylist(playlist, entryIDs: ["e1", "e2"]))
+        #expect(await recorder.lastRemove?.playlist == "p")
+        #expect(await recorder.lastRemove?.entries == ["e1", "e2"])
+        #expect(subject.notice == "Removed 2 songs from Road trip")
+        #expect(subject.playlistRevision == 1)
+
+        #expect(await subject.movePlaylistItem(playlist, entryID: "e1", toIndex: 3))
+        #expect(await recorder.lastMove?.playlist == "p")
+        #expect(await recorder.lastMove?.entry == "e1")
+        #expect(await recorder.lastMove?.index == 3)
+        #expect(subject.notice == "Playlist order updated")
+        #expect(subject.playlistRevision == 2)
+
+        await recorder.setFailure(LibraryError.httpStatus(500))
+        #expect(await subject.removeFromPlaylist(playlist, entryIDs: ["e1"]) == false)
+        #expect(subject.error == "Couldn't remove these songs. Check the playlist before trying again.")
+        #expect(subject.playlistRevision == 2)
+        #expect(await subject.movePlaylistItem(playlist, entryID: "e1", toIndex: 0) == false)
+        #expect(subject.error == "Couldn't reorder this playlist. Check your connection and try again.")
+        #expect(subject.playlistRevision == 2)
+        #expect(await subject.removeFromPlaylist(playlist, entryIDs: []) == false)
+        #expect(await subject.movePlaylistItem(playlist, entryID: "", toIndex: 0) == false)
+    }
+}
+
 @MainActor func makeWorkspace(home suppliedHome: HomeModel? = nil, play: @escaping @MainActor (PlaybackRequest) async throws -> Bool = { _ in true }) -> MacWorkspace {
     let player = PlayerEngine(backend: MacTestBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
     let home = suppliedHome ?? HomeModel(store: MacTestHomeStore()) { HomeLoadResult(snapshot: HomeSnapshot()) }

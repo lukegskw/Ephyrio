@@ -88,6 +88,7 @@ struct AppShell: View {
                 .sheet(item: $coverPlaylistSource) { source in
                     PlaylistPickerView(source: source, editor: editor, details: details, done: { name in
                         coverPlaylistSource = nil
+                        library.reloadLists(of: .playlists)
                         toast = L10n.text("Added to \(name)")
                     }, cancel: { coverPlaylistSource = nil })
                     .ephyrioTheme()
@@ -101,6 +102,7 @@ struct AppShell: View {
         .sheet(item: $playlistSource) { source in
             PlaylistPickerView(source: source, editor: editor, details: details, done: { name in
                 playlistSource = nil
+                library.reloadLists(of: .playlists)
                 toast = L10n.text("Added to \(name)")
             }, cancel: { playlistSource = nil })
             .ephyrioTheme()
@@ -148,7 +150,10 @@ struct AppShell: View {
                         ArtistDetailView(artist: artist, details: details, player: player, request: startPlayback)
                     }
                     .navigationDestination(for: Playlist.self) { playlist in
-                        PlaylistDetailView(playlist: playlist, details: details, player: player, request: startPlayback)
+                        PlaylistDetailView(playlist: playlist, details: details, player: player, editor: editor,
+                                           request: startPlayback,
+                                           onPlaylistChanged: { library.reloadLists(of: .playlists) },
+                                           onPlaylistDeleted: { library.reloadLists(of: .playlists) })
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.ink.ignoresSafeArea())

@@ -114,6 +114,8 @@ struct DetailTrackRows: View {
     var showsArtwork = false
     var showsDiscs = false
     let player: PlayerEngine
+    /// Playlist screens pass this to offer removing the entry while keeping the standard track menu.
+    var removeFromPlaylist: ((Track) -> Void)? = nil
     let select: (Int) -> Void
 
     private enum Row: Identifiable {
@@ -160,7 +162,14 @@ struct DetailTrackRows: View {
                         .padding(.horizontal, 20)
                         .accessibilityLabel(L10n.text("Play \(track.title) by \(track.artistName)"))
                         .accessibilityIdentifier("detail.track.\(index)")
-                        .trackMenu(track)
+                        .contextMenu {
+                            TrackMenuItems(track: track)
+                            if let removeFromPlaylist, let entryID = track.playlistItemID, !entryID.isEmpty {
+                                Button(role: .destructive) { removeFromPlaylist(track) } label: {
+                                    Label(L10n.text("Remove from playlist"), systemImage: "minus.circle")
+                                }
+                            }
+                        }
                         Rectangle().fill(Theme.line).frame(height: 0.5).padding(.leading, showsArtwork ? 80 : 56)
                     }
                 }

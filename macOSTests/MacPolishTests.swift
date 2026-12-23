@@ -33,6 +33,23 @@ import JellyCore
         #expect(try await selection.resolve(using: details) == [song])
         #expect(throws: MacTransferError.self) { try store.take(token, scope: "account-a") }
     }
+    @Test func playlistEntryTransferIsOpaqueAndWorksForBothReorderAndQueueDrop() async throws {
+        let entryTrack = Track(id: "t1", title: "Private Song", artistName: "Artist", playlistItemID: "secret-entry-42")
+        let workspace = fixture()
+        let transfer = workspace.dragPlaylistEntry(entryTrack, playlistID: "pl-1")
+        let encoded = String(decoding: try JSONEncoder().encode(transfer), as: UTF8.self)
+        #expect(!encoded.contains("secret-entry-42") && !encoded.contains("pl-1") && !encoded.contains("Private Song"))
+        guard case .playlistEntry(let id) = transfer else { Issue.record("playlistEntry handle"); return }
+        #expect(workspace.takePlaylistEntry(id, forPlaylist: "pl-other") == nil, "wrong playlist must not reorder")
+
+        let reorder = workspace.dragPlaylistEntry(entryTrack, playlistID: "pl-1")
+        guard case .playlistEntry(let reorderID) = reorder else { Issue.record("playlistEntry handle"); return }
+        #expect(workspace.takePlaylistEntry(reorderID, forPlaylist: "pl-1") == "secret-entry-42")
+
+        let queueDrop = workspace.dragPlaylistEntry(entryTrack, playlistID: "pl-1")
+        #expect(workspace.dropIntoQueue([queueDrop], before: nil))
+        #expect(await macEventually { workspace.player.queue.map(\.id) == ["t1"] })
+    }
     @Test func expiredAndSignedOutDragSourcesCannotBeUsed() {
         var date = Date(timeIntervalSince1970: 0)
         var current = true
@@ -68,7 +85,8 @@ import JellyCore
         let recorder = MacPlaylistRecorder()
         var context = fixture().context
         context.playlists = PlaylistEditor(playlists: { [] }, add: { p, tracks in await recorder.add(p.id, tracks) },
-                                          create: { name, tracks in Playlist(id: "new", name: name, trackCount: tracks.count) })
+                                          create: { name, tracks in Playlist(id: "new", name: name, trackCount: tracks.count) },
+                                          remove: { _, _ in }, move: { _, _, _ in }, rename: { _, _ in }, delete: { _ in })
         let workspace = MacWorkspace(context: context)
         let oldPlaylists = context.library.list(for: LibraryContent(kind: .playlists))
         let oldSongs = context.library.list(for: LibraryContent(kind: .tracks))
@@ -89,7 +107,8 @@ import JellyCore
         var context = fixture(current: { current }).context
         context.details = DetailsProvider(albumTracks: { _ in await gate.load() }, artistContent: { _ in ArtistContent() }, playlistTracks: { _ in [] })
         context.playlists = PlaylistEditor(playlists: { [] }, add: { p, tracks in await recorder.add(p.id, tracks) },
-                                          create: { name, _ in Playlist(id: "new", name: name) })
+                                          create: { name, _ in Playlist(id: "new", name: name) },
+                                          remove: { _, _ in }, move: { _, _, _ in }, rename: { _, _ in }, delete: { _ in })
         let workspace = MacWorkspace(context: context)
         let task = Task { await workspace.addToPlaylist(.collection(.album(Album(id: "a", title: "Album", artistName: "Artist"))), playlist: Playlist(id: "p", name: "Playlist")) }
         let deadline = ContinuousClock.now + .seconds(3)

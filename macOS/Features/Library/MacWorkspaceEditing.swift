@@ -8,6 +8,19 @@ extension MacWorkspace {
     func dragTransfer(_ selection: MacTrackSelection) -> MacMusicTransfer {
         context.transferStore.register(selection, scope: context.accountScope, isCurrent: context.isCurrent)
     }
+    func dragPlaylistEntry(_ track: Track, playlistID: String) -> MacMusicTransfer {
+        if let entryID = track.playlistItemID, !entryID.isEmpty {
+            return context.transferStore.registerPlaylistEntry(track, playlistID: playlistID, entryID: entryID,
+                                                               scope: context.accountScope, isCurrent: context.isCurrent)
+        }
+        return dragTransfer(.tracks([track]))
+    }
+    func takePlaylistEntry(_ id: UUID, forPlaylist playlistID: String) -> String? {
+        guard context.isCurrent(),
+              let handle = try? context.transferStore.takePlaylistEntry(id, scope: context.accountScope),
+              handle.playlistID == playlistID else { return nil }
+        return handle.entryID
+    }
     func dragProvider(_ selection: MacTrackSelection) -> NSItemProvider {
         context.transferStore.register(selection, scope: context.accountScope, isCurrent: context.isCurrent).provider()
     }
@@ -47,7 +60,7 @@ extension MacWorkspace {
             case .queue(let id):
                 guard let entry = player.queueItems.first(where: { $0.id == id }) else { throw MacTransferError.expired }
                 songs.append(entry.track)
-            case .tracks(let id):
+            case .tracks(let id), .playlistEntry(let id):
                 let selection = try context.transferStore.take(id, scope: context.accountScope)
                 songs += try await selection.resolve(using: context.details)
             }
@@ -131,6 +144,97 @@ extension MacWorkspace {
             return false
         }
     }
+    func removeFromPlaylist(_ playlist: Playlist, entryIDs: [String]) async -> Bool {
+        guard !entryIDs.isEmpty else { return false }
+        do {
+            try await context.playlists.remove(playlist, entryIDs)
+            try Task.checkCancellation()
+            guard context.isCurrent() else { return false }
+            context.library.reloadLists(of: .playlists)
+            playlistRevision += 1
+            notice = L10n.text("Removed \(entryIDs.count) songs from \(playlist.name)")
+            return true
+        } catch {
+            if context.isCurrent(), !Task.isCancelled {
+                self.error = L10n.text("Couldn't remove these songs. Check the playlist before trying again.")
+            }
+            return false
+        }
+    }
+    func movePlaylistItem(_ playlist: Playlist, entryID: String, toIndex newIndex: Int) async -> Bool {
+        guard !entryID.isEmpty, newIndex >= 0 else { return false }
+        do {
+            try await context.playlists.move(playlist, entryID, newIndex)
+            try Task.checkCancellation()
+            guard context.isCurrent() else { return false }
+            context.library.reloadLists(of: .playlists)
+            playlistRevision += 1
+            notice = L10n.text("Playlist order updated")
+            return true
+        } catch {
+            if context.isCurrent(), !Task.isCancelled {
+                self.error = L10n.text("Couldn't reorder this playlist. Check your connection and try again.")
+            }
+            return false
+        }
+    }
+    func renamePlaylist(_ playlist: Playlist, name: String) async -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        do {
+            try await context.playlists.rename(playlist, trimmed)
+            try Task.checkCancellation()
+            guard context.isCurrent() else { return false }
+            let updated = Playlist(id: playlist.id, name: trimmed, trackCount: playlist.trackCount,
+                                   duration: playlist.duration, isFavorite: playlist.isFavorite, image: playlist.image)
+            path = path.map { route in
+                if case .item(.playlist(let existing)) = route, existing.id == playlist.id {
+                    return .item(.playlist(updated))
+                }
+                return route
+            }
+            if case .playlist(let existing)? = selectedItem, existing.id == playlist.id {
+                selectedItem = .playlist(updated)
+            }
+            context.library.reloadLists(of: .playlists)
+            playlistRevision += 1
+            notice = L10n.text("Playlist renamed")
+            return true
+        } catch {
+            if context.isCurrent(), !Task.isCancelled {
+                self.error = L10n.text("Couldn't rename this playlist. Check your connection and try again.")
+            }
+            return false
+        }
+    }
+    func deletePlaylist(_ playlist: Playlist) async -> Bool {
+        do {
+            try await context.playlists.delete(playlist)
+            try Task.checkCancellation()
+            guard context.isCurrent() else { return false }
+            path.removeAll { route in
+                if case .item(.playlist(let existing)) = route { return existing.id == playlist.id }
+                return false
+            }
+            if case .playlist(let existing)? = selectedItem, existing.id == playlist.id { selectedItem = nil }
+            context.library.reloadLists(of: .playlists)
+            playlistRevision += 1
+            notice = L10n.text("Deleted \(playlist.name)")
+            return true
+        } catch {
+            if context.isCurrent(), !Task.isCancelled {
+                self.error = L10n.text("Couldn't delete this playlist. Check your connection and try again.")
+            }
+            return false
+        }
+    }
+    func beginRenaming(_ playlist: Playlist) {
+        renamePlaylistDraft = playlist.name
+        renamingPlaylist = playlist
+    }
+    func beginDeleting(_ playlist: Playlist) {
+        deletingPlaylist = playlist
+    }
 }
 
 /// Each music item exposes its menu actions to both keyboard focus and VoiceOver.
@@ -139,6 +243,7 @@ struct MacMusicAccessibility: ViewModifier {
     let selection: MacTrackSelection
     let workspace: MacWorkspace
     var activate: (() -> Void)? = nil
+    var playlistActions: MacPlaylistAccessibilityActions? = nil
     @FocusState private var focused: Bool
     func body(content: Content) -> some View {
         content
@@ -167,6 +272,18 @@ struct MacMusicAccessibility: ViewModifier {
                         workspace.toggleFavorite(item)
                     }
                 }
+                if let playlistActions {
+                    if let moveUp = playlistActions.moveUp { Button(L10n.text("Move Up")) { moveUp() } }
+                    if let moveDown = playlistActions.moveDown { Button(L10n.text("Move Down")) { moveDown() } }
+                    if let remove = playlistActions.remove { Button(L10n.text("Remove from Playlist")) { remove() } }
+                }
             }
     }
+}
+
+/// Extra rows exposed to VoiceOver for a playlist entry: reorder and remove.
+struct MacPlaylistAccessibilityActions {
+    var moveUp: (() -> Void)?
+    var moveDown: (() -> Void)?
+    var remove: (() -> Void)?
 }

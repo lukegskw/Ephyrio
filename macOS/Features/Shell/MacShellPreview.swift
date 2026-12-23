@@ -18,7 +18,7 @@ import JellyCore
         let albums = ComponentPreviewData.albums
         let artists = ComponentPreviewData.artists
         let songs = ComponentPreviewData.tracks
-        let playlists = [Playlist(id: "coast", name: "Coastal evenings", trackCount: songs.count)]
+        let playlistStore = MacPreviewPlaylists([Playlist(id: "coast", name: "Coastal evenings", trackCount: songs.count)])
         let catalog = (0..<12_000).map { index in
             Track(id: "catalog-\(index)", title: String(format: "Song %05d", index),
                   artistName: artists[index % artists.count].name,
@@ -35,7 +35,7 @@ import JellyCore
             case .albums: items = albums.map(LibraryEntry.album)
             case .artists: items = artists.map(LibraryEntry.artist)
             case .tracks: items = catalog.map(LibraryEntry.track)
-            case .playlists: items = playlists.map(LibraryEntry.playlist)
+            case .playlists: items = playlistStore.all().map(LibraryEntry.playlist)
             case .genres: items = [LibraryEntry.genre(Genre(id: "ambient", name: "Ambient"))]
             }
             if content.favoritesOnly { items = items.filter(\.isFavorite) }
@@ -56,7 +56,7 @@ import JellyCore
         let search = SearchModel(store: InMemoryRecentSearches(["Nova", "Glass"])) { query in
             SearchResults(tracks: songs.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.artistName.localizedCaseInsensitiveContains(query) },
                 albums: albums.filter { $0.title.localizedCaseInsensitiveContains(query) },
-                artists: artists.filter { $0.name.localizedCaseInsensitiveContains(query) }, playlists: playlists)
+                artists: artists.filter { $0.name.localizedCaseInsensitiveContains(query) }, playlists: playlistStore.all())
         }
         if StoreCaptureMode.isActive && StoreCaptureMode.scene == "search" { search.setQuery("Nova"); search.submit() }
         let engine = player
@@ -84,8 +84,14 @@ import JellyCore
                 return true
             }, favorite: { id, wanted in engine.setFavorite(wanted, forTrackID: id); return true },
             accountScope: "preview", restoresWindow: args.contains("--restore-mac-state"),
-            playlists: PlaylistEditor(playlists: { playlists }, add: { _, _ in },
-                                      create: { name, tracks in Playlist(id: UUID().uuidString, name: name, trackCount: tracks.count) }),
+            playlists: PlaylistEditor(
+                playlists: { playlistStore.all() },
+                add: { _, _ in },
+                create: { name, tracks in Playlist(id: UUID().uuidString, name: name, trackCount: tracks.count) },
+                remove: { playlist, entryIDs in playlistStore.remove(playlist, entryIDs: entryIDs) },
+                move: { playlist, entryID, index in playlistStore.move(playlist, entryID: entryID, toIndex: index) },
+                rename: { playlist, name in playlistStore.rename(playlist, to: name) },
+                delete: { playlist in playlistStore.delete(playlist) }),
             lyrics: Self.makePreviewLyrics())
     }
 
@@ -115,6 +121,33 @@ import JellyCore
                 return nil
             }
         }
+    }
+}
+
+private final class MacPreviewPlaylists: @unchecked Sendable {
+    private let lock = NSLock()
+    private var playlists: [Playlist]
+    init(_ playlists: [Playlist]) { self.playlists = playlists }
+    func all() -> [Playlist] { lock.withLock { playlists } }
+    func remove(_ playlist: Playlist, entryIDs: [String]) {
+        lock.withLock {
+            guard let index = playlists.firstIndex(where: { $0.id == playlist.id }) else { return }
+            let old = playlists[index]
+            playlists[index] = Playlist(id: old.id, name: old.name, trackCount: max((old.trackCount ?? 0) - entryIDs.count, 0),
+                                        duration: old.duration, isFavorite: old.isFavorite, image: old.image)
+        }
+    }
+    func move(_ playlist: Playlist, entryID: String, toIndex: Int) {}
+    func rename(_ playlist: Playlist, to name: String) {
+        lock.withLock {
+            guard let index = playlists.firstIndex(where: { $0.id == playlist.id }) else { return }
+            let old = playlists[index]
+            playlists[index] = Playlist(id: old.id, name: name, trackCount: old.trackCount,
+                                        duration: old.duration, isFavorite: old.isFavorite, image: old.image)
+        }
+    }
+    func delete(_ playlist: Playlist) {
+        lock.withLock { playlists.removeAll { $0.id == playlist.id } }
     }
 }
 

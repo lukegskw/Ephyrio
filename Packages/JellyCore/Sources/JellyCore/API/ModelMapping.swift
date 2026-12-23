@@ -69,7 +69,8 @@ extension Track {
             container: dto.container.nonEmpty,
             isFavorite: dto.userData?.isFavorite ?? false,
             playCount: dto.userData?.playCount ?? 0,
-            image: primaryImage(of: dto) ?? albumImage
+            image: primaryImage(of: dto) ?? albumImage,
+            playlistItemID: dto.playlistItemID.nonEmpty
         )
     }
 }

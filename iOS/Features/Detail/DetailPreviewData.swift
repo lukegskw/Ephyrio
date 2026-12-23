@@ -30,7 +30,8 @@ enum DetailPreviewData {
             playlistTracks: { playlist in
                 (1...20).map { number in
                     Track(id: "\(playlist.id)-\(number)", title: "\(playlist.name) · Song \(number)", artistName: "Artist \(number % 5)",
-                          duration: TimeInterval(160 + number), image: ImageRef(itemID: "preview-\(number % 7)"))
+                          duration: TimeInterval(160 + number), image: ImageRef(itemID: "preview-\(number % 7)"),
+                          playlistItemID: "\(playlist.id)-entry-\(number)")
                 }
             })
     }

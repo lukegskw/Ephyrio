@@ -11,6 +11,7 @@ extension UTType {
 enum MacMusicTransfer: Codable, Sendable, Hashable, Transferable {
     case tracks(UUID)
     case queue(UUID)
+    case playlistEntry(UUID)
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(contentType: .ephyrioMusicSelection) { try JSONEncoder().encode($0) } importing: { data in
             guard data.count <= 256 else { throw MacTransferError.invalid }
@@ -57,9 +58,14 @@ enum MacTransferError: Error { case invalid, expired, noSongs, missingTarget }
 
 @MainActor final class MacMusicTransferStore {
     static let shared = MacMusicTransferStore()
+    struct PlaylistEntryHandle {
+        let playlistID: String
+        let entryID: String
+    }
     private struct Entry {
         let scope: String
         let selection: MacTrackSelection
+        let playlistEntry: PlaylistEntryHandle?
         let expires: Date
         let isCurrent: @MainActor () -> Bool
     }
@@ -69,6 +75,14 @@ enum MacTransferError: Error { case invalid, expired, noSongs, missingTarget }
     init(now: @escaping () -> Date = Date.init) { self.now = now }
 
     func register(_ selection: MacTrackSelection, scope: String, isCurrent: @escaping @MainActor () -> Bool) -> MacMusicTransfer {
+        .tracks(insert(selection: selection, playlistEntry: nil, scope: scope, isCurrent: isCurrent))
+    }
+    func registerPlaylistEntry(_ track: Track, playlistID: String, entryID: String, scope: String, isCurrent: @escaping @MainActor () -> Bool) -> MacMusicTransfer {
+        .playlistEntry(insert(selection: .tracks([track]),
+                              playlistEntry: PlaylistEntryHandle(playlistID: playlistID, entryID: entryID),
+                              scope: scope, isCurrent: isCurrent))
+    }
+    private func insert(selection: MacTrackSelection, playlistEntry: PlaylistEntryHandle?, scope: String, isCurrent: @escaping @MainActor () -> Bool) -> UUID {
         let date = now()
         if date.timeIntervalSince(lastPruned) >= 1 {
             entries = entries.filter { $0.value.expires > date && $0.value.isCurrent() }
@@ -77,14 +91,20 @@ enum MacTransferError: Error { case invalid, expired, noSongs, missingTarget }
         // Native tables can provide one token per selected row. Bound retained data without silently truncating a drop.
         if entries.count >= 20_000, let oldest = entries.min(by: { $0.value.expires < $1.value.expires })?.key { entries[oldest] = nil }
         let id = UUID()
-        entries[id] = Entry(scope: scope, selection: selection, expires: date.addingTimeInterval(300), isCurrent: isCurrent)
-        return .tracks(id)
+        entries[id] = Entry(scope: scope, selection: selection, playlistEntry: playlistEntry, expires: date.addingTimeInterval(300), isCurrent: isCurrent)
+        return id
     }
     func take(_ id: UUID, scope: String) throws -> MacTrackSelection {
         guard let entry = entries[id], entry.scope == scope else { throw MacTransferError.invalid }
         entries[id] = nil
         guard entry.expires > now(), entry.isCurrent() else { throw MacTransferError.expired }
         return entry.selection
+    }
+    func takePlaylistEntry(_ id: UUID, scope: String) throws -> PlaylistEntryHandle {
+        guard let entry = entries[id], entry.scope == scope, let handle = entry.playlistEntry else { throw MacTransferError.invalid }
+        entries[id] = nil
+        guard entry.expires > now(), entry.isCurrent() else { throw MacTransferError.expired }
+        return handle
     }
     func clear() { entries = [:] }
 }

@@ -90,6 +90,22 @@ struct MacAppShell: View {
             .sheet(isPresented: $workspace.showsExpanded) {
                 MacExpandedNowPlaying(workspace: workspace) { workspace.showsQueue = true }
             }
+            .sheet(item: $workspace.renamingPlaylist) { playlist in
+                MacRenamePlaylistSheet(playlist: playlist, workspace: workspace)
+            }
+            .confirmationDialog(L10n.text("Delete playlist?"),
+                                isPresented: Binding(get: { workspace.deletingPlaylist != nil },
+                                                     set: { if !$0 { workspace.deletingPlaylist = nil } }),
+                                titleVisibility: .visible) {
+                Button(L10n.text("Delete playlist"), role: .destructive) {
+                    guard let playlist = workspace.deletingPlaylist else { return }
+                    workspace.deletingPlaylist = nil
+                    Task { await workspace.deletePlaylist(playlist) }
+                }
+                Button(L10n.text("Cancel"), role: .cancel) { workspace.deletingPlaylist = nil }
+            } message: {
+                Text(L10n.text("This removes the playlist from Jellyfin. The songs stay in your library."))
+            }
             .overlay(alignment: .topTrailing) {
                 if workspace.isLoadingPlayback { ProgressView().controlSize(.small).padding() }
             }
@@ -210,6 +226,44 @@ struct MacAppShell: View {
             guard destination == .playlists else { return false }
             return workspace.choosePlaylistForDrop(values)
         }
+    }
+}
+
+private struct MacRenamePlaylistSheet: View {
+    let playlist: Playlist
+    @Bindable var workspace: MacWorkspace
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var editingName: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(L10n.text("Rename playlist")).font(.title2.bold())
+            TextField(L10n.text("Playlist name"), text: $workspace.renamePlaylistDraft)
+                .textFieldStyle(.roundedBorder)
+                .focused($editingName)
+                .onSubmit { save() }
+            HStack {
+                Spacer()
+                Button(L10n.text("Cancel")) { workspace.renamingPlaylist = nil; dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(L10n.text("Save")) { save() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(workspace.renamePlaylistDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(24).frame(width: 400)
+        .onAppear { editingName = true }
+        .onChange(of: editingName) { _, now in workspace.isEditingText = now }
+        .onDisappear { workspace.isEditingText = false }
+    }
+
+    private func save() {
+        let trimmed = workspace.renamePlaylistDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        workspace.renamingPlaylist = nil
+        dismiss()
+        guard trimmed != playlist.name else { return }
+        Task { await workspace.renamePlaylist(playlist, name: trimmed) }
     }
 }
 
