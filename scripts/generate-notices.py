@@ -20,15 +20,44 @@ def checkout_path(package: Path, name: str) -> Path:
     return local
 
 
+def resolved_pins(package: Path) -> list[dict]:
+    pins_by_id = {}
+    for resolved in [
+        package / "Package.resolved",
+        ROOT / "Ephyrio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+    ]:
+        if resolved.exists():
+            for pin in json.loads(resolved.read_text()).get("pins", []):
+                pins_by_id[pin["identity"]] = pin
+    if len(pins_by_id) <= len(json.loads((package / "Package.resolved").read_text()).get("pins", [])):
+        for state_file in sorted((Path.home() / "Library/Developer/Xcode/DerivedData").glob("Ephyrio-*/SourcePackages/workspace-state.json")):
+            data = json.loads(state_file.read_text())
+            for dep in data.get("object", {}).get("dependencies", []):
+                ref = dep.get("packageRef", {})
+                checkout = dep.get("state", {}).get("checkoutState") or {}
+                identity = ref.get("identity")
+                if ref.get("kind") == "remoteSourceControl" and identity and checkout.get("revision") and identity not in pins_by_id:
+                    pins_by_id[identity] = {
+                        "identity": identity,
+                        "location": ref.get("location", ""),
+                        "state": {
+                            "revision": checkout["revision"],
+                            "version": checkout.get("version", ""),
+                        },
+                    }
+            break
+    return sorted(pins_by_id.values(), key=lambda p: p["identity"])
+
+
 def generated():
     package = ROOT / "Packages/JellyCore"
-    pins = json.loads((package / "Package.resolved").read_text())["pins"]
+    pins = resolved_pins(package)
     parts = ["Ephyrio — Third-party software\n\n"
              "The following third-party components retain their original licenses and notices.\n"
              "Source code is available at the exact revision URLs below. The Jellyfin Swift SDK\n"
              "is distributed unmodified under the Mozilla Public License 2.0, reproduced below.\n"
              "These notices do not set the license of Ephyrio itself.\n"]
-    for pin in sorted(pins, key=lambda p: p["identity"]):
+    for pin in pins:
         name, state = pin["identity"], pin["state"]
         checkout = checkout_path(package, name)
         revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
