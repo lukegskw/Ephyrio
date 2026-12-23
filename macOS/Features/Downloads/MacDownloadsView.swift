@@ -41,17 +41,20 @@ private struct MacDownloadsContent: View {
     @ViewBuilder
     private func header(available: DownloadAvailability) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                if !available.tracks.isEmpty {
-                    Button(L10n.text("Play downloaded music"), systemImage: "play.fill") {
-                        workspace.start(.tracks(manager.readyTracks, startingAt: 0, shuffled: false))
+            if !available.tracks.isEmpty || !manager.records.isEmpty || manager.issue != nil {
+                HStack(spacing: 12) {
+                    if !available.tracks.isEmpty {
+                        Button(L10n.text("Play downloaded music"), systemImage: "play.fill") {
+                            workspace.start(.tracks(manager.readyTracks, startingAt: 0, shuffled: false))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("mac.downloads.playAll")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("mac.downloads.playAll")
+                    if !manager.records.isEmpty || manager.issue != nil {
+                        Button(L10n.text("Remove all downloads"), role: .destructive) { confirmsRemoval = true }
+                            .accessibilityIdentifier("mac.downloads.removeAll")
+                    }
                 }
-                Button(L10n.text("Remove all downloads"), role: .destructive) { confirmsRemoval = true }
-                    .disabled(manager.records.isEmpty && manager.issue == nil)
-                    .accessibilityIdentifier("mac.downloads.removeAll")
             }
             Text(L10n.text("\(manager.storedBytes.formatted(.byteCount(style: .file).locale(AppLanguageSettings.shared.locale))) downloaded"))
                 .font(.callout).foregroundStyle(.secondary)
@@ -90,6 +93,8 @@ private struct MacDownloadsContent: View {
             Text(L10n.text("Collections")).font(.title2.bold())
             ForEach(manager.collections) { collection in
                 let offline = collection.tracks.filter { available.trackIDs.contains($0.id) }
+                let hasMissing = offline.count < collection.tracks.count
+                let hasActive = manager.hasActiveDownloads(in: collection)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(collection.title).font(.headline)
                     Text(L10n.text("\(offline.count) of \(collection.tracks.count) tracks available offline"))
@@ -99,11 +104,15 @@ private struct MacDownloadsContent: View {
                             workspace.start(.tracks(offline, startingAt: 0, shuffled: false))
                         }
                         .disabled(offline.isEmpty)
-                        Button(L10n.text("Download missing tracks"), systemImage: "arrow.down.circle") {
-                            manager.enqueue(collection.tracks, collection: collection)
+                        if hasMissing && !hasActive {
+                            Button(L10n.text("Download missing tracks"), systemImage: "arrow.down.circle") {
+                                manager.enqueue(collection.tracks, collection: collection)
+                            }
                         }
-                        Button(L10n.text("Cancel collection download"), systemImage: "xmark.circle") {
-                            manager.cancelCollection(collection.id)
+                        if hasActive {
+                            Button(L10n.text("Cancel collection download"), systemImage: "xmark.circle") {
+                                manager.cancelCollection(collection.id)
+                            }
                         }
                     }
                     .buttonStyle(.bordered)

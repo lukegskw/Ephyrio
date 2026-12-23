@@ -223,7 +223,23 @@ struct MacMusicMenu: View {
             Button(L10n.text("Add to Queue"), systemImage: "text.badge.plus") { workspace.enqueueSelection(music, next: false) }
             Button(L10n.text("Add to Playlist…"), systemImage: "text.badge.plus") { workspace.playlistSelection = music }
             if workspace.context.download != nil {
-                Button(L10n.text("Download"), systemImage: "arrow.down.circle") { workspace.downloadSelection(source) }
+                let state: CollectionDownloadState = {
+                    guard let downloads = workspace.context.downloads else { return .notDownloaded }
+                    switch source {
+                    case .tracks(let tracks): return downloads.collectionDownloadState(for: tracks)
+                    case .album(let album): return downloads.collectionDownloadState(collectionID: "album-" + album.id)
+                    case .playlist(let playlist): return downloads.collectionDownloadState(collectionID: "playlist-" + playlist.id)
+                    case .artist(let artist): return downloads.collectionDownloadState(collectionID: "artist-" + artist.id)
+                    }
+                }()
+                switch state {
+                case .downloaded:
+                    Button(L10n.text("Downloaded"), systemImage: "checkmark.circle.fill") {}.disabled(true)
+                case .downloading(let completed, let total):
+                    Button(L10n.text("Downloading (\(completed)/\(total))"), systemImage: "arrow.down.circle") {}.disabled(true)
+                case .partial, .notDownloaded:
+                    Button(L10n.text("Download"), systemImage: "arrow.down.circle") { workspace.downloadSelection(source) }
+                }
             }
         }
         if item.canFavorite {

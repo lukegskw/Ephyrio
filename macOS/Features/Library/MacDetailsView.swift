@@ -133,6 +133,19 @@ private struct MacDetailHeader: View {
     let item: LibraryEntry
     let workspace: MacWorkspace
     let songs: [Track]
+
+    private var downloadState: CollectionDownloadState {
+        guard let downloads = workspace.context.downloads else { return .notDownloaded }
+        switch item {
+        case .artist(let artist):
+            return downloads.collectionDownloadState(collectionID: "artist-" + artist.id)
+        case .album, .playlist, .track:
+            return songs.isEmpty ? .notDownloaded : downloads.collectionDownloadState(for: songs)
+        case .genre:
+            return .notDownloaded
+        }
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 24) {
             ArtworkView(image: item.image, pixelWidth: 600).frame(width: 190, height: 190)
@@ -149,7 +162,19 @@ private struct MacDetailHeader: View {
                         Button(L10n.text("Add to Playlist…"), systemImage: "text.badge.plus") { workspace.playlistSelection = .tracks(songs) }
                     }.disabled(songs.isEmpty)
                     if let source = item.source, workspace.context.download != nil {
-                        Button(L10n.text("Download"), systemImage: "arrow.down.circle") { workspace.downloadSelection(source) }
+                        switch downloadState {
+                        case .downloaded:
+                            Button(L10n.text("Downloaded"), systemImage: "checkmark.circle.fill") {}
+                                .disabled(true)
+                                .accessibilityIdentifier("mac.detail.downloaded")
+                        case .downloading(let completed, let total):
+                            Button(L10n.text("Downloading (\(completed)/\(total))"), systemImage: "arrow.down.circle") {}
+                                .disabled(true)
+                                .accessibilityIdentifier("mac.detail.downloading")
+                        case .partial, .notDownloaded:
+                            Button(L10n.text("Download"), systemImage: "arrow.down.circle") { workspace.downloadSelection(source) }
+                                .accessibilityIdentifier("mac.detail.download")
+                        }
                     }
                     if case .playlist(let playlist) = item {
                         Menu {
@@ -185,7 +210,8 @@ struct MacSongList: View {
                 let track = songs[index]
                 Button { workspace.start(.tracks(songs, startingAt: index, shuffled: false)) } label: {
                     TrackRow(track: track, isCurrent: workspace.player.currentTrack?.id == track.id,
-                             isPlaying: workspace.player.isPlaying)
+                             isPlaying: workspace.player.isPlaying,
+                             isDownloaded: workspace.context.downloads?.isTrackDownloaded(track.id) ?? false)
                 }
                 .buttonStyle(.plain)
                 .modifier(MacTrackDragSource(selection: .tracks([track]), workspace: workspace))
@@ -212,7 +238,8 @@ private struct MacPlaylistSongList: View {
                 let track = songs[index]
                 Button { workspace.start(.tracks(songs, startingAt: index, shuffled: false)) } label: {
                     TrackRow(track: track, isCurrent: workspace.player.currentTrack?.id == track.id,
-                             isPlaying: workspace.player.isPlaying)
+                             isPlaying: workspace.player.isPlaying,
+                             isDownloaded: workspace.context.downloads?.isTrackDownloaded(track.id) ?? false)
                 }
                 .buttonStyle(.plain)
                 .modifier(MacMusicAccessibility(item: .track(track), selection: .tracks([track]), workspace: workspace,

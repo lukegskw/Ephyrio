@@ -65,6 +65,7 @@ struct DetailActionBar: View {
     var secondarySymbol = "shuffle"
     var secondaryIdentifier = "shuffle"
     var onDownload: (() -> Void)? = nil
+    var downloadState: CollectionDownloadState = .notDownloaded
     let perform: (DetailAction) -> Void
 
     var body: some View {
@@ -99,9 +100,20 @@ struct DetailActionBar: View {
                     .accessibilityIdentifier("detail.playNext")
                 Button(L10n.text("Add to queue"), systemImage: "text.append") { perform(.addToQueue) }
                     .accessibilityIdentifier("detail.addToQueue")
-                if let onDownload {
-                    Button(L10n.text("Download"), systemImage: "arrow.down.circle", action: onDownload)
-                        .accessibilityIdentifier("detail.download")
+                if onDownload != nil {
+                    switch downloadState {
+                    case .downloaded:
+                        Button {} label: { Label(L10n.text("Downloaded"), systemImage: "checkmark.circle.fill") }
+                            .disabled(true)
+                            .accessibilityIdentifier("detail.downloaded")
+                    case .downloading(let completed, let total):
+                        Button {} label: { Label(L10n.text("Downloading (\(completed)/\(total))"), systemImage: "arrow.down.circle") }
+                            .disabled(true)
+                            .accessibilityIdentifier("detail.downloading")
+                    case .partial, .notDownloaded:
+                        Button(L10n.text("Download"), systemImage: "arrow.down.circle") { onDownload?() }
+                            .accessibilityIdentifier("detail.download")
+                    }
                 }
             } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.bold))
@@ -119,9 +131,9 @@ struct DetailTrackRows: View {
     var showsArtwork = false
     var showsDiscs = false
     let player: PlayerEngine
-    /// Playlist screens pass this to offer removing the entry while keeping the standard track menu.
     var removeFromPlaylist: ((Track) -> Void)? = nil
     let select: (Int) -> Void
+    @Environment(\.downloadManager) private var downloads
 
     private enum Row: Identifiable {
         case disc(Int)
@@ -161,7 +173,8 @@ struct DetailTrackRows: View {
                     VStack(spacing: 0) {
                         Button { select(index) } label: {
                             TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id,
-                                     isPlaying: player.isPlaying, showsArtwork: showsArtwork)
+                                     isPlaying: player.isPlaying, showsArtwork: showsArtwork,
+                                     isDownloaded: downloads?.isTrackDownloaded(track.id) ?? false)
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 20)

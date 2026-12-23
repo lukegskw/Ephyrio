@@ -9,6 +9,37 @@ struct DownloadsView: View {
     @State private var confirmsRemoval = false
     @AppStorage("downloads.allowsCellular") private var allowsCellular = false
 
+    @ViewBuilder
+    private func collectionLink(_ collection: DownloadCollection, collectionTracks: [Track], hasMissing: Bool, hasActive: Bool) -> some View {
+        let link = NavigationLink {
+            List(Array(collectionTracks.enumerated()), id: \.offset) { index, track in
+                Button { play(.tracks(collectionTracks, startingAt: index, shuffled: false)) } label: {
+                    TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id, isPlaying: player.isPlaying)
+                }.buttonStyle(.plain).trackMenu(track)
+            }.navigationTitle(collection.title)
+        } label: {
+            VStack(alignment: .leading) {
+                Text(collection.title)
+                Text(L10n.text("\(collectionTracks.count) of \(collection.tracks.count) tracks available offline")).font(.caption).foregroundStyle(Theme.muted)
+            }
+        }
+        .contextMenu {
+            if hasMissing && !hasActive {
+                Button(L10n.text("Download missing tracks"), systemImage: "arrow.down.circle") { manager.enqueue(collection.tracks, collection: collection) }
+            }
+            if hasActive {
+                Button(L10n.text("Cancel collection download"), systemImage: "xmark.circle") { manager.cancelCollection(collection.id) }
+            }
+        }
+        if hasMissing && !hasActive {
+            link.accessibilityAction(named: L10n.text("Download missing tracks")) { manager.enqueue(collection.tracks, collection: collection) }
+        } else if hasActive {
+            link.accessibilityAction(named: L10n.text("Cancel collection download")) { manager.cancelCollection(collection.id) }
+        } else {
+            link
+        }
+    }
+
     var body: some View {
         let available = manager.availability
         List {
@@ -44,24 +75,9 @@ struct DownloadsView: View {
                 Section(L10n.text("Collections")) {
                     ForEach(manager.collections) { collection in
                         let collectionTracks = collection.tracks.filter { available.trackIDs.contains($0.id) }
-                        NavigationLink {
-                            List(Array(collectionTracks.enumerated()), id: \.offset) { index, track in
-                                Button { play(.tracks(collectionTracks, startingAt: index, shuffled: false)) } label: {
-                                    TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id, isPlaying: player.isPlaying)
-                                }.buttonStyle(.plain).trackMenu(track)
-                            }.navigationTitle(collection.title)
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Text(collection.title)
-                                Text(L10n.text("\(collectionTracks.count) of \(collection.tracks.count) tracks available offline")).font(.caption).foregroundStyle(Theme.muted)
-                            }
-                        }
-                        .contextMenu {
-                            Button(L10n.text("Download missing tracks"), systemImage: "arrow.down.circle") { manager.enqueue(collection.tracks, collection: collection) }
-                            Button(L10n.text("Cancel collection download"), systemImage: "xmark.circle") { manager.cancelCollection(collection.id) }
-                        }
-                        .accessibilityAction(named: L10n.text("Download missing tracks")) { manager.enqueue(collection.tracks, collection: collection) }
-                        .accessibilityAction(named: L10n.text("Cancel collection download")) { manager.cancelCollection(collection.id) }
+                        let hasMissing = collectionTracks.count < collection.tracks.count
+                        let hasActive = manager.hasActiveDownloads(in: collection)
+                        collectionLink(collection, collectionTracks: collectionTracks, hasMissing: hasMissing, hasActive: hasActive)
                     }
                 }.listRowBackground(Theme.ink2)
             }

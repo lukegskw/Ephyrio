@@ -34,6 +34,7 @@ struct ItemActions {
 extension EnvironmentValues {
     @Entry var itemActions = ItemActions()
     @Entry var favoriteStore: FavoriteStore?
+    @Entry var downloadManager: DownloadManager?
 }
 
 // MARK: Menu contents
@@ -126,9 +127,28 @@ private struct FavoriteItem: View {
 private struct DownloadItem: View {
     let source: EnqueueSource
     @Environment(\.itemActions) private var actions
+    @Environment(\.downloadManager) private var downloads
+
+    private var state: CollectionDownloadState {
+        guard let downloads else { return .notDownloaded }
+        switch source {
+        case .tracks(let tracks): return downloads.collectionDownloadState(for: tracks)
+        case .album(let album): return downloads.collectionDownloadState(collectionID: "album-" + album.id)
+        case .playlist(let playlist): return downloads.collectionDownloadState(collectionID: "playlist-" + playlist.id)
+        case .artist(let artist): return downloads.collectionDownloadState(collectionID: "artist-" + artist.id)
+        }
+    }
+
     var body: some View {
-        Button { actions.download?(source) } label: { Label(L10n.text("Download"), systemImage: "arrow.down.circle") }
-            .disabled(actions.download == nil)
+        switch state {
+        case .downloaded:
+            Button {} label: { Label(L10n.text("Downloaded"), systemImage: "checkmark.circle.fill") }.disabled(true)
+        case .downloading(let completed, let total):
+            Button {} label: { Label(L10n.text("Downloading (\(completed)/\(total))"), systemImage: "arrow.down.circle") }.disabled(true)
+        case .partial, .notDownloaded:
+            Button { actions.download?(source) } label: { Label(L10n.text("Download"), systemImage: "arrow.down.circle") }
+                .disabled(actions.download == nil)
+        }
     }
 }
 

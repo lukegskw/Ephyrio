@@ -9,6 +9,7 @@ struct AlbumDetailView: View {
     @State private var tracks: Loadable<[Track]>
     @State private var toast: String?
     @Environment(\.itemActions) private var actions
+    @Environment(\.downloadManager) private var downloads
 
     init(album: Album, details: DetailsProvider, player: PlayerEngine, request: @escaping (PlaybackRequest) -> Void) {
         self.album = album
@@ -25,7 +26,9 @@ struct AlbumDetailView: View {
                 DetailHeader(image: album.image, title: album.title, details: detailsLine) {
                     artistLine
                 } actions: {
-                    DetailActionBar(isEnabled: !list.isEmpty, onDownload: downloadAction, perform: perform)
+                    DetailActionBar(isEnabled: !list.isEmpty, onDownload: downloadAction,
+                                    downloadState: downloads?.collectionDownloadState(for: list) ?? .notDownloaded,
+                                    perform: perform)
                 }
                 content
             }

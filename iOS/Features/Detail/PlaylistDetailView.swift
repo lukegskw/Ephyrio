@@ -12,6 +12,7 @@ struct PlaylistDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.itemActions) private var actions
+    @Environment(\.downloadManager) private var downloads
     @State private var tracks: Loadable<[Track]>
     @State private var name: String
     @State private var localTracks: [Track]?
@@ -84,7 +85,9 @@ struct PlaylistDetailView: View {
         DetailHeader(image: playlist.image, placeholderSymbol: "music.note.list", title: name, details: detailsLine) {
             EmptyView()
         } actions: {
-            DetailActionBar(isEnabled: !list.isEmpty, onDownload: downloadAction, perform: perform)
+            DetailActionBar(isEnabled: !list.isEmpty, onDownload: downloadAction,
+                            downloadState: downloads?.collectionDownloadState(for: list) ?? .notDownloaded,
+                            perform: perform)
         }
     }
 

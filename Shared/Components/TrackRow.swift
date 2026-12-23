@@ -7,6 +7,7 @@ struct TrackRow: View {
     var isCurrent = false
     var isPlaying = false
     var showsArtwork = true
+    var isDownloaded = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -48,6 +49,12 @@ struct TrackRow: View {
                 if dynamicTypeSize.isAccessibilitySize { durationLabel }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if isDownloaded {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityHidden(true)
+            }
             if track.isFavorite {
                 Image(systemName: "heart.fill")
                     .font(.caption)
@@ -68,7 +75,8 @@ struct TrackRow: View {
     }
 
     private var accessibilityStatus: String {
-        [isCurrent ? (isPlaying ? L10n.text("Now playing") : L10n.text("Paused")) : nil, track.isFavorite ? L10n.text("Favorite") : nil]
+        [isCurrent ? (isPlaying ? L10n.text("Now playing") : L10n.text("Paused")) : nil, track.isFavorite ? L10n.text("Favorite") : nil,
+         isDownloaded ? L10n.text("Available offline") : nil]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

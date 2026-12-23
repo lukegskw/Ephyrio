@@ -87,6 +87,7 @@ struct AppShell: View {
             return NowPlayingView(player: player, sleepTimer: sleepTimer, lyrics: lyrics, chromecast: chromecast, isOnline: isOnline, remoteSessions: remoteSessions) { showsNowPlaying = false }
                 .environment(\.dynamicTypeSize, textSize)
                 .environment(\.itemActions, actions)
+                .environment(\.downloadManager, downloads)
                 .sheet(item: $coverPlaylistSource) { source in
                     PlaylistPickerView(source: source, editor: editor, details: details, done: { name in
                         coverPlaylistSource = nil
@@ -118,6 +119,7 @@ struct AppShell: View {
         .actionToast(showsNowPlaying ? .constant(nil) : $toast, bottomPadding: 150)
         .environment(\.itemActions, itemActions)
         .environment(\.favoriteStore, favorites)
+        .environment(\.downloadManager, downloads)
         .onDisappear { loadTask?.cancel() }
         .animation(reduceMotion ? nil : .snappy, value: player.currentTrack == nil)
     }

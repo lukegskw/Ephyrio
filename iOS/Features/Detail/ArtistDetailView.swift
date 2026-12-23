@@ -9,6 +9,7 @@ struct ArtistDetailView: View {
     @State private var content: Loadable<ArtistContent>
     @State private var toast: String?
     @Environment(\.itemActions) private var actions
+    @Environment(\.downloadManager) private var downloads
 
     init(artist: Artist, details: DetailsProvider, player: PlayerEngine, request: @escaping (PlaybackRequest) -> Void) {
         self.artist = artist
@@ -30,7 +31,9 @@ struct ArtistDetailView: View {
                     EmptyView()
                 } actions: {
                     DetailActionBar(isEnabled: loaded != nil, secondaryTitle: L10n.text("Radio"), secondarySymbol: "dot.radiowaves.left.and.right",
-                                    secondaryIdentifier: "radio", onDownload: downloadAction, perform: perform)
+                                    secondaryIdentifier: "radio", onDownload: downloadAction,
+                                    downloadState: downloads?.collectionDownloadState(collectionID: "artist-" + artist.id) ?? .notDownloaded,
+                                    perform: perform)
                 }
                 phaseContent(for: content.phase)
             }
