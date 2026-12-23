@@ -205,6 +205,34 @@ import Observation
         return records.compactMap { store.file($0, scope: scopeKey) == nil ? nil : $0.track }
     }
     public var storedBytes: Int64 { availability.bytes }
+    public func isTrackDownloaded(_ trackID: String) -> Bool {
+        availability.trackIDs.contains(trackID)
+    }
+    public func trackDownloadState(for trackID: String) -> DownloadState? {
+        if availability.trackIDs.contains(trackID) { return .complete }
+        if let record = records.first(where: { $0.track.id == trackID }) {
+            return record.state == .complete ? nil : record.state
+        }
+        return nil
+    }
+    public func collectionDownloadState(for tracks: [Track]) -> CollectionDownloadState {
+        let ids = Set(tracks.map(\.id).filter { !$0.isEmpty })
+        if ids.isEmpty { return .notDownloaded }
+        let completed = ids.filter { availability.trackIDs.contains($0) }.count
+        let hasActive = records.contains { ids.contains($0.track.id) && ($0.state == .queued || $0.state == .downloading) }
+        if hasActive { return .downloading(completed: completed, total: ids.count) }
+        if completed == ids.count { return .downloaded }
+        if completed > 0 { return .partial(completed: completed, total: ids.count) }
+        return .notDownloaded
+    }
+    public func collectionDownloadState(collectionID: String) -> CollectionDownloadState {
+        guard let collection = collections.first(where: { $0.id == collectionID }) else { return .notDownloaded }
+        return collectionDownloadState(for: collection.tracks)
+    }
+    public func hasActiveDownloads(in collection: DownloadCollection) -> Bool {
+        let ids = Set(collection.tracks.map(\.id))
+        return records.contains { ids.contains($0.track.id) && ($0.state == .queued || $0.state == .downloading) }
+    }
     /// Check files away from scrolling/rendering. An older scan cannot discard a newly completed transfer.
     public func refreshAvailability() async {
         guard let scopeKey, !isRestoring else { return }

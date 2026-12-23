@@ -10,6 +10,13 @@ public enum AccountScope {
 
 public enum DownloadState: String, Codable, Sendable { case queued, downloading, complete, cancelled, failed }
 
+public enum CollectionDownloadState: Equatable, Sendable {
+    case notDownloaded
+    case downloading(completed: Int, total: Int)
+    case partial(completed: Int, total: Int)
+    case downloaded
+}
+
 /// A render-safe snapshot. Playback still checks the actual file immediately before using it.
 public struct DownloadAvailability: Sendable, Equatable {
     public let tracks: [Track]
