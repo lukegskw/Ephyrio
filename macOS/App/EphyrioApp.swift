@@ -42,6 +42,12 @@ struct EphyrioApp: App {
 
 @MainActor
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        #if EPHYRIO_DIRECT_DISTRIBUTION
+        _ = MacUpdater.shared
+        #endif
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationWillTerminate(_ notification: Notification) {

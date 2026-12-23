@@ -53,6 +53,14 @@ struct MacMusicCommands: Commands {
     private var player: PlayerEngine? { workspace?.player ?? state.player }
 
     var body: some Commands {
+        #if EPHYRIO_DIRECT_DISTRIBUTION
+        CommandGroup(after: .appInfo) {
+            Button(L10n.text("Check for Updates…")) {
+                MacUpdater.shared.checkForUpdates()
+            }
+            .disabled(!MacUpdater.shared.canCheckForUpdates)
+        }
+        #endif
         CommandGroup(after: .sidebar) {
             Button(L10n.text("Search"), systemImage: "magnifyingglass") {
                 if let workspace { workspace.bringWindowToFront(); workspace.focusSearch() }

@@ -37,6 +37,18 @@ if [[ -z "$VERSION" ]]; then
   exit 1
 fi
 
+BUILD_NUMBER="$(awk -F'"' '/CURRENT_PROJECT_VERSION:/ {print $2; exit}' project.yml)"
+BUILD_NUMBER="${BUILD_NUMBER:-1}"
+SPARKLE_BUILD_VERSION="$(python3 - "$VERSION" "$BUILD_NUMBER" <<'PY'
+import sys
+parts = [int(p) for p in sys.argv[1].split(".")]
+while len(parts) < 3:
+    parts.append(0)
+build = int(sys.argv[2])
+print(parts[0] * 1_000_000 + parts[1] * 10_000 + parts[2] * 100 + build)
+PY
+)"
+
 TEAM_ID="${EPHYRIO_TEAM_ID:-Q2U989KS97}"
 SIGNING_IDENTITY="${EPHYRIO_DEVELOPER_ID:-Developer ID Application: Lucas Calefi Giglio (Q2U989KS97)}"
 
@@ -45,6 +57,7 @@ ARCHIVE_PATH="$OUT_DIR/Ephyrio-$VERSION-macOS.xcarchive"
 STAGE_DIR="$OUT_DIR/dmg-stage"
 DMG_PATH="$OUT_DIR/Ephyrio-$VERSION-macOS.dmg"
 SHA_PATH="$DMG_PATH.sha256"
+APPCAST_PATH="$OUT_DIR/appcast.xml"
 
 # Load App Store Connect API credentials from .env.local without printing secrets.
 if [[ "$SKIP_NOTARIZE" == false && -f "$ROOT/.env.local" ]]; then
@@ -85,19 +98,20 @@ fi
 echo "==> Regenerating Xcode project (version $VERSION)..."
 xcodegen generate
 
-rm -rf "$ARCHIVE_PATH" "$STAGE_DIR" "$DMG_PATH" "$SHA_PATH"
+rm -rf "$ARCHIVE_PATH" "$STAGE_DIR" "$DMG_PATH" "$SHA_PATH" "$APPCAST_PATH"
 mkdir -p "$OUT_DIR" "$STAGE_DIR"
 
-echo "==> Archiving Ephyrio-macOS (Release, universal arm64 + x86_64)..."
+echo "==> Archiving Ephyrio-macOS-Direct (Release, universal arm64 + x86_64, Sparkle build $SPARKLE_BUILD_VERSION)..."
 xcodebuild archive \
   -project Ephyrio.xcodeproj \
-  -scheme Ephyrio-macOS \
+  -scheme Ephyrio-macOS-Direct \
   -configuration Release \
   -destination 'generic/platform=macOS' \
   -archivePath "$ARCHIVE_PATH" \
   ARCHS="arm64 x86_64" \
   ONLY_ACTIVE_ARCH=NO \
   MARKETING_VERSION="$VERSION" \
+  CURRENT_PROJECT_VERSION="$SPARKLE_BUILD_VERSION" \
   ENABLE_HARDENED_RUNTIME=YES \
   CODE_SIGN_STYLE=Manual \
   CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" \
@@ -108,6 +122,22 @@ APP_PATH="$ARCHIVE_PATH/Products/Applications/Ephyrio.app"
 if [[ ! -d "$APP_PATH" ]]; then
   echo "Archived app not found at $APP_PATH" >&2
   exit 1
+fi
+
+SPARKLE_FRAMEWORK="$APP_PATH/Contents/Frameworks/Sparkle.framework"
+if [[ -d "$SPARKLE_FRAMEWORK" ]]; then
+  echo "==> Signing nested Sparkle components with Developer ID + Hardened Runtime..."
+  for item in \
+    "$SPARKLE_FRAMEWORK/Versions/B/XPCServices/Installer.xpc" \
+    "$SPARKLE_FRAMEWORK/Versions/B/XPCServices/Downloader.xpc" \
+    "$SPARKLE_FRAMEWORK/Versions/B/Autoupdate" \
+    "$SPARKLE_FRAMEWORK/Versions/B/Updater.app" \
+    "$SPARKLE_FRAMEWORK"; do
+    if [[ -e "$item" ]]; then
+      codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$item"
+    fi
+  done
+  codesign --force --options runtime --timestamp --entitlements "$ROOT/macOS/App/Ephyrio-Direct.entitlements" --sign "$SIGNING_IDENTITY" "$APP_PATH"
 fi
 
 echo "==> Verifying architecture and signature..."
@@ -182,6 +212,20 @@ fi
 echo "==> Writing SHA-256 checksum..."
 (cd "$OUT_DIR" && shasum -a 256 "$(basename "$DMG_PATH")") > "$SHA_PATH"
 
+SIGN_UPDATE="$(find "$HOME/Library/Developer/Xcode/DerivedData" -path "*/Ephyrio-*/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" -type f 2>/dev/null | head -n1 || true)"
+if [[ -n "$SIGN_UPDATE" && -x "$SIGN_UPDATE" ]]; then
+  echo "==> Signing DMG with Sparkle EdDSA key and generating appcast.xml..."
+  ED_SIGNATURE="$("$SIGN_UPDATE" -p "$DMG_PATH")"
+  python3 "$ROOT/scripts/generate-appcast.py" \
+    --version "$VERSION" \
+    --build "$SPARKLE_BUILD_VERSION" \
+    --dmg "$DMG_PATH" \
+    --signature "$ED_SIGNATURE" \
+    --output "$APPCAST_PATH"
+else
+  echo "Warning: Sparkle sign_update binary not found in DerivedData; skipping appcast.xml." >&2
+fi
+
 echo "==> Done!"
-ls -lh "$DMG_PATH" "$SHA_PATH"
+ls -lh "$DMG_PATH" "$SHA_PATH" "$APPCAST_PATH" 2>/dev/null || ls -lh "$DMG_PATH" "$SHA_PATH"
 cat "$SHA_PATH"

@@ -189,6 +189,22 @@ struct MacSettingsView: View {
                     .disabled(sync.isSyncing)
                 }
             }
+            #if EPHYRIO_DIRECT_DISTRIBUTION
+            Section(L10n.text("Updates")) {
+                Toggle(L10n.text("Automatically check for updates"), isOn: Binding(
+                    get: { MacUpdater.shared.automaticallyChecksForUpdates },
+                    set: { MacUpdater.shared.setAutomaticallyChecksForUpdates($0) }
+                ))
+                Toggle(L10n.text("Automatically download updates"), isOn: Binding(
+                    get: { MacUpdater.shared.automaticallyDownloadsUpdates },
+                    set: { MacUpdater.shared.setAutomaticallyDownloadsUpdates($0) }
+                ))
+                Button(L10n.text("Check for Updates…")) {
+                    MacUpdater.shared.checkForUpdates()
+                }
+                .disabled(!MacUpdater.shared.canCheckForUpdates)
+            }
+            #endif
             Section(L10n.text("About")) { WhatsNewButton(); RateAppButton(); SupportButton(); PrivacyPolicyButton(); LicensesButton() }
             Section(L10n.text("Storage")) {
                 LabeledContent(L10n.text("Cached covers"), value: Int64(bytes).formatted(.byteCount(style: .file).locale(AppLanguageSettings.shared.locale)))

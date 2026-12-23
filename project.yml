@@ -16,7 +16,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_EMIT_LOC_STRINGS: YES
     MARKETING_VERSION: "1.0.4"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     PRODUCT_BUNDLE_IDENTIFIER: com.gigliodev.ephyrio
     PRODUCT_NAME: Ephyrio
     GENERATE_INFOPLIST_FILE: YES
@@ -29,6 +29,9 @@ packages:
   GoogleCast:
     url: https://github.com/googlecast/google-cast-ios-sdk.git
     exactVersion: 4.8.6
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle.git
+    exactVersion: 2.11.1
 targets:
   Ephyrio-iOS:
     type: application
@@ -176,6 +179,49 @@ targets:
           CODE_SIGN_IDENTITY: "Apple Development"
         Release:
           ENABLE_HARDENED_RUNTIME: YES
+  Ephyrio-macOS-Direct:
+    type: application
+    platform: macOS
+    sources:
+      - path: Shared
+        excludes: [RootView.swift, Widgets]
+      - macOS
+    dependencies:
+      - package: JellyCore
+      - package: Sparkle
+    info:
+      path: macOS/Info-Direct.plist
+      properties:
+        EphyrioAppStoreID: "6835109205"
+        ITSAppUsesNonExemptEncryption: false
+        SUFeedURL: "https://github.com/lukegskw/Ephyrio/releases/latest/download/appcast.xml"
+        SUPublicEDKey: "GHMt4YSJN6nsnbMyJ3/RQtzOsof8WnMNLfRf/0jnrlc="
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+        SUAllowsAutomaticUpdates: true
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.gigliodev.ephyrio.music-selection
+            UTTypeDescription: Ephyrio music selection
+            UTTypeConformsTo: [public.data]
+        NSLocalNetworkUsageDescription: Ephyrio connects to your Jellyfin server, which may be on your home network.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    entitlements:
+      path: macOS/App/Ephyrio-Direct.entitlements
+      properties:
+        com.apple.security.network.client: true
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS:
+          - "$(inherited)"
+          - EPHYRIO_DIRECT_DISTRIBUTION
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "Apple Development"
+        Release:
+          ENABLE_HARDENED_RUNTIME: YES
   Ephyrio-Widgets:
     type: app-extension
     platform: iOS
@@ -303,6 +349,10 @@ schemes:
       targets:
         - EphyrioTests-macOS
         - EphyrioUITests-macOS
+  Ephyrio-macOS-Direct:
+    build:
+      targets:
+        Ephyrio-macOS-Direct: all
   Ephyrio-watchOS:
     build:
       targets:
