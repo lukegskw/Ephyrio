@@ -506,4 +506,45 @@ private func makeTemporaryRoot() -> URL {
         ])
         #expect(EphyrioAppShortcuts.appShortcuts.count == 5)
     }
+
+    @Test func intentsThrowLocalizedErrorsWhenActionsReturnFalse() async {
+        let original = EphyrioIntentActions.shared
+        defer { EphyrioIntentActions.shared = original }
+        EphyrioIntentActions.shared = EphyrioIntentActions(
+            togglePlayPause: {},
+            nextTrack: {},
+            previousTrack: {},
+            toggleFavorite: { false },
+            setSleepTimer: { _ in },
+            shuffleFavorites: { false },
+            playQuery: { _, _ in false }
+        )
+
+        do {
+            _ = try await ShuffleFavoritesIntent().perform()
+            Issue.record("expected noFavorites")
+        } catch let error as EphyrioIntentError {
+            guard case .noFavorites = error else {
+                Issue.record("unexpected error \(error)")
+                return
+            }
+        } catch {
+            Issue.record("unexpected error \(error)")
+        }
+
+        let playIntent = PlayMusicIntent()
+        playIntent.query = "Echo"
+        playIntent.shuffled = false
+        do {
+            _ = try await playIntent.perform()
+            Issue.record("expected noMatches")
+        } catch let error as EphyrioIntentError {
+            guard case .noMatches = error else {
+                Issue.record("unexpected error \(error)")
+                return
+            }
+        } catch {
+            Issue.record("unexpected error \(error)")
+        }
+    }
 }

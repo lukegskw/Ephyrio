@@ -2,6 +2,20 @@ import AppIntents
 import Foundation
 import JellyCore
 
+enum EphyrioIntentError: Error, CustomLocalizedStringResourceConvertible {
+    case notSignedIn
+    case noFavorites
+    case noMatches
+
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .notSignedIn: "Sign in to Ephyrio first."
+        case .noFavorites: "No favorite music found in your library."
+        case .noMatches: "No matching music found."
+        }
+    }
+}
+
 @MainActor
 final class EphyrioIntentActions {
     var togglePlayPause: @MainActor () -> Void
@@ -55,26 +69,60 @@ final class EphyrioIntentActions {
                 }
             },
             shuffleFavorites: {
-                guard let session = AppEnvironment.shared.auth.session else { return false }
-                let page = try await AppEnvironment.shared.libraryClient(for: session)
-                    .libraryPage(LibraryContent(kind: .tracks, favoritesOnly: true), startIndex: 0, limit: 200)
-                let tracks = page.items.compactMap { entry -> Track? in
+                guard let session = AppEnvironment.shared.auth.session else { throw EphyrioIntentError.notSignedIn }
+                let client = AppEnvironment.shared.libraryClient(for: session).withoutCache()
+                let page = try await client.libraryPage(LibraryContent(kind: .tracks, favoritesOnly: true), startIndex: 0, limit: 200)
+                var tracks = page.items.compactMap { entry -> Track? in
                     guard case .track(let track)? = entry else { return nil }
                     return track
                 }
-                guard !tracks.isEmpty else { return false }
-                return try await AppEnvironment.shared.play(.tracks(tracks, startingAt: nil, shuffled: true), for: session)
+                if tracks.isEmpty {
+                    let favorites = try await client.favoriteMusic(limit: 50)
+                    var seen = Set<String>()
+                    var albumCount = 0
+                    var artistCount = 0
+                    func append(_ values: [Track]) {
+                        for track in values where seen.insert(track.id).inserted {
+                            tracks.append(track)
+                        }
+                    }
+                    for favorite in favorites {
+                        switch favorite {
+                        case .track(let track):
+                            append([track])
+                        case .album(let album):
+                            guard albumCount < 5 else { continue }
+                            albumCount += 1
+                            if let values = try? await client.albumTracks(albumID: album.id) {
+                                append(values)
+                            }
+                        case .artist(let artist):
+                            guard artistCount < 5 else { continue }
+                            artistCount += 1
+                            if let values = try? await client.artistTopTracks(artistID: artist.id, limit: 25) {
+                                append(values)
+                            }
+                        }
+                    }
+                }
+                guard !tracks.isEmpty else { throw EphyrioIntentError.noFavorites }
+                let started = try await AppEnvironment.shared.play(.tracks(tracks, startingAt: nil, shuffled: true), for: session)
+                guard started else { throw EphyrioIntentError.noFavorites }
+                return true
             },
             playQuery: { query, shuffled in
+                guard let session = AppEnvironment.shared.auth.session else { throw EphyrioIntentError.notSignedIn }
                 let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !term.isEmpty, let session = AppEnvironment.shared.auth.session else { return false }
+                guard !term.isEmpty else { throw EphyrioIntentError.noMatches }
                 let results = try await AppEnvironment.shared.libraryClient(for: session)
                     .withoutCache()
                     .search(term, limit: 50)
                 guard let selection = SiriMediaSelection.matches(in: results, name: term, kind: nil, artist: nil).first else {
-                    return false
+                    throw EphyrioIntentError.noMatches
                 }
-                return try await AppEnvironment.shared.play(selection.request(shuffled: shuffled), for: session)
+                let started = try await AppEnvironment.shared.play(selection.request(shuffled: shuffled), for: session)
+                guard started else { throw EphyrioIntentError.noMatches }
+                return true
             }
         )
     }
@@ -135,9 +183,10 @@ struct ShuffleFavoritesIntent: AudioPlaybackIntent {
     static var description: IntentDescription? { IntentDescription("Shuffle and play your favorite songs in Ephyrio.") }
 
     func perform() async throws -> some IntentResult {
-        _ = try await Task { @MainActor in
+        let started = try await Task { @MainActor in
             try await EphyrioIntentActions.shared.shuffleFavorites()
         }.value
+        guard started else { throw EphyrioIntentError.noFavorites }
         return .result()
     }
 }
@@ -155,9 +204,10 @@ struct PlayMusicIntent: AudioPlaybackIntent {
     func perform() async throws -> some IntentResult {
         let term = query
         let shuffle = shuffled
-        _ = try await Task { @MainActor in
+        let started = try await Task { @MainActor in
             try await EphyrioIntentActions.shared.playQuery(term, shuffle)
         }.value
+        guard started else { throw EphyrioIntentError.noMatches }
         return .result()
     }
 }
