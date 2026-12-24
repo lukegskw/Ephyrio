@@ -34,6 +34,8 @@ def check():
             main = catalog["strings"]
         for key, entry in catalog["strings"].items():
             if entry.get("shouldTranslate") is False:
+                if path.stem == "InfoPlist":
+                    errors.append(f"{path.name}: {key!r}: shouldTranslate=false is disallowed in InfoPlist")
                 continue
             total += 1
             localized = entry.get("localizations", {})

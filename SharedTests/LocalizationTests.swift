@@ -55,6 +55,19 @@ import JellyCore
         #expect(info.localizedString(forKey: "NSLocalNetworkUsageDescription", value: nil, table: "InfoPlist").contains("Ephyrio"))
     }
 
+    @Test(arguments: [AppLanguage.english, .portugueseBrazil, .spanish, .german, .french, .italian])
+    func infoPlistStringsNeverOverrideBundleNameWithLiteralKey(_ language: AppLanguage) throws {
+        let info = try #require(Bundle.main.path(forResource: language.rawValue, ofType: "lproj").flatMap(Bundle.init(path:)))
+        let stringsURL = try #require(info.url(forResource: "InfoPlist", withExtension: "strings"))
+        let data = try Data(contentsOf: stringsURL)
+        let entries = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
+        #expect(entries["CFBundleDisplayName"] != "CFBundleDisplayName")
+        #expect(entries["CFBundleName"] != "CFBundleName")
+        if let displayName = Bundle.main.localizedInfoDictionary?["CFBundleDisplayName"] {
+            #expect(displayName as? String == "Ephyrio")
+        }
+    }
+
     @Test func supportUsesExactlyTheOwnerSelectedExternalChannel() {
         #expect(Support.url.absoluteString == "https://lukegskw.github.io/Ephyrio/support.html")
         #expect(Support.url.query == nil && Support.url.fragment == nil)
