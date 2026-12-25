@@ -382,10 +382,8 @@ public final class PlayerEngine {
                 keepsRestoredPosition = false
                 endedNaturallyAtLastTrack = false
 
-                // A remote track resumed mid-song starts directly at `StartTimeTicks`, with `elapsed` set to match, so the
-                // progressive MP3 transcode streams from the right instant with no separate seek race.
                 let startURL: URL
-                if let startAt, startAt > 0.5, !url.isFileURL {
+                if let startAt, startAt > 0.5, StreamURLBuilder.isProgressiveTranscodeURL(url) {
                     startURL = StreamURLBuilder.withStartTimeTicks(startAt, on: url)
                     elapsed = startAt
                 } else {

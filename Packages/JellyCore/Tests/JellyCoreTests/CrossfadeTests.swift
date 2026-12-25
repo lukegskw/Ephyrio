@@ -118,15 +118,30 @@ private final class RecordingBackend: PlaybackBackend {
     }
 
     @Test func enablingTheEqualizerOnAnHLSATranscodeReloadsAtTheCurrentPosition() throws {
-        let (engine, backend) = makeEngine(streamInfo: { _, _ in StreamInfo(delivery: .transcode, codec: "AAC") })
+        let backend = RecordingBackend()
+        var eqEnabled = false
+        let engine = PlayerEngine(
+            backend: backend,
+            streamInfoProvider: { _, _ in
+                StreamInfo(delivery: .transcode, codec: eqEnabled ? "MP3" : "AAC")
+            },
+            streamURL: { track in
+                if eqEnabled {
+                    return URL(string: "https://music.test/Audio/\(track.id)/stream.mp3?AudioCodec=mp3&AudioBitRate=192000&Static=false")!
+                }
+                return URL(string: "https://music.test/Audio/\(track.id)/universal?TranscodingProtocol=hls")!
+            }
+        )
         engine.play([track("a")])
         #expect(backend.loads.count == 1)
 
         backend.emit(.timeChanged(elapsed: 42, duration: 100))
+        eqEnabled = true
         engine.setEqualizerSettings(EqualizerSettings(isEnabled: true))
 
         #expect(backend.loads.count == 2, "an HLS/AAC transcode reloads as progressive MP3")
         let reloaded = try #require(backend.loads.last?.current)
+        #expect(StreamURLBuilder.isProgressiveTranscodeURL(reloaded))
         #expect(reloaded.absoluteString.contains("StartTimeTicks=420000000"),
                 "the position is baked into the reload URL as StartTimeTicks")
         #expect(engine.elapsed == 42, "the reload resumes at the previous position")

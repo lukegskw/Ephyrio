@@ -45,6 +45,56 @@ public struct StreamURLBuilder: Sendable {
         )
     }
 
+    /// Picks the exact stream URL for `track`: direct-playable tracks always use the identical `/universal` URL
+    /// regardless of `preferProgressiveTranscode` (so toggling EQ never churns preloaded items), whereas tracks
+    /// that require transcoding switch to `/Audio/{id}/stream.mp3?Static=false` when `preferProgressiveTranscode` is
+    /// true so both `MTAudioProcessingTap` and FFmpeg `StartTimeTicks` seeking work reliably.
+    public func url(for track: Track, quality: StreamQuality = .original,
+                    preferProgressiveTranscode: Bool = false) -> URL? {
+        if preferProgressiveTranscode, Self.playMethod(for: track, quality: quality) == .transcode {
+            return progressiveTranscodeURL(forTrack: track.id, quality: quality)
+        }
+        return url(forTrack: track.id, quality: quality, preferProgressiveTranscode: false)
+    }
+
+    /// Progressive MP3 transcode via `/Audio/{id}/stream.mp3?Static=false`, which forces Jellyfin's FFmpeg pipeline
+    /// so `MTAudioProcessingTap` runs and `StartTimeTicks` always seeks cleanly via `-ss`.
+    public func progressiveTranscodeURL(forTrack trackID: String, quality: StreamQuality = .original,
+                                        startTime: TimeInterval = 0) -> URL? {
+        guard !trackID.isEmpty, var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false) else { return nil }
+
+        var basePath = components.percentEncodedPath
+        while basePath.hasSuffix("/") { basePath.removeLast() }
+        components.percentEncodedPath = "\(basePath)/Audio/\(URLEncoding.component(trackID))/stream.mp3"
+
+        let bitrate = quality.maxBitrate ?? 320_000
+        var query: [(String, String)] = [
+            ("UserId", userID),
+            ("DeviceId", deviceID),
+            ("AudioCodec", "mp3"),
+            ("AudioBitRate", String(bitrate)),
+            ("Static", "false"),
+        ]
+        if startTime.isFinite, startTime > 0 {
+            query.append(("StartTimeTicks", String(Int((startTime * 10_000_000).rounded()))))
+        }
+        query.append(("ApiKey", accessToken))
+
+        components.percentEncodedQuery = query
+            .map { "\($0.0)=\(URLEncoding.component($0.1))" }
+            .joined(separator: "&")
+        return components.url
+    }
+
+    /// True only for forced progressive transcode streams (`/Audio/{id}/stream.*` with `Static=false`) where
+    /// Jellyfin honors `StartTimeTicks` via FFmpeg `-ss` instead of HTTP byte-range seeking.
+    public static func isProgressiveTranscodeURL(_ url: URL) -> Bool {
+        guard !url.isFileURL else { return false }
+        let path = url.path.lowercased()
+        let query = url.query?.lowercased() ?? ""
+        return path.contains("/stream.") && query.contains("static=false")
+    }
+
     /// Builds a Chromecast-compatible stream URL using progressive MP3 fallback instead of HLS/TS.
     public func castURL(forTrack trackID: String, quality: StreamQuality = .original) -> URL? {
         buildUniversalURL(

@@ -634,7 +634,7 @@ final class AppEnvironment {
                 return builder.castURL(forTrack: track.id, quality: quality)
             }
             #endif
-            return builder.url(forTrack: track.id, quality: quality, preferProgressiveTranscode: streaming.equalizer.isEnabled)
+            return builder.url(for: track, quality: quality, preferProgressiveTranscode: streaming.equalizer.isEnabled)
         }
         player = engine
         engine.setReplayGainMode(streaming.replayGain)

@@ -110,9 +110,8 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         pendingNextURL = next
         clearStandby()
 
-        // A `StartTimeTicks` URL means the server starts streaming mid-track: remember the offset and store the base
-        // URL (StartTimeTicks stripped) so a later seek can re-issue it at a different position.
-        if let offset = Self.startTimeTicks(in: current), offset > 0 {
+        if StreamURLBuilder.isProgressiveTranscodeURL(current),
+           let offset = Self.startTimeTicks(in: current), offset > 0 {
             streamTimeOffset = offset
             currentItemBaseURL = StreamURLBuilder.withStartTimeTicks(0, on: current)
         } else {
@@ -181,21 +180,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             guard currentItem === item, item.status != .failed else { return }
         }
 
-        // Fast native seek when the item is directly seekable (local files, byte-range HTTP direct play).
-        if streamTimeOffset == 0, canSeek(to: seconds, in: item) {
-            let currentTimescale = item.currentTime().timescale
-            let timescale: CMTimeScale = currentTimescale > 0 ? currentTimescale : 600
-            await player.seek(
-                to: CMTime(seconds: seconds, preferredTimescale: timescale),
-                toleranceBefore: .zero,
-                toleranceAfter: .zero)
-            tick(player.currentTime())
-            return
-        }
-
-        // Non-seekable progressive HTTP transcode (or an item already playing from a `StartTimeTicks` offset): reload
-        // seamlessly at `seconds` via `StartTimeTicks`, keeping the preload, play intent and crossfade config intact.
-        if let baseURL = currentItemBaseURL, !baseURL.isFileURL {
+        // Forced progressive HTTP transcode (`/Audio/{id}/stream.mp3?Static=false`): FFmpeg honors `StartTimeTicks`
+        // via `-ss`, while byte-range seeking is unavailable on live stdout streams.
+        if let baseURL = currentItemBaseURL, StreamURLBuilder.isProgressiveTranscodeURL(baseURL) {
             let target = max(seconds, 0)
             let seekURL = StreamURLBuilder.withStartTimeTicks(target, on: baseURL)
             streamTimeOffset = target
@@ -223,6 +210,19 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             return
         }
 
+        // All direct-play HTTP streams, local files, and HLS streams support native `AVPlayer.seek` directly.
+        let clampedTarget: TimeInterval
+        if item.duration.isNumeric, item.duration.seconds.isFinite, item.duration.seconds > 0 {
+            clampedTarget = min(max(seconds, 0), item.duration.seconds)
+        } else {
+            clampedTarget = max(seconds, 0)
+        }
+        let currentTimescale = item.currentTime().timescale
+        let timescale: CMTimeScale = currentTimescale > 0 ? currentTimescale : 600
+        await player.seek(
+            to: CMTime(seconds: clampedTarget, preferredTimescale: timescale),
+            toleranceBefore: .zero,
+            toleranceAfter: .zero)
         tick(player.currentTime())
     }
 
@@ -312,21 +312,6 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         } else {
             targetPlayer.volume = clamped
         }
-    }
-
-    private func canSeek(to seconds: TimeInterval, in item: AVPlayerItem) -> Bool {
-        if let url = (item.asset as? AVURLAsset)?.url, url.isFileURL {
-            return true
-        }
-        let ranges = item.seekableTimeRanges.map { $0.timeRangeValue }
-        guard !ranges.isEmpty else { return false }
-        let tolerance: TimeInterval = 0.25
-        for range in ranges where range.duration.seconds.isFinite {
-            if seconds >= range.start.seconds - tolerance && seconds <= range.end.seconds + tolerance {
-                return true
-            }
-        }
-        return false
     }
 
     private func materializeNextIfReady() {

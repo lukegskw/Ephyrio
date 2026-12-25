@@ -144,6 +144,32 @@ private func queryItems(_ url: URL) -> [String: String] {
         #expect(queryItems(result)["StartTimeTicks"] == "450000000")
         #expect(result.absoluteString.hasSuffix("&StartTimeTicks=450000000"))
     }
+
+    @Test func directPlayTrackKeepsIdenticalURLWhetherEQIsOnOrOff() throws {
+        let flac = Track(id: "t1", title: "Song", artistName: "Artist", container: "flac")
+        let off = try #require(builder().url(for: flac, quality: .original, preferProgressiveTranscode: false))
+        let on = try #require(builder().url(for: flac, quality: .original, preferProgressiveTranscode: true))
+        #expect(off == on)
+        #expect(!StreamURLBuilder.isProgressiveTranscodeURL(on))
+    }
+
+    @Test func transcodedTrackUsesStreamMP3StaticFalseWhenEQIsEnabled() throws {
+        let flac = Track(id: "t1", title: "Song", artistName: "Artist", container: "flac")
+        let url = try #require(builder().url(for: flac, quality: .kbps192, preferProgressiveTranscode: true))
+        #expect(url.path.hasSuffix("/Audio/t1/stream.mp3"))
+        #expect(queryItems(url)["Static"] == "false")
+        #expect(queryItems(url)["AudioCodec"] == "mp3")
+        #expect(queryItems(url)["AudioBitRate"] == "192000")
+        #expect(StreamURLBuilder.isProgressiveTranscodeURL(url))
+
+        let opus = Track(id: "t2", title: "Song", artistName: "Artist", container: "opus")
+        let opusURL = try #require(builder().url(for: opus, quality: .original, preferProgressiveTranscode: true))
+        #expect(opusURL.path.hasSuffix("/Audio/t2/stream.mp3"))
+        #expect(queryItems(opusURL)["AudioBitRate"] == "320000")
+        #expect(StreamURLBuilder.isProgressiveTranscodeURL(opusURL))
+
+        #expect(!StreamURLBuilder.isProgressiveTranscodeURL(URL(fileURLWithPath: "/tmp/a.mp3")))
+    }
 }
 
 @Suite struct StreamingSettingsTests {
