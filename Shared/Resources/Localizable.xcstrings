@@ -25839,6 +25839,293 @@
     "…": {
       "extractionState": "manual",
       "shouldTranslate": false
+    },
+    "Live stream quality badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Stream-Qualitätsanzeige"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live stream quality badge"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insignia de calidad en tiempo real"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Badge de qualité audio en direct"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Badge qualità stream in tempo reale"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selo de qualidade do stream ao vivo"
+          }
+        }
+      }
+    },
+    "See whether each song is playing lossless Direct Play, transcoded with bitrate, or offline right in the player.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieh direkt im Player, ob ein Titel verlustfrei per Direct Play, transkodiert mit Bitrate oder offline wiedergegeben wird."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See whether each song is playing lossless Direct Play, transcoded with bitrate, or offline right in the player."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba directamente en el reproductor si cada canción se reproduce en Direct Play sin pérdida, transcodificada con tasa de bits o sin conexión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez directement dans le lecteur si chaque morceau est lu en Direct Play sans perte, transcodé avec débit ou hors ligne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla direttamente nel lettore se ogni brano è in Direct Play lossless, transcodificato con bitrate o offline."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veja direto no player se cada música está tocando em Direct Play sem perdas, transcodificada com taxa de bits ou offline."
+          }
+        }
+      }
+    },
+    "10-band equalizer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10-Band-Equalizer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10-band equalizer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ecualizador de 10 bandas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Égaliseur 10 bandes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equalizzatore a 10 bande"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equalizador de 10 bandas"
+          }
+        }
+      }
+    },
+    "Fine-tune sound in real time with 10 frequency bands, preamp control and curated audio presets.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stimme den Klang in Echtzeit mit 10 Frequenzbändern, Vorverstärker und abgestimmten Audio-Presets ab."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fine-tune sound in real time with 10 frequency bands, preamp control and curated audio presets."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajusta el sonido en tiempo real con 10 bandas de frecuencia, control de preamplificador y preajustes de audio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustez le son en temps réel grâce à 10 bandes de fréquences, un préampli et des préréglages audio soignés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regola il suono in tempo reale con 10 bande di frequenza, preamplificatore e preset audio dedicati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuste o som em tempo real com 10 bandas de frequência, controle de pré-amplificador e predefinições de áudio."
+          }
+        }
+      }
+    },
+    "Smoothly blend the end of one track into the start of the next with configurable overlap.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blende das Ende eines Titels nahtlos in den Anfang des nächsten über – mit einstellbarer Überlappung."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smoothly blend the end of one track into the start of the next with configurable overlap."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mezcla suavemente el final de una canción con el inicio de la siguiente con duración configurable."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enchaînez en douceur la fin d’un morceau avec le début du suivant avec un fondu réglable."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sfuma in modo fluido la fine di un brano nell’inizio del successivo con sovrapposizione configurabile."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Misture suavemente o final de uma faixa com o início da próxima com duração configurável."
+          }
+        }
+      }
+    },
+    "Faster, more reliable playback": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnellere, zuverlässigere Wiedergabe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faster, more reliable playback"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproducción más rápida y fiable"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture plus rapide et plus fiable"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduzione più rapida e affidabile"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprodução mais rápida e confiável"
+          }
+        }
+      }
+    },
+    "Dramatically faster stream startup on remote Jellyfin servers and cleaner recovery from playback errors.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deutlich schnellerer Stream-Start bei entfernten Jellyfin-Servern und sauberere Wiederherstellung bei Wiedergabefehlern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dramatically faster stream startup on remote Jellyfin servers and cleaner recovery from playback errors."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicio de reproducción mucho más rápido en servidores Jellyfin remotos y recuperación más limpia ante errores."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrage bien plus rapide du streaming sur les serveurs Jellyfin distants et reprise plus propre en cas d’erreur de lecture."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvio dello streaming molto più rapido sui server Jellyfin remoti e ripristino più pulito in caso di errori di riproduzione."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Início de stream muito mais rápido em servidores Jellyfin remotos e recuperação limpa em caso de falhas de reprodução."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

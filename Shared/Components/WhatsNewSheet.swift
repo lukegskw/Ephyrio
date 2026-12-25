@@ -9,106 +9,34 @@ struct WhatsNewFeature: Identifiable {
 }
 
 enum WhatsNewRelease {
-    static let version = "1.0.4"
+    static let version = "1.0.5"
 
     static var features: [WhatsNewFeature] {
-        #if os(iOS)
+        #if os(iOS) || os(macOS) || os(tvOS)
         [
             WhatsNewFeature(
-                id: "playlists",
-                symbol: "music.note.list",
-                titleKey: "Full playlist editing",
-                detailKey: "Reorder tracks, remove songs, rename and delete playlists directly in sync with Jellyfin."
+                id: "stream-quality",
+                symbol: "waveform",
+                titleKey: "Live stream quality badge",
+                detailKey: "See whether each song is playing lossless Direct Play, transcoded with bitrate, or offline right in the player."
             ),
             WhatsNewFeature(
-                id: "downloads",
-                symbol: "arrow.down.circle.fill",
-                titleKey: "Smarter offline downloads",
-                detailKey: "Choose download transcoding quality, save entire artists and track offline status at a glance."
+                id: "equalizer",
+                symbol: "slider.vertical.3",
+                titleKey: "10-band equalizer",
+                detailKey: "Fine-tune sound in real time with 10 frequency bands, preamp control and curated audio presets."
             ),
             WhatsNewFeature(
-                id: "audio",
-                symbol: "speaker.wave.2.fill",
-                titleKey: "ReplayGain & Sleep Timer",
-                detailKey: "Normalize loudness across tracks or albums and pause playback automatically with a Sleep Timer."
+                id: "crossfade",
+                symbol: "waveform.path.ecg",
+                titleKey: "Crossfade",
+                detailKey: "Smoothly blend the end of one track into the start of the next with configurable overlap."
             ),
             WhatsNewFeature(
-                id: "widgets",
-                symbol: "square.grid.2x2.fill",
-                titleKey: "Widgets & Shortcuts",
-                detailKey: "Control Now Playing from Home Screen widgets and automate Ephyrio with Apple Shortcuts."
-            ),
-            WhatsNewFeature(
-                id: "remote",
-                symbol: "hifispeaker.2.fill",
-                titleKey: "Remote playback handoff",
-                detailKey: "Transfer your queue and control playback on Apple TV and Mac from the Devices sheet."
-            ),
-            WhatsNewFeature(
-                id: "accounts",
-                symbol: "person.2.fill",
-                titleKey: "Multiple accounts & library filter",
-                detailKey: "Switch between Jellyfin accounts and filter Home, Library and Search to one music library."
-            )
-        ]
-        #elseif os(macOS)
-        [
-            WhatsNewFeature(
-                id: "downloads",
-                symbol: "arrow.down.circle.fill",
-                titleKey: "Native offline downloads",
-                detailKey: "Download songs, albums, artists and playlists with selectable transcoding quality and offline badges."
-            ),
-            WhatsNewFeature(
-                id: "playlists",
-                symbol: "music.note.list",
-                titleKey: "Full playlist editing",
-                detailKey: "Drag to reorder tracks, remove songs, rename and delete playlists directly in sync with Jellyfin."
-            ),
-            WhatsNewFeature(
-                id: "audio",
-                symbol: "speaker.wave.2.fill",
-                titleKey: "ReplayGain & Sleep Timer",
-                detailKey: "Normalize loudness across tracks or albums and set a Sleep Timer right from the player."
-            ),
-            WhatsNewFeature(
-                id: "remote",
-                symbol: "hifispeaker.2.fill",
-                titleKey: "Jellyfin remote receiver",
-                detailKey: "Receive playback and queue handoff from Ephyrio on iPhone or any Jellyfin remote."
-            ),
-            WhatsNewFeature(
-                id: "accounts",
-                symbol: "person.2.fill",
-                titleKey: "Multiple accounts & library filter",
-                detailKey: "Switch between Jellyfin accounts and focus your workspace on a single music library."
-            )
-        ]
-        #elseif os(tvOS)
-        [
-            WhatsNewFeature(
-                id: "ambient",
-                symbol: "sparkles.tv",
-                titleKey: "Living Room Ambient mode",
-                detailKey: "Full-screen artwork backdrops matched to album colors with synced lyrics on the big screen."
-            ),
-            WhatsNewFeature(
-                id: "remote",
-                symbol: "hifispeaker.2.fill",
-                titleKey: "Remote playback handoff",
-                detailKey: "Start listening on iPhone and transfer your queue directly to Apple TV."
-            ),
-            WhatsNewFeature(
-                id: "audio",
-                symbol: "speaker.wave.2.fill",
-                titleKey: "ReplayGain & Sleep Timer",
-                detailKey: "Normalize loudness across your library and set a Sleep Timer from Now Playing."
-            ),
-            WhatsNewFeature(
-                id: "accounts",
-                symbol: "person.2.fill",
-                titleKey: "Multiple accounts & library filter",
-                detailKey: "Switch Jellyfin accounts and filter browsing to a specific music library."
+                id: "startup-reliability",
+                symbol: "bolt.fill",
+                titleKey: "Faster, more reliable playback",
+                detailKey: "Dramatically faster stream startup on remote Jellyfin servers and cleaner recovery from playback errors."
             )
         ]
         #else
