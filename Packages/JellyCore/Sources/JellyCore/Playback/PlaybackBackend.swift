@@ -14,6 +14,8 @@ public enum PlaybackEvent: Sendable, Equatable {
     case finishedQueue
     case activityChanged(PlaybackActivity)
     case timeChanged(elapsed: TimeInterval, duration: TimeInterval?)
+    /// Live measurements of the playing item (codec, bitrate, sample rate, HLS).
+    case streamMetricsChanged(StreamMetrics)
     /// The current item cannot be played (bad URL, network, unsupported format).
     case itemFailed(String)
 }

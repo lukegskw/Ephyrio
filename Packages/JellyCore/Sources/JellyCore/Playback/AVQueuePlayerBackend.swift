@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudioTypes
 import Foundation
 
 @MainActor
@@ -30,9 +31,25 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     private var itemObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
     private var reportedFailureIDs: Set<ObjectIdentifier> = []
     private var timeObserver: Any?
+    private var metricsTask: Task<Void, Never>?
+    private var lastReportedMetrics: StreamMetrics?
+    private nonisolated(unsafe) var accessLogObserver: NSObjectProtocol?
 
     public init() {
+        accessLogObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemNewAccessLogEntry, object: nil, queue: nil
+        ) { @Sendable [weak self] note in
+            guard let item = note.object as? AVPlayerItem else { return }
+            let id = ObjectIdentifier(item)
+            Task { @MainActor in self?.accessLogEntryAdded(for: id) }
+        }
         attachPlayer(player)
+    }
+
+    deinit {
+        if let accessLogObserver {
+            NotificationCenter.default.removeObserver(accessLogObserver)
+        }
     }
 
     public func load(current: URL, next: URL?, autoplay: Bool) {
@@ -42,6 +59,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         player.removeAllItems()
         itemObservations.removeAll()
         reportedFailureIDs.removeAll()
+        resetMetrics()
         nextItem = nil
         pendingNextURL = next
 
@@ -95,6 +113,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         player.removeAllItems()
         itemObservations.removeAll()
         reportedFailureIDs.removeAll()
+        resetMetrics()
         currentItem = nil
         nextItem = nil
         pendingNextURL = nil
@@ -130,6 +149,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         reportedFailureIDs.removeAll()
         player.pause()
         player.removeAllItems()
+        resetMetrics()
         currentItem = nil
         nextItem = nil
         pendingNextURL = nil
@@ -190,6 +210,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             onEvent?(.itemFailed(message ?? "unknown error"))
         case .readyToPlay:
             materializeNextIfReady()
+            inspectCurrentItemMetrics()
         default:
             break
         }
@@ -225,8 +246,10 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             currentItem = now
             nextItem = nil
             pendingNextURL = nil
+            resetMetrics()
             onEvent?(.advancedToNext)
             reportFailureIfAny(now)
+            inspectCurrentItemMetrics()
         } else if now == nil, currentItem != nil {
             currentItem = nil
             nextItem = nil
@@ -256,5 +279,87 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             duration = itemDuration.seconds
         }
         onEvent?(.timeChanged(elapsed: max(time.seconds, 0), duration: duration))
+    }
+
+    // MARK: Stream metrics
+
+    private func resetMetrics() {
+        metricsTask?.cancel()
+        metricsTask = nil
+        lastReportedMetrics = nil
+    }
+
+    private func accessLogEntryAdded(for id: ObjectIdentifier) {
+        guard let currentItem, ObjectIdentifier(currentItem) == id else { return }
+        inspectCurrentItemMetrics()
+    }
+
+    private func inspectCurrentItemMetrics() {
+        guard let item = currentItem else { return }
+        metricsTask?.cancel()
+        metricsTask = Task { @MainActor [weak self] in
+            await self?.collectMetrics(for: item)
+        }
+    }
+
+    private func collectMetrics(for item: AVPlayerItem) async {
+        let lastEvent = item.accessLog()?.events.last
+        let uri = lastEvent?.uri?.lowercased() ?? ""
+        let isHLS = uri.contains(".m3u8") || uri.contains(".ts") || uri.contains("/hls")
+        let accessLogBitrateKbps: Int? = {
+            let indicated = lastEvent?.indicatedBitrate ?? 0
+            let observed = lastEvent?.observedBitrate ?? 0
+            let bps = indicated > 0 ? indicated : observed
+            guard bps > 0 else { return nil }
+            let kbps = Int((bps / 1000.0).rounded())
+            return kbps >= 8 ? kbps : nil
+        }()
+
+        let tracks = (try? await item.asset.loadTracks(withMediaType: .audio)) ?? []
+        guard !Task.isCancelled, currentItem === item else { return }
+
+        var codec: String?
+        var sampleRateHz: Int?
+        var bitDepth: Int?
+        var trackBitrateKbps: Int?
+
+        if let track = tracks.first {
+            if let desc = (try? await track.load(.formatDescriptions))?.first {
+                codec = StreamMetrics.codecName(for: CMFormatDescriptionGetMediaSubType(desc))
+                if let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
+                    if asbd.mSampleRate > 0 { sampleRateHz = Int(asbd.mSampleRate.rounded()) }
+                    if asbd.mBitsPerChannel > 0 {
+                        bitDepth = Int(asbd.mBitsPerChannel)
+                    } else if asbd.mFormatID == kAudioFormatAppleLossless || asbd.mFormatID == kAudioFormatFLAC {
+                        bitDepth = Self.appleLosslessBitDepth(flags: asbd.mFormatFlags)
+                    }
+                }
+            }
+            if let rate = try? await track.load(.estimatedDataRate), rate > 8000 {
+                trackBitrateKbps = Int((Double(rate) / 1000.0).rounded())
+            }
+        }
+
+        guard !Task.isCancelled, currentItem === item else { return }
+
+        let bitrateKbps = isHLS ? (accessLogBitrateKbps ?? trackBitrateKbps) : (trackBitrateKbps ?? accessLogBitrateKbps)
+        let metrics = StreamMetrics(codec: codec, bitrateKbps: bitrateKbps,
+                                    sampleRateHz: sampleRateHz, bitDepth: bitDepth, isHLS: isHLS)
+
+        guard codec != nil || bitrateKbps != nil || sampleRateHz != nil || isHLS else { return }
+        guard metrics != lastReportedMetrics else { return }
+        lastReportedMetrics = metrics
+        onEvent?(.streamMetricsChanged(metrics))
+    }
+
+    /// Apple Lossless stores its source bit depth in `mFormatFlags` (16/20/24/32).
+    private static func appleLosslessBitDepth(flags: AudioFormatFlags) -> Int? {
+        switch flags {
+        case kAppleLosslessFormatFlag_16BitSourceData: return 16
+        case kAppleLosslessFormatFlag_20BitSourceData: return 20
+        case kAppleLosslessFormatFlag_24BitSourceData: return 24
+        case kAppleLosslessFormatFlag_32BitSourceData: return 32
+        default: return nil
+        }
     }
 }

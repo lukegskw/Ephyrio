@@ -611,7 +611,20 @@ final class AppEnvironment {
         #else
         let audioSession: AudioSessionController? = nil   // macOS has no audio session
         #endif
-        let engine = PlayerEngine(backend: backendForEngine, session: audioSession, localURL: localAudio) { track in
+        let engine = PlayerEngine(
+            backend: backendForEngine,
+            session: audioSession,
+            localURL: localAudio,
+            streamInfoProvider: { track, local in
+                let quality = streaming.quality(for: network.kind)
+                #if os(iOS)
+                let transcodeCodec = chromecast.isConnected ? "MP3" : "AAC"
+                #else
+                let transcodeCodec = "AAC"
+                #endif
+                return StreamInfo.baseline(track: track, localURL: local, quality: quality, transcodeCodec: transcodeCodec)
+            }
+        ) { track in
             guard let session = auth.session, network.isConnected else { return nil }
             let builder = StreamURLBuilder(session: session, deviceID: deviceID)
             let quality = streaming.quality(for: network.kind)
@@ -790,6 +803,7 @@ final class AppEnvironment {
             position: player.elapsed,
             shouldPlay: player.isPlaying
         )
+        player.refreshStreamInfo()
     }
 
     private func returnFromCast() {
@@ -801,6 +815,7 @@ final class AppEnvironment {
         let resumeURL = current.flatMap { localOrStreamURL(for: $0) }
         let nextURL = nextTrack.flatMap { localOrStreamURL(for: $0) }
         routingBackend.deactivateRemote(resumeURL: resumeURL, nextURL: nextURL, position: position)
+        player.refreshStreamInfo()
     }
 
     private func localOrStreamURL(for track: Track) -> URL? {

@@ -62,10 +62,14 @@ public final class PlayerEngine {
     public private(set) var naturalEndRevision = 0
     /// True only while stopped at the natural end of the last track, before any subsequent play/pause/seek/load.
     public private(set) var endedNaturallyAtLastTrack = false
+    /// What the badge shows about the playing track (delivery, codec, bitrate, sample rate). Starts as a baseline
+    /// estimate and is refined as the audio layer reports live measurements.
+    public private(set) var streamInfo: StreamInfo?
 
     @ObservationIgnored private let backend: PlaybackBackend
     @ObservationIgnored private let session: AudioSessionController?
     @ObservationIgnored private let localURL: @MainActor (Track) -> URL?
+    @ObservationIgnored private let streamInfoProvider: @MainActor (Track, URL?) -> StreamInfo
     @ObservationIgnored private let streamURL: @MainActor (Track) -> URL?
     /// True once the queue ran out: `play()` then restarts the current track instead of resuming.
     @ObservationIgnored private var needsReload = false
@@ -78,13 +82,23 @@ public final class PlayerEngine {
 
     /// - Parameters:
     ///   - session: the platform audio session; nil where there is none (macOS) or in tests that do not need it.
+    ///   - streamInfoProvider: how to label a track before live measurements arrive; defaults to an original-quality baseline.
     ///   - streamURL: how to reach a track's audio right now (signed-in server, quality for the network).
-    public init(backend: PlaybackBackend, session: AudioSessionController? = nil, localURL: @escaping @MainActor (Track) -> URL? = { _ in nil }, streamURL: @escaping @MainActor (Track) -> URL?) {
+    public init(
+        backend: PlaybackBackend,
+        session: AudioSessionController? = nil,
+        localURL: @escaping @MainActor (Track) -> URL? = { _ in nil },
+        streamInfoProvider: (@MainActor (Track, URL?) -> StreamInfo)? = nil,
+        streamURL: @escaping @MainActor (Track) -> URL?
+    ) {
         self.backend = backend
         volume = Double(backend.volume)
         self.session = session
         self.streamURL = streamURL
         self.localURL = localURL
+        self.streamInfoProvider = streamInfoProvider ?? { track, local in
+            StreamInfo.baseline(track: track, localURL: local, quality: .original)
+        }
         backend.onEvent = { [weak self] event in self?.handle(event) }
         session?.onEvent = { [weak self] event in self?.handleSession(event) }
     }
@@ -207,6 +221,7 @@ public final class PlayerEngine {
         duration = 0
         needsReload = false
         endedNaturallyAtLastTrack = false
+        streamInfo = nil
     }
 
     /// Brings back what `PlaybackStatePersister` saved: the queue, shuffle and repeat, and the current track *paused* at
@@ -267,6 +282,7 @@ public final class PlayerEngine {
                 duration = 0
                 needsReload = false
                 endedNaturallyAtLastTrack = false
+                streamInfo = nil
             }
         }
     }
@@ -307,6 +323,16 @@ public final class PlayerEngine {
         refreshPreload()
     }
 
+    /// Recomputes the current track's baseline `streamInfo`. Used after routing changes (Chromecast connect/disconnect)
+    /// where the delivery method and transcode codec change without a new track load.
+    public func refreshStreamInfo() {
+        guard let track = currentTrack else {
+            streamInfo = nil
+            return
+        }
+        streamInfo = streamInfoProvider(track, resolvedLocalURL(track))
+    }
+
     // MARK: Loading
 
     /// Starts the first playable track at or after `index`, skipping tracks without a stream URL.
@@ -314,7 +340,8 @@ public final class PlayerEngine {
         var candidate = index
         while queueState.items.indices.contains(candidate) {
             let track = queueState.items[candidate].track
-            if let url = audioURL(track) {
+            let local = resolvedLocalURL(track)
+            if let url = local ?? streamURL(track) {
                 queueState.jump(to: candidate)
                 positionEpoch += 1
                 // A track that is only being made ready (paused) has not started a listening session yet.
@@ -325,6 +352,7 @@ public final class PlayerEngine {
                 duration = track.duration
                 error = nil
                 needsReload = false
+                streamInfo = streamInfoProvider(track, local)
                 let wasPlaying = isPlaying
                 isPlaying = autoplay
                 isBuffering = false
@@ -342,6 +370,7 @@ public final class PlayerEngine {
         isBuffering = false
         playSessionID = nil
         endedNaturallyAtLastTrack = false
+        streamInfo = nil
         backend.stop()
         session?.deactivate()
     }
@@ -350,11 +379,17 @@ public final class PlayerEngine {
         backend.normalizationGain = Self.linearGain(for: currentTrack, mode: replayGainMode)
     }
 
+    /// The downloaded file for `track`, when one exists on disk (a missing or empty file means "not downloaded").
+    private func resolvedLocalURL(_ track: Track) -> URL? {
+        guard let url = localURL(track), url.isFileURL,
+              let values = try? FileManager.default.attributesOfItem(atPath: url.path),
+              values[.type] as? FileAttributeType == .typeRegular,
+              (values[.size] as? NSNumber)?.int64Value ?? 0 > 0 else { return nil }
+        return url
+    }
+
     private func audioURL(_ track: Track) -> URL? {
-        if let url = localURL(track), url.isFileURL,
-           let values = try? FileManager.default.attributesOfItem(atPath: url.path),
-           values[.type] as? FileAttributeType == .typeRegular, (values[.size] as? NSNumber)?.int64Value ?? 0 > 0 { return url }
-        return streamURL(track)
+        resolvedLocalURL(track) ?? streamURL(track)
     }
 
     /// The URL of whatever plays after the current track ends on its own (honors shuffle order and repeat).
@@ -389,6 +424,9 @@ public final class PlayerEngine {
             elapsed = 0
             duration = currentTrack?.duration ?? 0
             error = nil
+            if let track = currentTrack {
+                streamInfo = streamInfoProvider(track, resolvedLocalURL(track))
+            }
             backend.setNext(preloadURL())
 
         case .finishedQueue:
@@ -421,6 +459,11 @@ public final class PlayerEngine {
                 if seconds > 0.5 { consecutiveFailures = 0 }
             }
             if let reportedDuration, reportedDuration.isFinite, reportedDuration > 0 { duration = reportedDuration }
+
+        case .streamMetricsChanged(let metrics):
+            if let current = streamInfo {
+                streamInfo = current.merging(metrics)
+            }
 
         case .itemFailed(let reason):
             error = .playbackFailed(reason)
