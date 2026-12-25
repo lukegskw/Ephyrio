@@ -51,32 +51,31 @@ struct EqualizerSheetView: View {
 
     private var presetCard: some View {
         card {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(L10n.text("Preset"))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.muted)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(EqualizerPreset.allCases) { preset in
-                            let selected = streaming.equalizer.preset == preset
-                            Button {
-                                select(preset)
-                            } label: {
-                                Text(preset.displayName)
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(selected ? Theme.onAccent : Theme.text)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
-                                    .background(selected ? Theme.accent : Theme.ink3, in: Capsule())
-                                    .overlay { Capsule().strokeBorder(selected ? Theme.accent : Theme.line, lineWidth: 1) }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                            .accessibilityIdentifier("eq.preset.\(preset.rawValue)")
-                        }
+            Menu {
+                Picker(L10n.text("Preset"), selection: Binding(
+                    get: { streaming.equalizer.preset },
+                    set: { select($0) }
+                )) {
+                    ForEach(EqualizerPreset.allCases) { preset in
+                        Text(preset.displayName).tag(preset)
                     }
                 }
+            } label: {
+                HStack {
+                    Text(L10n.text("Preset"))
+                        .foregroundStyle(Theme.text)
+                    Spacer(minLength: 12)
+                    Text(streaming.equalizer.preset.displayName)
+                        .foregroundStyle(Theme.accent)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.muted)
+                }
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel(L10n.text("Preset"))
+            .accessibilityValue(streaming.equalizer.preset.displayName)
+            .accessibilityIdentifier("eq.preset")
         }
     }
 

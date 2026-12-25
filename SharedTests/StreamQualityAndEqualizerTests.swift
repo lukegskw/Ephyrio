@@ -38,13 +38,21 @@ import JellyCore
     @Test(arguments: [AppLanguage.english, .portugueseBrazil, .spanish, .german, .french, .italian])
     func streamQualityAndEqualizerStringsAreLocalized(_ language: AppLanguage) {
         let keys = ["Equalizer", "Enable Equalizer", "Crossfade", "Bass Boost", "Direct Play", "Transcode",
-                    "Sample Rate", "Verified live", "Use up and down to adjust each band. Press Select to reset a band."]
+                    "Sample Rate", "Verified live", "Use up and down to adjust each band. Press Select to reset a band.",
+                    "New features", "Bug fixes", "Select a band to adjust its gain.",
+                    "Use up and down to adjust gain. Press Select or Menu when done."]
         for key in keys {
             #expect(!L10n.key(key, language: language).isEmpty)
+        }
+        for feature in WhatsNewRelease.features + WhatsNewRelease.bugFixes {
+            #expect(!L10n.key(feature.titleKey, language: language).isEmpty)
+            #expect(!L10n.key(feature.detailKey, language: language).isEmpty)
         }
         if language != .english {
             #expect(L10n.key("Reset", language: language) != "Reset")
             #expect(L10n.key("Bass Boost", language: language) != "Bass Boost")
+            #expect(L10n.key("New features", language: language) != "New features")
+            #expect(L10n.key("Bug fixes", language: language) != "Bug fixes")
         }
         #expect(L10n.text("\(6) s", language: language).contains("6"))
         #expect(L10n.text("\(24)-bit", language: language).contains("24"))

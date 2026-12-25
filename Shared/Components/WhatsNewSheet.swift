@@ -31,12 +31,33 @@ enum WhatsNewRelease {
                 symbol: "waveform.path.ecg",
                 titleKey: "Crossfade",
                 detailKey: "Smoothly blend the end of one track into the start of the next with configurable overlap."
+            )
+        ]
+        #else
+        []
+        #endif
+    }
+
+    static var bugFixes: [WhatsNewFeature] {
+        #if os(iOS) || os(macOS) || os(tvOS)
+        [
+            WhatsNewFeature(
+                id: "fix-app-name",
+                symbol: "textformat",
+                titleKey: "App name on English devices",
+                detailKey: "Fixed an issue where the app name could appear as CFBundleDisplayName on English-language devices."
             ),
             WhatsNewFeature(
-                id: "startup-reliability",
+                id: "fix-startup",
                 symbol: "bolt.fill",
-                titleKey: "Faster, more reliable playback",
-                detailKey: "Dramatically faster stream startup on remote Jellyfin servers and cleaner recovery from playback errors."
+                titleKey: "Faster remote stream startup",
+                detailKey: "Dramatically reduced playback startup delay when streaming from remote Jellyfin servers."
+            ),
+            WhatsNewFeature(
+                id: "fix-skip-loop",
+                symbol: "arrow.trianglehead.2.clockwise",
+                titleKey: "Reliable playback error recovery",
+                detailKey: "Fixed an issue where playback could skip through tracks indefinitely instead of recovering cleanly."
             )
         ]
         #else
@@ -48,7 +69,10 @@ enum WhatsNewRelease {
 struct WhatsNewSheet: View {
     let version: String
     let features: [WhatsNewFeature]
+    var bugFixes: [WhatsNewFeature] = []
     let onDismiss: () -> Void
+
+    @FocusState private var isContinueFocused: Bool
 
     var body: some View {
         VStack(spacing: headerSpacing) {
@@ -63,36 +87,33 @@ struct WhatsNewSheet: View {
             .multilineTextAlignment(.center)
             .padding(.top, topPadding)
 
+            #if os(tvOS)
+            columns
+            Spacer(minLength: 16)
+            #else
             ScrollView {
-                VStack(alignment: .leading, spacing: rowSpacing) {
-                    ForEach(features) { feature in
-                        HStack(alignment: .top, spacing: 16) {
-                            Image(systemName: feature.symbol)
-                                .font(iconFont)
-                                .foregroundStyle(Theme.accent)
-                                .frame(width: iconSize, height: iconSize)
-                                .background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .accessibilityHidden(true)
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(L10n.key(feature.titleKey))
-                                    .font(titleFont)
-                                    .foregroundStyle(Theme.text)
-                                Text(L10n.key(feature.detailKey))
-                                    .font(detailFont)
-                                    .foregroundStyle(Theme.muted)
-                                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: rowSpacing) {
+                        sectionHeader(L10n.text("New features"), tint: Theme.accent)
+                        ForEach(features) { feature in
+                            featureRow(feature, tint: Theme.accent)
+                        }
+                    }
+                    if !bugFixes.isEmpty {
+                        Divider().overlay(Theme.line)
+                        VStack(alignment: .leading, spacing: rowSpacing) {
+                            sectionHeader(L10n.text("Bug fixes"), tint: Theme.gold)
+                            ForEach(bugFixes) { feature in
+                                featureRow(feature, tint: Theme.gold)
                             }
                         }
-                        #if os(tvOS)
-                        .focusable()
-                        #endif
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, 8)
             }
+            #endif
 
             Button(action: onDismiss) {
                 Text(L10n.text("Continue"))
@@ -100,6 +121,9 @@ struct WhatsNewSheet: View {
             }
             .jellyProminentButton()
             .accessibilityIdentifier("whatsNew.continue")
+            #if os(tvOS)
+            .focused($isContinueFocused)
+            #endif
             .padding(.horizontal, horizontalPadding)
             .padding(.bottom, bottomPadding)
         }
@@ -109,7 +133,68 @@ struct WhatsNewSheet: View {
         .background(Theme.ink.ignoresSafeArea())
         .ephyrioTheme()
         #if os(tvOS)
+        .onAppear { isContinueFocused = true }
         .onExitCommand(perform: onDismiss)
+        #endif
+    }
+
+    #if os(tvOS)
+    private var columns: some View {
+        HStack(alignment: .top, spacing: 56) {
+            VStack(alignment: .leading, spacing: rowSpacing) {
+                sectionHeader(L10n.text("New features"), tint: Theme.accent)
+                ForEach(features) { feature in
+                    featureRow(feature, tint: Theme.accent)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !bugFixes.isEmpty {
+                VStack(alignment: .leading, spacing: rowSpacing) {
+                    sectionHeader(L10n.text("Bug fixes"), tint: Theme.gold)
+                    ForEach(bugFixes) { feature in
+                        featureRow(feature, tint: Theme.gold)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, horizontalPadding)
+    }
+    #endif
+
+    private func sectionHeader(_ title: String, tint: Color) -> some View {
+        Text(title)
+            .font(sectionFont)
+            .foregroundStyle(tint)
+    }
+
+    private func featureRow(_ feature: WhatsNewFeature, tint: Color) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: feature.symbol)
+                .font(iconFont)
+                .foregroundStyle(tint)
+                .frame(width: iconSize, height: iconSize)
+                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L10n.key(feature.titleKey))
+                    .font(titleFont)
+                    .foregroundStyle(Theme.text)
+                Text(L10n.key(feature.detailKey))
+                    .font(detailFont)
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var sectionFont: Font {
+        #if os(tvOS)
+        .title3.bold()
+        #else
+        .footnote.weight(.semibold)
         #endif
     }
 
@@ -205,7 +290,8 @@ struct WhatsNewButton: View {
         .sheet(isPresented: $isPresented) {
             WhatsNewSheet(
                 version: WhatsNewRelease.version,
-                features: WhatsNewRelease.features
+                features: WhatsNewRelease.features,
+                bugFixes: WhatsNewRelease.bugFixes
             ) {
                 isPresented = false
             }
@@ -259,7 +345,8 @@ private struct WhatsNewPromptModifier: ViewModifier {
             .sheet(isPresented: $isPresented, onDismiss: markSeen) {
                 WhatsNewSheet(
                     version: WhatsNewRelease.version,
-                    features: WhatsNewRelease.features
+                    features: WhatsNewRelease.features,
+                    bugFixes: WhatsNewRelease.bugFixes
                 ) {
                     markSeen()
                     isPresented = false

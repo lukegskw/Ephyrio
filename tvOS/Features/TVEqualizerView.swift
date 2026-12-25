@@ -1,16 +1,17 @@
 import SwiftUI
 import JellyCore
 
-/// The 10-band equalizer on the big screen: focusable preset pills and columns driven by up/down on the Siri Remote.
+/// The 10-band equalizer on the big screen: a preset picker plus band columns adjusted through Select-to-edit mode.
 struct TVEqualizerView: View {
     let streaming: StreamingSettingsModel
     let close: () -> Void
 
+    @State private var editingBand: Int? = nil
+    @State private var showsPresets = false
     @FocusState private var focus: FocusTarget?
 
     private enum FocusTarget: Hashable {
-        case enable, reset, done
-        case preset(String)
+        case enable, preset, reset, done
         case band(Int)
         case preampDown, preampUp
     }
@@ -21,7 +22,6 @@ struct TVEqualizerView: View {
         VStack(spacing: 18) {
             header
                 .padding(.horizontal, 60)
-            presetBar
             bandGrid
             footer
                 .padding(.horizontal, 60)
@@ -29,8 +29,24 @@ struct TVEqualizerView: View {
         .padding(.vertical, 32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ephyrioTheme()
-        .onAppear { focus = .preset(eq.preset.rawValue) }
-        .onExitCommand(perform: close)
+        .onAppear { focus = .preset }
+        .sheet(isPresented: $showsPresets, onDismiss: { focus = .preset }) {
+            TVEqualizerPresetSheet(
+                selected: eq.preset,
+                onSelect: {
+                    select($0)
+                    showsPresets = false
+                },
+                close: { showsPresets = false }
+            )
+        }
+        .onExitCommand {
+            if editingBand != nil {
+                editingBand = nil
+            } else {
+                close()
+            }
+        }
     }
 
     private var header: some View {
@@ -44,38 +60,36 @@ struct TVEqualizerView: View {
                 Text(eq.isEnabled ? L10n.text("On") : L10n.text("Off"))
             }
             .buttonStyle(EphyrioFocusButtonStyle(emphasis: .compact, isActive: eq.isEnabled))
+            .disabled(editingBand != nil)
             .focused($focus, equals: .enable)
             .accessibilityLabel(L10n.text("Enable Equalizer"))
             .accessibilityValue(eq.isEnabled ? L10n.text("On") : L10n.text("Off"))
             .accessibilityIdentifier("tv.eq.toggle")
+            Button {
+                showsPresets = true
+            } label: {
+                HStack(spacing: 8) {
+                    Text("\(L10n.text("Preset")): \(eq.preset.displayName)")
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption.weight(.semibold))
+                }
+            }
+            .buttonStyle(EphyrioFocusButtonStyle(emphasis: .compact, isActive: eq.isEnabled && eq.preset != .flat))
+            .disabled(editingBand != nil)
+            .focused($focus, equals: .preset)
+            .accessibilityLabel(L10n.text("Preset"))
+            .accessibilityValue(eq.preset.displayName)
+            .accessibilityIdentifier("tv.eq.preset")
             Button(L10n.text("Reset"), action: reset)
                 .jellyCompactButton()
-                .disabled(eq.isEffectivelyFlat)
+                .disabled(editingBand != nil || eq.isEffectivelyFlat)
                 .focused($focus, equals: .reset)
                 .accessibilityIdentifier("tv.eq.reset")
             Button(L10n.text("Done"), action: close)
                 .jellySecondaryButton()
+                .disabled(editingBand != nil)
                 .focused($focus, equals: .done)
                 .accessibilityIdentifier("tv.eq.done")
-        }
-    }
-
-    private var presetBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(EqualizerPreset.allCases) { preset in
-                    Button {
-                        select(preset)
-                    } label: {
-                        Text(preset.displayName)
-                    }
-                    .buttonStyle(EphyrioFocusButtonStyle(emphasis: .compact, isActive: eq.preset == preset))
-                    .focused($focus, equals: .preset(preset.rawValue))
-                    .accessibilityIdentifier("tv.eq.preset.\(preset.rawValue)")
-                }
-            }
-            .padding(.horizontal, 60)
-            .padding(.vertical, 8)
         }
     }
 
@@ -90,11 +104,23 @@ struct TVEqualizerView: View {
 
     private func bandColumn(_ index: Int) -> some View {
         let gain = eq.bandGainsDB.indices.contains(index) ? eq.bandGainsDB[index] : 0
+        let isEditing = editingBand == index
         let isFocused = focus == .band(index)
+        let chevronColor = isFocused ? Theme.onAccent : Theme.accent
         return Button {
-            setBand(index, gainDB: 0)
+            if isEditing {
+                editingBand = nil
+            } else {
+                editingBand = index
+                focus = .band(index)
+            }
         } label: {
             VStack(spacing: 8) {
+                Image(systemName: "chevron.up")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(chevronColor)
+                    .frame(height: 10)
+                    .opacity(isEditing ? 1 : 0)
                 Text(EqualizerCopy.compactDB(gain))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(isFocused ? Theme.onAccent : (gain == 0 ? Theme.muted : Theme.text))
@@ -126,35 +152,40 @@ struct TVEqualizerView: View {
                 Text(EqualizerSettings.bandLabels[index])
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(isFocused ? Theme.onAccent : Theme.muted)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(chevronColor)
+                    .frame(height: 10)
+                    .opacity(isEditing ? 1 : 0)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 12)
             .background(isFocused ? Theme.accent : Theme.ink3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(isFocused ? Theme.text.opacity(0.28) : Theme.line, lineWidth: isFocused ? 2 : 1.5)
+                    .strokeBorder(isFocused ? Theme.text.opacity(0.28) : Theme.line,
+                                  lineWidth: isEditing ? 3 : (isFocused ? 2 : 1.5))
             }
             .scaleEffect(isFocused ? 1.03 : 1.0)
             .shadow(color: isFocused ? Theme.accent.opacity(0.35) : .clear, radius: 14, y: 6)
             .animation(.easeOut(duration: 0.14), value: isFocused)
         }
         .buttonStyle(TVEqualizerBandButtonStyle())
+        .disabled(editingBand != nil && !isEditing)
         .focused($focus, equals: .band(index))
-        .onMoveCommand { direction in
+        .onMoveCommand(perform: isEditing ? { direction in
+            let current = eq.bandGainsDB.indices.contains(index) ? eq.bandGainsDB[index] : 0
             switch direction {
             case .up:
-                if gain < EqualizerSettings.maxGainDB { setBand(index, gainDB: gain + 1) }
-                else { focus = .preset(eq.preset.rawValue) }
+                if current < EqualizerSettings.maxGainDB { setBand(index, gainDB: current + 1) }
             case .down:
-                if gain > EqualizerSettings.minGainDB { setBand(index, gainDB: gain - 1) }
-                else { focus = .preampDown }
-            case .left:
-                if index > 0 { focus = .band(index - 1) }
-            case .right:
-                if index < EqualizerSettings.bandCount - 1 { focus = .band(index + 1) }
+                if current > EqualizerSettings.minGainDB { setBand(index, gainDB: current - 1) }
             default:
                 break
             }
+        } : nil)
+        .onPlayPauseCommand {
+            if let idx = editingBand { setBand(idx, gainDB: 0) }
         }
         .accessibilityLabel(L10n.text("\(EqualizerSettings.bandLabels[index]) Hz"))
         .accessibilityValue(EqualizerCopy.formatDB(gain))
@@ -163,7 +194,9 @@ struct TVEqualizerView: View {
 
     private var footer: some View {
         VStack(spacing: 12) {
-            Text(L10n.text("Use up and down to adjust each band. Press Select to reset a band."))
+            Text(editingBand != nil
+                 ? L10n.text("Use up and down to adjust gain. Press Select or Menu when done.")
+                 : L10n.text("Select a band to adjust its gain."))
                 .font(.footnote)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
@@ -176,6 +209,7 @@ struct TVEqualizerView: View {
                     Text(L10n.text("-1 dB"))
                 }
                 .jellyCompactButton()
+                .disabled(editingBand != nil)
                 .focused($focus, equals: .preampDown)
                 .accessibilityIdentifier("tv.eq.preamp.down")
                 Text(EqualizerCopy.formatDB(eq.preampDB))
@@ -189,6 +223,7 @@ struct TVEqualizerView: View {
                     Text(L10n.text("+1 dB"))
                 }
                 .jellyCompactButton()
+                .disabled(editingBand != nil)
                 .focused($focus, equals: .preampUp)
                 .accessibilityIdentifier("tv.eq.preamp.up")
             }
@@ -226,6 +261,46 @@ struct TVEqualizerView: View {
 
     private func reset() {
         update { $0.reset() }
+    }
+}
+
+private struct TVEqualizerPresetSheet: View {
+    let selected: EqualizerPreset
+    let onSelect: (EqualizerPreset) -> Void
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 28) {
+            Text(L10n.text("Preset")).font(.title2.bold())
+            ScrollView {
+                VStack(spacing: 14) {
+                    ForEach(EqualizerPreset.allCases) { preset in
+                        let isSelected = selected == preset
+                        Button {
+                            onSelect(preset)
+                        } label: {
+                            HStack {
+                                Text(preset.displayName)
+                                Spacer()
+                                if isSelected {
+                                    Image(systemName: "checkmark").fontWeight(.bold)
+                                }
+                            }
+                        }
+                        .jellyRowButton(isActive: isSelected)
+                        .accessibilityIdentifier("tv.eq.preset.\(preset.rawValue)")
+                    }
+                }
+                .padding(.horizontal, 70)
+                .padding(.vertical, 16)
+            }
+            Button(L10n.text("Done"), action: close)
+                .jellySecondaryButton()
+        }
+        .padding(48)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ephyrioTheme()
+        .onExitCommand(perform: close)
     }
 }
 

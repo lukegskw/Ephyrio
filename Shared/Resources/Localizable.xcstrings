@@ -26126,6 +26126,416 @@
           }
         }
       }
+    },
+    "New features": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Funktionen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New features"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevas funciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveautés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novità"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novos recursos"
+          }
+        }
+      }
+    },
+    "Bug fixes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlerbehebungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bug fixes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección de errores"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrections de bugs"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correzioni di bug"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correções de bugs"
+          }
+        }
+      }
+    },
+    "App name on English devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App-Name auf englischen Geräten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App name on English devices"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre de la app en dispositivos en inglés"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom de l'app sur les appareils en anglais"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome dell'app sui dispositivi in inglese"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do app em dispositivos em inglês"
+          }
+        }
+      }
+    },
+    "Fixed an issue where the app name could appear as CFBundleDisplayName on English-language devices.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Problem wurde behoben, bei dem der App-Name auf englischsprachigen Geräten als CFBundleDisplayName angezeigt werden konnte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed an issue where the app name could appear as CFBundleDisplayName on English-language devices."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se corrigió un problema por el que el nombre de la app podía aparecer como CFBundleDisplayName en dispositivos con idioma inglés."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correction d'un problème où le nom de l'app pouvait s'afficher comme CFBundleDisplayName sur les appareils en anglais."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risolto un problema per cui il nome dell'app poteva apparire come CFBundleDisplayName sui dispositivi in inglese."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigido um problema em que o nome do app podia aparecer como CFBundleDisplayName em dispositivos com idioma inglês."
+          }
+        }
+      }
+    },
+    "Faster remote stream startup": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnellerer Start von Remote-Streams"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faster remote stream startup"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicio más rápido de transmisiones remotas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrage plus rapide des flux distants"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvio più rapido degli stream remoti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Início mais rápido de streams remotos"
+          }
+        }
+      }
+    },
+    "Dramatically reduced playback startup delay when streaming from remote Jellyfin servers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startverzögerung der Wiedergabe beim Streamen von Remote-Jellyfin-Servern drastisch reduziert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dramatically reduced playback startup delay when streaming from remote Jellyfin servers."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retraso de inicio de reproducción drásticamente reducido al transmitir desde servidores Jellyfin remotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délai de démarrage de lecture considérablement réduit lors du streaming depuis des serveurs Jellyfin distants."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ritardo di avvio della riproduzione drasticamente ridotto durante lo streaming da server Jellyfin remoti."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atraso de início de reprodução drasticamente reduzido ao transmitir de servidores Jellyfin remotos."
+          }
+        }
+      }
+    },
+    "Reliable playback error recovery": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuverlässige Wiederherstellung bei Wiedergabefehlern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reliable playback error recovery"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperación fiable de errores de reproducción"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupération fiable après les erreurs de lecture"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recupero affidabile dagli errori di riproduzione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperação confiável de erros de reprodução"
+          }
+        }
+      }
+    },
+    "Fixed an issue where playback could skip through tracks indefinitely instead of recovering cleanly.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Problem wurde behoben, bei dem die Wiedergabe endlos durch Titel springen konnte, statt sich sauber zu erholen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed an issue where playback could skip through tracks indefinitely instead of recovering cleanly."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se corrigió un problema por el que la reproducción podía saltar entre pistas indefinidamente en lugar de recuperarse correctamente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correction d'un problème où la lecture pouvait sauter indéfiniment d'une piste à l'autre au lieu de se rétablir correctement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risolto un problema per cui la riproduzione poteva saltare tra i brani all'infinito invece di riprendersi correttamente."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigido um problema em que a reprodução podia pular faixas indefinidamente em vez de se recuperar corretamente."
+          }
+        }
+      }
+    },
+    "Select a band to adjust its gain.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle ein Band aus, um seine Verstärkung anzupassen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a band to adjust its gain."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecciona una banda para ajustar su ganancia."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez une bande pour ajuster son gain."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona una banda per regolarne il guadagno."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecione uma banda para ajustar seu ganho."
+          }
+        }
+      }
+    },
+    "Use up and down to adjust gain. Press Select or Menu when done.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Oben und Unten die Verstärkung anpassen. Wenn fertig, Select oder Menü drücken."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use up and down to adjust gain. Press Select or Menu when done."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa arriba y abajo para ajustar la ganancia. Pulsa Select o Menú cuando termines."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez haut et bas pour ajuster le gain. Appuyez sur Select ou Menu lorsque vous avez terminé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa su e giù per regolare il guadagno. Premi Select o Menu quando hai finito."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use cima e baixo para ajustar o ganho. Pressione Select ou Menu quando terminar."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
