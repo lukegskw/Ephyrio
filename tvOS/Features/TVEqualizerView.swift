@@ -77,7 +77,7 @@ struct TVEqualizerView: View {
                     showsPresets = true
                 } label: {
                     HStack(spacing: 10) {
-                        Text("\(L10n.text("Preset")): \(eq.preset.displayName)")
+                        Text(verbatim: "\(L10n.text("Preset")): \(eq.preset.displayName)")
                             .lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.caption.weight(.semibold))

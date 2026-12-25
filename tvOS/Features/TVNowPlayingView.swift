@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import JellyCore
 
 struct TVNowPlayingView: View {
@@ -19,6 +20,8 @@ struct TVNowPlayingView: View {
     @State private var showsAmbient = false
     @State private var showsEqualizer = false
     @State private var previewElapsed: TimeInterval? = nil
+    @State private var scrubOriginElapsed: TimeInterval? = nil
+    @State private var isTouchScrubbing = false
     @State private var scrubStepSeconds: TimeInterval = 10
     @State private var lastScrubDirection: Int = 0
     @State private var lastScrubTime: Date = .distantPast
@@ -61,9 +64,31 @@ struct TVNowPlayingView: View {
                             Button {
                                 handleTimelineSelect()
                             } label: {
-                                VStack(spacing: 12) {
-                                    ProgressView(value: displayedProgress).progressViewStyle(.linear)
-                                        .tint(focus == .timeline ? Theme.onAccent : Theme.accent).frame(height: 8)
+                                VStack(spacing: 14) {
+                                    GeometryReader { geo in
+                                        let width = geo.size.width
+                                        let knobSize: CGFloat = (focus == .timeline || previewElapsed != nil) ? 18 : 10
+                                        let usable = max(width - knobSize, 1)
+                                        let knobX = knobSize / 2 + CGFloat(displayedProgress) * usable
+                                        let trackColor = focus == .timeline ? Theme.onAccent.opacity(0.28) : Theme.line
+                                        let fillColor = focus == .timeline ? Theme.onAccent : Theme.accent
+                                        ZStack(alignment: .leading) {
+                                            Capsule()
+                                                .fill(trackColor)
+                                                .frame(width: width, height: 8)
+                                                .position(x: width / 2, y: geo.size.height / 2)
+                                            Capsule()
+                                                .fill(fillColor)
+                                                .frame(width: max(knobX, 8), height: 8)
+                                                .position(x: max(knobX, 8) / 2, y: geo.size.height / 2)
+                                            Circle()
+                                                .fill(fillColor)
+                                                .frame(width: knobSize, height: knobSize)
+                                                .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                                                .position(x: knobX, y: geo.size.height / 2)
+                                        }
+                                    }
+                                    .frame(height: 20)
                                     ZStack {
                                         HStack {
                                             Text(clock(displayedElapsed))
@@ -74,13 +99,13 @@ struct TVNowPlayingView: View {
                                             Text(badge)
                                                 .font(.caption.weight(.bold).monospacedDigit())
                                                 .foregroundStyle(Theme.accent)
-                                                .padding(.horizontal, 10)
-                                                .padding(.vertical, 3)
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 4)
                                                 .background(Theme.ink.opacity(0.85), in: Capsule())
                                         } else if focus == .timeline {
-                                            Text(L10n.text("Select for 2×–8×"))
+                                            Text(L10n.text("Swipe or Select for 2×–4×"))
                                                 .font(.caption2)
-                                                .opacity(0.72)
+                                                .opacity(0.75)
                                         }
                                     }
                                     .font(.caption.monospacedDigit())
@@ -100,21 +125,32 @@ struct TVNowPlayingView: View {
                             // Custom ButtonStyle suppresses both tvOS's capsule clipping and .plain's white focus plate.
                             .buttonStyle(TVTimelineButtonStyle())
                             .focused($focus, equals: .timeline)
+                            .overlay {
+                                TVHorizontalScrubOverlay(
+                                    isEnabled: focus == .timeline && player.duration > 0,
+                                    onBegin: { beginTouchScrub() },
+                                    onDeltaFraction: { delta in updateTouchScrub(deltaFraction: delta) },
+                                    onEnd: { commitPreviewAndStopShuttle() },
+                                    onCancel: { cancelScrubToOrigin() }
+                                )
+                            }
                             .accessibilityLabel(L10n.text("Playback position: \(clock(displayedElapsed))"))
-                            .accessibilityHint(L10n.text("Left or right to scrub faster, or select for 2× to 8× shuttle"))
+                            .accessibilityHint(L10n.text("Swipe, press left or right, or select for 2× to 4×"))
                             .accessibilityIdentifier("tv.player.position")
                             .onMoveCommand { direction in
                                 handleTimelineMove(direction)
                             }
                             .onPlayPauseCommand {
-                                if shuttleRate != 0 || scrubCommitTask != nil {
-                                    commitPendingScrubIfAny()
+                                if shuttleRate != 0 || scrubCommitTask != nil || isTouchScrubbing {
+                                    commitPreviewAndStopShuttle()
                                 } else {
                                     player.togglePlayPause()
                                 }
                             }
                             .onExitCommand {
-                                commitPendingScrubIfAny()
+                                if shuttleRate != 0 || previewElapsed != nil || isTouchScrubbing {
+                                    cancelScrubToOrigin()
+                                }
                             }
                             VStack(alignment: .leading, spacing: 18) {
                                 HStack(spacing: 24) {
@@ -229,14 +265,44 @@ struct TVNowPlayingView: View {
         if shuttleRate != 0 {
             return shuttleRate > 0 ? "\(shuttleRate)× »" : "« \(abs(shuttleRate))×"
         }
+        if isTouchScrubbing, let preview = previewElapsed {
+            return clock(preview)
+        }
         if previewElapsed != nil, lastScrubDirection != 0 {
             return lastScrubDirection > 0 ? "+\(Int(scrubStepSeconds))s »" : "« -\(Int(scrubStepSeconds))s"
         }
         return nil
     }
 
+    private func beginTouchScrub() {
+        scrubCommitTask?.cancel()
+        scrubCommitTask = nil
+        shuttleTask?.cancel()
+        shuttleTask = nil
+        shuttleRate = 0
+        if scrubOriginElapsed == nil { scrubOriginElapsed = player.elapsed }
+        if previewElapsed == nil { previewElapsed = player.elapsed }
+        isTouchScrubbing = true
+    }
+
+    private func updateTouchScrub(deltaFraction: Double) {
+        let duration = max(player.duration, 0)
+        guard duration > 0 else { return }
+        let base = scrubOriginElapsed ?? player.elapsed
+        previewElapsed = min(max(base + deltaFraction * duration, 0), duration)
+    }
+
+    private func cancelScrubToOrigin() {
+        let hadOrigin = scrubOriginElapsed != nil
+        resetScrubState()
+        if hadOrigin {
+            // Preview was never committed (or shuttle was active): UI snaps straight back to player.elapsed.
+            previewElapsed = nil
+        }
+    }
+
     private func handleTimelineSelect() {
-        if shuttleRate != 0 || previewElapsed != nil {
+        if shuttleRate != 0 || previewElapsed != nil || isTouchScrubbing {
             commitPreviewAndStopShuttle()
         } else {
             startShuttle(rate: 2)
@@ -284,6 +350,7 @@ struct TVNowPlayingView: View {
             lastScrubDirection = direction
         }
         lastScrubTime = now
+        if scrubOriginElapsed == nil { scrubOriginElapsed = player.elapsed }
         let base = previewElapsed ?? player.elapsed
         let duration = max(player.duration, 0)
         previewElapsed = min(max(base + Double(direction) * scrubStepSeconds, 0), duration)
@@ -296,7 +363,7 @@ struct TVNowPlayingView: View {
     }
 
     private func stepShuttle(forward: Bool) {
-        let rates = [-8, -4, -2, 2, 4, 8]
+        let rates = [-4, -3, -2, 2, 3, 4]
         guard let index = rates.firstIndex(of: shuttleRate) else {
             startShuttle(rate: forward ? 2 : -2)
             return
@@ -311,7 +378,9 @@ struct TVNowPlayingView: View {
         scrubCommitTask?.cancel()
         scrubCommitTask = nil
         shuttleTask?.cancel()
+        isTouchScrubbing = false
         shuttleRate = rate
+        if scrubOriginElapsed == nil { scrubOriginElapsed = player.elapsed }
         if previewElapsed == nil { previewElapsed = player.elapsed }
         shuttleTask = Task { @MainActor in
             while !Task.isCancelled && shuttleRate != 0 {
@@ -330,17 +399,19 @@ struct TVNowPlayingView: View {
     }
 
     private func commitPendingScrubIfAny() {
-        guard shuttleRate != 0 || scrubCommitTask != nil else { return }
+        guard shuttleRate != 0 || scrubCommitTask != nil || isTouchScrubbing else { return }
         commitPreviewAndStopShuttle()
     }
 
     private func commitPreviewAndStopShuttle() {
-        let wasActive = shuttleRate != 0 || scrubCommitTask != nil
+        let wasActive = shuttleRate != 0 || scrubCommitTask != nil || isTouchScrubbing
         scrubCommitTask?.cancel()
         scrubCommitTask = nil
         shuttleTask?.cancel()
         shuttleTask = nil
         shuttleRate = 0
+        isTouchScrubbing = false
+        scrubOriginElapsed = nil
         lastScrubDirection = 0
         scrubStepSeconds = 10
         guard wasActive, let target = previewElapsed else { return }
@@ -359,6 +430,8 @@ struct TVNowPlayingView: View {
         shuttleTask?.cancel()
         shuttleTask = nil
         previewElapsed = nil
+        scrubOriginElapsed = nil
+        isTouchScrubbing = false
         shuttleRate = 0
         lastScrubDirection = 0
         scrubStepSeconds = 10
@@ -458,6 +531,84 @@ private struct TVSleepTimerSheet: View {
 private struct TVTimelineButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+    }
+}
+
+/// Captures horizontal Siri Remote touch-surface swipes while the timeline is focused, matching Apple Music's scrub feel
+/// without interfering with vertical focus navigation.
+private struct TVHorizontalScrubOverlay: UIViewRepresentable {
+    let isEnabled: Bool
+    let onBegin: () -> Void
+    let onDeltaFraction: (Double) -> Void
+    let onEnd: () -> Void
+    let onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(isEnabled: isEnabled, onBegin: onBegin, onDeltaFraction: onDeltaFraction, onEnd: onEnd, onCancel: onCancel)
+    }
+
+    func makeUIView(context: Context) -> PassthroughView {
+        let view = PassthroughView()
+        view.backgroundColor = .clear
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
+        pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
+        pan.delegate = context.coordinator
+        view.addGestureRecognizer(pan)
+        return view
+    }
+
+    func updateUIView(_ uiView: PassthroughView, context: Context) {
+        context.coordinator.isEnabled = isEnabled
+        context.coordinator.onBegin = onBegin
+        context.coordinator.onDeltaFraction = onDeltaFraction
+        context.coordinator.onEnd = onEnd
+        context.coordinator.onCancel = onCancel
+    }
+
+    final class PassthroughView: UIView {
+        override var canBecomeFocused: Bool { false }
+    }
+
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var isEnabled: Bool
+        var onBegin: () -> Void
+        var onDeltaFraction: (Double) -> Void
+        var onEnd: () -> Void
+        var onCancel: () -> Void
+
+        init(isEnabled: Bool, onBegin: @escaping () -> Void, onDeltaFraction: @escaping (Double) -> Void,
+             onEnd: @escaping () -> Void, onCancel: @escaping () -> Void) {
+            self.isEnabled = isEnabled
+            self.onBegin = onBegin
+            self.onDeltaFraction = onDeltaFraction
+            self.onEnd = onEnd
+            self.onCancel = onCancel
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard isEnabled, let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y) * 1.6 && abs(velocity.x) > 40
+        }
+
+        @objc func handlePan(_ pan: UIPanGestureRecognizer) {
+            let span = max(pan.view?.bounds.width ?? 900, 600)
+            let translation = pan.translation(in: pan.view)
+            switch pan.state {
+            case .began:
+                onBegin()
+                onDeltaFraction(Double(translation.x / span))
+            case .changed:
+                onDeltaFraction(Double(translation.x / span))
+            case .ended:
+                onDeltaFraction(Double(translation.x / span))
+                onEnd()
+            case .cancelled, .failed:
+                onCancel()
+            default:
+                break
+            }
+        }
     }
 }
 

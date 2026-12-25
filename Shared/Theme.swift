@@ -108,7 +108,8 @@ struct EphyrioFocusButtonStyle: ButtonStyle {
     }
 }
 
-/// Plain UITextField without tvOS's white focus capsule, framed with the shared dark surface and accent ring.
+/// Pure SwiftUI focusable field backed by a hidden non-focusable `UITextField` that opens the native tvOS keyboard
+/// on click, preventing UIKit's private `_UIFloatingContentView` focus platter from ever appearing.
 struct TVInputField: View {
     let placeholder: String
     @Binding var text: String
@@ -119,168 +120,129 @@ struct TVInputField: View {
     var accessibilityIdentifier: String? = nil
     var onSubmit: (() -> Void)? = nil
 
-    @State private var isFocused = false
+    @State private var editTrigger = 0
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            if text.isEmpty {
-                Text(placeholder)
-                    .font(.body)
-                    .foregroundStyle(isFocused ? Theme.text.opacity(0.68) : Theme.muted)
-                    .lineLimit(1)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-            TVTextFieldRepresentable(
+        Button {
+            editTrigger &+= 1
+        } label: {
+            Text(displayText)
+                .font(.body)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(TVInputFieldButtonStyle(isEmpty: text.isEmpty))
+        .background {
+            TVHiddenTextFieldBridge(
                 placeholder: placeholder,
                 text: $text,
                 isSecure: isSecure,
                 keyboardType: keyboardType,
                 textContentType: textContentType,
                 returnKeyType: returnKeyType,
-                accessibilityID: accessibilityIdentifier,
-                onFocusChange: { isFocused = $0 },
+                editTrigger: editTrigger,
                 onSubmit: onSubmit
             )
+            .frame(width: 1, height: 1)
+            .opacity(0.01)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 16)
-        .background(isFocused ? Theme.ink2 : Theme.ink3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(isFocused ? Theme.accent : Theme.line, lineWidth: isFocused ? 3 : 1.5)
-        }
-        .shadow(color: isFocused ? Theme.accent.opacity(0.35) : .clear, radius: 12, y: 4)
-        .animation(.easeOut(duration: 0.14), value: isFocused)
+        .accessibilityLabel(placeholder)
+        .accessibilityValue(isSecure ? (text.isEmpty ? "" : String(repeating: "•", count: text.count)) : text)
+        .accessibilityIdentifier(accessibilityIdentifier ?? "")
+    }
+
+    private var displayText: String {
+        if text.isEmpty { return placeholder }
+        return isSecure ? String(repeating: "•", count: text.count) : text
     }
 }
 
-private struct TVTextFieldRepresentable: UIViewRepresentable {
+private struct TVInputFieldButtonStyle: ButtonStyle {
+    let isEmpty: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        BodyView(configuration: configuration, isEmpty: isEmpty)
+    }
+
+    private struct BodyView: View {
+        let configuration: Configuration
+        let isEmpty: Bool
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(isEmpty ? (isFocused ? Theme.text.opacity(0.72) : Theme.muted) : Theme.text)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .frame(minHeight: 76, alignment: .leading)
+                .background(isFocused ? Theme.ink2 : Theme.ink3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(isFocused ? Theme.accent : Theme.line, lineWidth: isFocused ? 3 : 1.5)
+                }
+                .shadow(color: isFocused ? Theme.accent.opacity(0.35) : .clear, radius: 12, y: 4)
+                .scaleEffect(configuration.isPressed ? 0.99 : 1.0)
+                .animation(.easeOut(duration: 0.14), value: isFocused)
+        }
+    }
+}
+
+private struct TVHiddenTextFieldBridge: UIViewRepresentable {
     let placeholder: String
     @Binding var text: String
     let isSecure: Bool
     let keyboardType: UIKeyboardType
     let textContentType: UITextContentType?
     let returnKeyType: UIReturnKeyType
-    let accessibilityID: String?
-    let onFocusChange: (Bool) -> Void
+    let editTrigger: Int
     let onSubmit: (() -> Void)?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text, onSubmit: onSubmit)
     }
 
-    func makeUIView(context: Context) -> NoWhiteFocusTextField {
-        let field = NoWhiteFocusTextField()
+    func makeUIView(context: Context) -> NonFocusableTextField {
+        let field = NonFocusableTextField()
         field.borderStyle = .none
-        field.background = nil
-        field.disabledBackground = nil
         field.backgroundColor = .clear
-        field.isOpaque = false
-        field.placeholder = nil
-        field.textColor = UIColor(Theme.text)
-        field.tintColor = UIColor(Theme.accent)
-        field.font = UIFont.preferredFont(forTextStyle: .body)
+        field.textColor = .clear
+        field.tintColor = .clear
         field.autocapitalizationType = .none
         field.autocorrectionType = .no
         field.delegate = context.coordinator
         field.addTarget(context.coordinator, action: #selector(Coordinator.textChanged(_:)), for: .editingChanged)
-        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        field.setContentHuggingPriority(.required, for: .vertical)
-        field.setContentCompressionResistancePriority(.required, for: .vertical)
         return field
     }
 
-    func updateUIView(_ field: NoWhiteFocusTextField, context: Context) {
+    func updateUIView(_ field: NonFocusableTextField, context: Context) {
         context.coordinator.text = $text
         context.coordinator.onSubmit = onSubmit
-        field.onFocusChange = onFocusChange
         if field.text != text { field.text = text }
-        field.attributedPlaceholder = nil
-        field.placeholder = nil
+        field.placeholder = placeholder
         field.isSecureTextEntry = isSecure
         field.keyboardType = keyboardType
         field.textContentType = textContentType
         field.returnKeyType = returnKeyType
-        field.accessibilityIdentifier = accessibilityID
-        field.accessibilityLabel = placeholder
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: NoWhiteFocusTextField, context: Context) -> CGSize? {
-        let height = uiView.intrinsicContentSize.height
-        return CGSize(width: proposal.width ?? uiView.intrinsicContentSize.width, height: max(height, 44))
-    }
-
-    final class NoWhiteFocusTextField: UITextField {
-        var onFocusChange: ((Bool) -> Void)?
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            clearFocusBackdrop(in: self)
-        }
-
-        override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
-            super.didUpdateFocus(in: context, with: coordinator)
-            clearFocusBackdrop(in: self)
-            textColor = UIColor(Theme.text)
-            coordinator.addCoordinatedAnimations({
-                self.clearFocusBackdrop(in: self)
-                self.textColor = UIColor(Theme.text)
-            }, completion: {
-                self.clearFocusBackdrop(in: self)
-                self.textColor = UIColor(Theme.text)
-            })
-            onFocusChange?(isFocused)
-        }
-
-        private func clearFocusBackdrop(in root: UIView) {
-            root.backgroundColor = .clear
-            root.layer.backgroundColor = nil
-            root.layer.borderWidth = 0
-            for subview in root.subviews {
-                let typeName = String(describing: type(of: subview))
-                let preservesContent = subview is UILabel
-                    || typeName.contains("Canvas")
-                    || typeName.contains("FieldEditor")
-                    || (typeName.contains("Text") && !typeName.contains("Background"))
-                    || typeName.contains("Cursor")
-                    || typeName.contains("Selection")
-                if !preservesContent {
-                    if let effectView = subview as? UIVisualEffectView {
-                        effectView.effect = nil
-                        effectView.backgroundColor = .clear
-                        effectView.layer.backgroundColor = nil
-                        if effectView.contentView.subviews.isEmpty {
-                            effectView.alpha = 0
-                            continue
-                        }
-                    }
-                    if typeName.contains("FloatingContent") {
-                        // The floating content view wraps the editable text; clear its plate, keep its content.
-                        subview.backgroundColor = .clear
-                        subview.layer.backgroundColor = nil
-                        subview.layer.borderWidth = 0
-                        subview.layer.shadowOpacity = 0
-                        subview.alpha = 1
-                    } else if subview is UIImageView
-                                || typeName.contains("Background")
-                                || typeName.contains("Platter")
-                                || typeName.contains("Floating")
-                                || typeName.contains("Backdrop")
-                                || typeName.contains("Effect") {
-                        subview.alpha = 0
-                        subview.backgroundColor = .clear
-                        subview.layer.backgroundColor = nil
-                    }
-                }
-                clearFocusBackdrop(in: subview)
+        if context.coordinator.lastEditTrigger != editTrigger {
+            context.coordinator.lastEditTrigger = editTrigger
+            DispatchQueue.main.async {
+                field.allowFocusBriefly = true
+                field.becomeFirstResponder()
             }
         }
+    }
+
+    final class NonFocusableTextField: UITextField {
+        var allowFocusBriefly = false
+        override var canBecomeFocused: Bool { allowFocusBriefly }
     }
 
     @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
         var text: Binding<String>
         var onSubmit: (() -> Void)?
+        var lastEditTrigger = 0
 
         init(text: Binding<String>, onSubmit: (() -> Void)?) {
             self.text = text
@@ -291,7 +253,14 @@ private struct TVTextFieldRepresentable: UIViewRepresentable {
             text.wrappedValue = sender.text ?? ""
         }
 
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            (textField as? NonFocusableTextField)?.allowFocusBriefly = false
+            text.wrappedValue = textField.text ?? ""
+        }
+
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            text.wrappedValue = textField.text ?? ""
+            (textField as? NonFocusableTextField)?.allowFocusBriefly = false
             textField.resignFirstResponder()
             onSubmit?()
             return true

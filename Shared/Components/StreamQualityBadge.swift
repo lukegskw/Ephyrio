@@ -83,22 +83,19 @@ struct StreamQualityBadge: View {
     }
 
     private var iconColor: Color {
-        if info.isLossless { return Theme.accent }
-        return info.delivery == .transcode ? Theme.gold : Theme.muted
+        Theme.accent
     }
 
     private var textColor: Color {
-        info.isLossless ? Theme.text : Theme.muted
+        info.isLossless ? Theme.text : Theme.text.opacity(0.9)
     }
 
     private var borderColor: Color {
-        if info.isLossless { return Theme.accent.opacity(0.38) }
-        return info.delivery == .transcode ? Theme.gold.opacity(0.35) : Theme.line
+        info.isLossless ? Theme.accent.opacity(0.45) : Theme.accent.opacity(0.28)
     }
 
     private var backgroundColor: Color {
-        if info.isLossless { return Theme.accent.opacity(0.12) }
-        return Theme.ink3
+        info.isLossless ? Theme.accent.opacity(0.14) : Theme.accent.opacity(0.08)
     }
 
     private var badgeFont: Font {
@@ -162,7 +159,7 @@ private struct StreamQualityDetailView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Image(systemName: "waveform")
-                    .foregroundStyle(info.isLossless ? Theme.accent : Theme.muted)
+                    .foregroundStyle(Theme.accent)
                 Text(L10n.text("Stream quality"))
                     .font(.headline)
             }
@@ -182,7 +179,7 @@ private struct StreamQualityDetailView: View {
                 }
                 row(L10n.text("Verification"),
                     info.isVerified ? L10n.text("Verified live") : L10n.text("Estimated"),
-                    valueColor: info.isVerified ? Theme.accent : Theme.gold)
+                    valueColor: info.isVerified ? Theme.accent : Theme.muted)
             }
         }
         .padding(20)
