@@ -383,12 +383,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     }
 
     private func makeItem(_ url: URL, initialGain: Float) -> (AVPlayerItem, DeckGainState) {
-        let asset: AVURLAsset
-        if url.isFileURL {
-            asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-        } else {
-            asset = AVURLAsset(url: url)
-        }
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let item = AVPlayerItem(asset: asset)
         if !url.isFileURL {
             item.preferredForwardBufferDuration = 2

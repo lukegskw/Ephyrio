@@ -132,15 +132,6 @@ public struct StreamInfo: Sendable, Equatable {
 
     /// Merges live measurements onto the baseline estimate, marking the result verified.
     public func merging(_ metrics: StreamMetrics) -> StreamInfo {
-        let resolvedDelivery: StreamDelivery
-        if delivery == .offline {
-            resolvedDelivery = .offline
-        } else if metrics.isHLS {
-            resolvedDelivery = .transcode
-        } else {
-            resolvedDelivery = delivery
-        }
-
         let metricCodec = StreamMetrics.normalizedCodec(metrics.codec)
         // A WAV file decodes to linear PCM: keep labeling it WAV.
         let resolvedCodec: String?
@@ -148,6 +139,17 @@ public struct StreamInfo: Sendable, Equatable {
             resolvedCodec = "WAV"
         } else {
             resolvedCodec = metricCodec ?? codec
+        }
+
+        let resolvedDelivery: StreamDelivery
+        if delivery == .offline {
+            resolvedDelivery = .offline
+        } else if metrics.isHLS {
+            resolvedDelivery = .transcode
+        } else if let resolvedCodec, ["FLAC", "ALAC", "WAV", "PCM", "AIFF"].contains(resolvedCodec) {
+            resolvedDelivery = .directPlay
+        } else {
+            resolvedDelivery = delivery
         }
 
         return StreamInfo(

@@ -176,21 +176,8 @@ public final class PlayerEngine {
     }
 
     public func setEqualizerSettings(_ settings: EqualizerSettings) {
-        let wasEnabled = equalizerSettings.isEnabled
         equalizerSettings = settings
         backend.equalizerSettings = settings
-
-        if !wasEnabled && settings.isEnabled, let currentIndex,
-           streamInfo?.delivery == .transcode, streamInfo?.codec != "MP3" {
-            // Switching from an HLS/AAC transcode to a progressive MP3 transcode (needed so the equalizer's audio tap can
-            // attach): reload in place, baking the current position into the URL as `StartTimeTicks` so playback resumes
-            // at the same instant with no separate seek race.
-            let resumeAt = elapsed
-            let wasPlaying = isPlaying
-            load(from: currentIndex, autoplay: wasPlaying, startAt: resumeAt > 0.5 ? resumeAt : nil)
-        } else if wasEnabled != settings.isEnabled {
-            refreshPreload()
-        }
     }
 
     nonisolated public static func linearGain(for track: Track?, mode: ReplayGainMode) -> Float {

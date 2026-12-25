@@ -86,6 +86,14 @@ private func fileURL(_ name: String) -> URL {
         #expect(merged.codec == "AAC")
     }
 
+    @Test func mergingUpgradesTranscodeEstimateToDirectPlayWhenLiveCodecIsLossless() {
+        let baseline = StreamInfo(delivery: .transcode, codec: "AAC")
+        let merged = baseline.merging(StreamMetrics(codec: "FLAC", sampleRateHz: 44100, bitDepth: 16, isHLS: false))
+        #expect(merged.delivery == .directPlay)
+        #expect(merged.codec == "FLAC")
+        #expect(merged.isLossless)
+    }
+
     @Test func mergingNeverChangesOfflineDelivery() {
         let baseline = StreamInfo(delivery: .offline, codec: "FLAC")
         let merged = baseline.merging(StreamMetrics(codec: "PCM", isHLS: true))
