@@ -36,6 +36,40 @@ private func steadyStateGainDB(processed: [Float], original: [Float], skip: Int 
     return 20 * log10(out / input)
 }
 
+/// Processes `channels` (one array per channel) through a non-interleaved stereo `AudioBufferList`, optionally applying
+/// a smoothed output gain.
+private func processStereo(_ channels: [[Float]], settings: EqualizerSettings, outputGain: Float? = nil) -> [[Float]] {
+    let channelCount = channels.count
+    let frameCount = channels[0].count
+
+    let dsp = EqualizerDSP()
+    dsp.prepare(sampleRate: sampleRate, channelCount: channelCount)
+    dsp.update(settings: settings)
+    if let outputGain { dsp.setOutputGain(outputGain) }
+
+    let ablPointer = AudioBufferList.allocate(maximumBuffers: channelCount)
+    defer { UnsafeMutableRawPointer(ablPointer.unsafeMutablePointer).deallocate() }
+    ablPointer.count = channelCount
+
+    var owned: [UnsafeMutablePointer<Float>] = []
+    for ch in 0..<channelCount {
+        let p = UnsafeMutablePointer<Float>.allocate(capacity: frameCount)
+        for i in 0..<frameCount { p[i] = channels[ch][i] }
+        owned.append(p)
+        ablPointer[ch] = AudioBuffer(mNumberChannels: 1,
+                                     mDataByteSize: UInt32(frameCount * MemoryLayout<Float>.size),
+                                     mData: p)
+    }
+    dsp.processAudioBufferList(ablPointer.unsafeMutablePointer, frameCount: frameCount,
+                               isNonInterleaved: true, channelCount: channelCount)
+    var result: [[Float]] = []
+    for p in owned {
+        result.append((0..<frameCount).map { p[$0] })
+        p.deallocate()
+    }
+    return result
+}
+
 @Suite struct EqualizerDSPTests {
     @Test func flatAndDisabledEqualizerLeaveASineUntouched() {
         let input = sine(frequency: 440, count: 8_000)
@@ -92,6 +126,55 @@ private func steadyStateGainDB(processed: [Float], original: [Float], skip: Int 
         let output = process(input, settings: settings)
 
         #expect(output.allSatisfy { abs($0) <= 1.0 })
+    }
+
+    @Test func peakLimiterBoundsAndStereoLinksWithoutSquaringTheWave() {
+        var settings = EqualizerSettings(isEnabled: true)
+        settings.setPreamp(12)
+        settings.setBand(5, gainDB: 12)   // 1 kHz
+
+        let frameCount = 40_000
+        let input = sine(frequency: 1_000, count: frameCount, amplitude: 0.95)
+        let output = processStereo([input, input], settings: settings)
+
+        // Strictly bounded (0.99 hard clip, limiter ceiling 0.92).
+        for channel in output {
+            #expect(channel.allSatisfy { abs($0) <= 0.99 })
+        }
+
+        // Stereo-linked: identical left/right stay identical (a single gain rides both channels).
+        #expect(output[0] == output[1])
+
+        // After the first transient the waveform preserves its sinusoidal shape instead of collapsing into a clipped
+        // square wave: the crest factor stays near sqrt(2), and the peak envelope settles near the 0.92 ceiling.
+        let skip = 4_000
+        let settled = output[0][skip...]
+        let peak = settled.map { abs(Double($0)) }.max() ?? 0
+        let crest = peak / rms(settled)
+        #expect(peak > 0.85 && peak < 0.95, "settled peak should sit near the 0.92 ceiling, got \(peak)")
+        #expect(crest > 1.25, "crest factor collapsed toward a square wave: \(crest)")
+    }
+
+    @Test func smoothedOutputGainRampsWithoutClicksAndBypassesAtUnity() {
+        let frameCount = 8_000
+        let input = sine(frequency: 440, count: frameCount, amplitude: 0.5)
+
+        // 1.0 with EQ disabled leaves the buffer bit-for-bit identical (zero-cost bypass).
+        let unity = processStereo([input, input], settings: EqualizerSettings(isEnabled: false))
+        #expect(unity[0] == input)
+        #expect(unity[1] == input)
+
+        // 0.5 gain ramps smoothly from 1.0 down to half amplitude over a constant signal.
+        let constant = [Float](repeating: 0.5, count: frameCount)
+        let half = processStereo([constant, constant], settings: EqualizerSettings(isEnabled: false), outputGain: 0.5)
+        #expect(abs(Double(half[0][0]) - 0.5) < 0.01, "the very first sample is barely attenuated")
+        #expect(abs(Double(half[0][frameCount - 1]) - 0.25) < 0.01, "the tail settles at half amplitude")
+        #expect(half[0][0] > half[0][200] && half[0][200] > half[0][frameCount - 1],
+                "the gain ramps monotonically instead of jumping to the target")
+
+        // 0.0 produces silence once the ramp completes.
+        let muted = processStereo([input, input], settings: EqualizerSettings(isEnabled: false), outputGain: 0.0)
+        #expect(rms(muted[0][6_000...]) < 0.001, "the muted tail should be silent")
     }
 
     @Test func interleavedAndNonInterleavedBufferListsProcessCleanly() {
@@ -160,6 +243,34 @@ private func steadyStateGainDB(processed: [Float], original: [Float], skip: Int 
         }
 
         return result
+    }
+}
+
+@Suite struct DeckGainStateTests {
+    private final class CallbackLog: @unchecked Sendable {
+        var values: [Bool] = []
+    }
+
+    @Test func clampsGainAndTracksTapActivityAndFiresCallbacks() {
+        let log = CallbackLog()
+        let state = DeckGainState(initialGain: 2.0, onTapActiveChanged: { log.values.append($0) })
+
+        #expect(state.targetGain == 1.0, "the initial gain is clamped to 1.0")
+        #expect(state.isTapActive == false)
+        #expect(state.targetGainIfAvailable() == 1.0)
+
+        state.setTargetGain(-0.5)
+        #expect(state.targetGain == 0.0)
+        state.setTargetGain(0.4)
+        #expect(abs(state.targetGain - 0.4) < 0.001)
+        #expect(abs(state.targetGainIfAvailable()! - 0.4) < 0.001)
+
+        state.setTapActive(true)
+        state.setTapActive(true)    // no change → no callback
+        state.setTapActive(false)
+        state.setTapActive(false)   // no change → no callback
+        #expect(log.values == [true, false])
+        #expect(state.isTapActive == false)
     }
 }
 

@@ -183,7 +183,11 @@ public final class PlayerEngine {
             let wasPlaying = isPlaying
             load(from: currentIndex, autoplay: wasPlaying)
             if resumeAt > 0.5 {
-                Task { await self.seek(to: resumeAt) }
+                let expectedSession = playSessionID
+                Task { [weak self] in
+                    guard let self, self.playSessionID == expectedSession else { return }
+                    await self.seek(to: resumeAt)
+                }
             }
         } else if wasEnabled != settings.isEnabled {
             refreshPreload()

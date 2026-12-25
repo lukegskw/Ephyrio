@@ -115,6 +115,24 @@ private func waitUntil(_ timeout: Double = 10, _ condition: @MainActor () -> Boo
         #expect(engine.currentTrack == nil)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func changingVolumeDuringPlaybackDoesNotCrashOrLeak() async throws {
+        let file = try writeTone(named: "volume", seconds: 3, frequency: 440)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let engine = PlayerEngine(backend: AVQueuePlayerBackend()) { _ in file }
+        engine.play([track("v1", duration: 3)])
+        #expect(await waitUntil(45) { engine.elapsed > 0.3 }, "elapsed never advanced")
+
+        // Ramp the volume up and down repeatedly while audio is flowing (exercises the real-time gain path).
+        for _ in 0..<20 {
+            for v in stride(from: 1.0, through: 0.0, by: -0.1) { engine.setVolume(v) }
+            for v in stride(from: 0.0, through: 1.0, by: 0.1) { engine.setVolume(v) }
+        }
+        #expect(abs(engine.volume - 1.0) < 0.001)
+        #expect(await waitUntil { engine.elapsed > 0.5 })
+        engine.stop()
+    }
+
     /// The risky part of restoring: `AVPlayer` must honor a position requested before the item is ready, and its early
     /// clock (0) must not wipe it. Two real engines stand in for "before" and "after" the app was killed.
     /// The tones last 8 s: a restore within 3 s of the end deliberately starts the track over, so 2 s must be safe.

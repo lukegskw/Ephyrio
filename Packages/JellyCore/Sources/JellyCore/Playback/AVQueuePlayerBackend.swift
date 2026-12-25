@@ -54,8 +54,14 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     private var standbyItem: AVPlayerItem?
     private var standbyItemObservation: NSKeyValueObservation?
     private var fadingOutPlayer: AVQueuePlayer?
+    private var fadingOutGainState: DeckGainState?
     private var crossfadeTask: Task<Void, Never>?
     private var isCrossfading = false
+
+    // Per-deck gain states bridged to the audio tap (real-time volume/ReplayGain/crossfade).
+    private var currentGainState: DeckGainState?
+    private var nextGainState: DeckGainState?
+    private var standbyGainState: DeckGainState?
 
     // Real-time equalizer.
     private let equalizerTapState = EqualizerTapState()
@@ -90,13 +96,15 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         reportedFailureIDs.removeAll()
         resetMetrics()
         nextItem = nil
+        nextGainState = nil
         pendingNextURL = next
         clearStandby()
 
         player.automaticallyWaitsToMinimizeStalling = !current.isFileURL
 
-        let item = makeItem(current)
+        let (item, gainState) = makeItem(current, initialGain: userVolume * gainScale)
         currentItem = item
+        currentGainState = gainState
         player.insert(item, after: nil)
 
         intendedPlaying = autoplay
@@ -109,6 +117,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             player.remove(nextItem)
             itemObservations[ObjectIdentifier(nextItem)] = nil
             self.nextItem = nil
+            nextGainState = nil
         }
         if crossfadeSeconds > 0 {
             clearStandby()
@@ -133,7 +142,26 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     public func seek(to seconds: TimeInterval) async {
         cancelCrossfade()
-        let currentTimescale = currentItem?.currentTime().timescale ?? 0
+        guard let item = currentItem else { return }
+
+        // If the item is still loading, give it a brief window to report a status instead of seeking into `.unknown`.
+        if item.status == .unknown {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while item.status == .unknown, currentItem === item, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            guard currentItem === item, item.status != .failed else { return }
+        }
+
+        // Live progressive transcodes (Jellyfin HTTP MP3) often expose an empty or non-seekable range that only streams
+        // from 0:00: forcing a seek there would silently fail and leave the scrubber lying. Snap the clock to the true
+        // audio position instead.
+        guard canSeek(to: seconds, in: item) else {
+            tick(player.currentTime())
+            return
+        }
+
+        let currentTimescale = item.currentTime().timescale
         let timescale: CMTimeScale = currentTimescale > 0 ? currentTimescale : 600
         await player.seek(
             to: CMTime(seconds: seconds, preferredTimescale: timescale),
@@ -152,7 +180,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         reportedFailureIDs.removeAll()
         resetMetrics()
         currentItem = nil
+        currentGainState = nil
         nextItem = nil
+        nextGainState = nil
         pendingNextURL = nil
         clearStandby()
     }
@@ -195,7 +225,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         player.removeAllItems()
         resetMetrics()
         currentItem = nil
+        currentGainState = nil
         nextItem = nil
+        nextGainState = nil
         pendingNextURL = nil
         clearStandby()
 
@@ -206,7 +238,33 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     private func applyVolume() {
         guard !isCrossfading else { return }
-        player.volume = max(0, min(1, userVolume * gainScale))
+        applyGain(userVolume * gainScale, to: player, gainState: currentGainState)
+    }
+
+    private func applyGain(_ gain: Float, to targetPlayer: AVQueuePlayer, gainState: DeckGainState?) {
+        let clamped = max(0, min(1, gain))
+        gainState?.setTargetGain(clamped)
+        if gainState?.isTapActive == true {
+            // The tap owns the gain now; park the player volume at unity so CoreAudio never double-applies it.
+            targetPlayer.volume = 1.0
+        } else {
+            targetPlayer.volume = clamped
+        }
+    }
+
+    private func canSeek(to seconds: TimeInterval, in item: AVPlayerItem) -> Bool {
+        if let url = (item.asset as? AVURLAsset)?.url, url.isFileURL {
+            return true
+        }
+        let ranges = item.seekableTimeRanges.map { $0.timeRangeValue }
+        guard !ranges.isEmpty else { return false }
+        let tolerance: TimeInterval = 0.25
+        for range in ranges where range.duration.seconds.isFinite {
+            if seconds >= range.start.seconds - tolerance && seconds <= range.end.seconds + tolerance {
+                return true
+            }
+        }
+        return false
     }
 
     private func materializeNextIfReady() {
@@ -218,8 +276,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             materializeStandby(url: url)
         } else {
             guard nextItem == nil else { return }
-            let item = makeItem(url)
+            let (item, gainState) = makeItem(url, initialGain: userVolume * nextGainScale)
             nextItem = item
+            nextGainState = gainState
             player.insert(item, after: currentItem)
         }
     }
@@ -237,8 +296,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         standby.volume = 0
         standby.pause()
 
-        let item = makeItem(url)
+        let (item, gainState) = makeItem(url, initialGain: 0)
         standbyItem = item
+        standbyGainState = gainState
         standby.insert(item, after: nil)
 
         standbyItemObservation?.invalidate()
@@ -258,16 +318,24 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         standbyPlayer?.removeAllItems()
         standbyPlayer = nil
         standbyItem = nil
+        standbyGainState = nil
     }
 
     private func standbyItemStatusChanged(_ status: AVPlayerItem.Status) {
         guard crossfadeSeconds > 0 else { return }
-        if status == .failed {
+        switch status {
+        case .failed:
             clearStandby()
+        case .readyToPlay:
+            if let standbyItem, let standbyPlayer {
+                attachAudioTapIfNeeded(to: standbyItem, forPlayer: standbyPlayer, gainState: standbyGainState)
+            }
+        default:
+            break
         }
     }
 
-    private func makeItem(_ url: URL) -> AVPlayerItem {
+    private func makeItem(_ url: URL, initialGain: Float) -> (AVPlayerItem, DeckGainState) {
         let asset: AVURLAsset
         if url.isFileURL {
             asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
@@ -279,9 +347,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             item.preferredForwardBufferDuration = 2
             item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
         }
-        if eqSettings.isEnabled {
-            attachEqualizerIfNeeded(to: item)
-        }
+        let gainState = DeckGainState(initialGain: initialGain)
         itemObservations[ObjectIdentifier(item)] = item.observe(\.status) { @Sendable [weak self] observed, _ in
             let id = ObjectIdentifier(observed)
             let status = observed.status
@@ -290,7 +356,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
                 self?.itemStatusChanged(id, status: status, message: message)
             }
         }
-        return item
+        return (item, gainState)
     }
 
     private func playerStatusChanged() {
@@ -301,17 +367,24 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     }
 
     private func itemStatusChanged(_ id: ObjectIdentifier, status: AVPlayerItem.Status, message: String?) {
-        guard let currentItem, ObjectIdentifier(currentItem) == id else { return }
-        switch status {
-        case .failed:
-            guard reportedFailureIDs.insert(id).inserted else { return }
-            onEvent?(.itemFailed(message ?? "unknown error"))
-        case .readyToPlay:
-            materializeNextIfReady()
-            inspectCurrentItemMetrics()
-            attachEqualizerIfNeeded(to: currentItem)
-        default:
-            break
+        if let currentItem, ObjectIdentifier(currentItem) == id {
+            switch status {
+            case .failed:
+                guard reportedFailureIDs.insert(id).inserted else { return }
+                onEvent?(.itemFailed(message ?? "unknown error"))
+            case .readyToPlay:
+                materializeNextIfReady()
+                inspectCurrentItemMetrics()
+                attachAudioTapIfNeeded(to: currentItem, forPlayer: player, gainState: currentGainState)
+            default:
+                break
+            }
+            return
+        }
+
+        // The preloaded next item (gapless path) becoming ready: attach its tap before it starts playing.
+        if let nextItem, ObjectIdentifier(nextItem) == id, status == .readyToPlay {
+            attachAudioTapIfNeeded(to: nextItem, forPlayer: player, gainState: nextGainState)
         }
     }
 
@@ -330,7 +403,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             let previousID = ObjectIdentifier(previous)
             let reason = previous.error?.localizedDescription ?? "unknown error"
             currentItem = nil
+            currentGainState = nil
             nextItem = nil
+            nextGainState = nil
             pendingNextURL = nil
             player.pause()
             player.removeAllItems()
@@ -343,7 +418,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
         if let now, now === nextItem {
             currentItem = now
+            currentGainState = nextGainState
             nextItem = nil
+            nextGainState = nil
             pendingNextURL = nil
             resetMetrics()
             onEvent?(.advancedToNext)
@@ -351,7 +428,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             inspectCurrentItemMetrics()
         } else if now == nil, currentItem != nil {
             currentItem = nil
+            currentGainState = nil
             nextItem = nil
+            nextGainState = nil
             pendingNextURL = nil
             onEvent?(.finishedQueue)
         }
@@ -395,6 +474,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         if let nextItem {
             player.remove(nextItem)
             self.nextItem = nil
+            nextGainState = nil
             itemObservations[ObjectIdentifier(nextItem)] = nil
         }
         clearStandby()
@@ -415,15 +495,19 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         guard let standbyPlayer, let standbyItem, crossfadeTask == nil else { return }
 
         let outgoing = player
+        let outgoingGainState = currentGainState
         let outgoingGain = gainScale
 
         detachPlayerObservers()
 
         fadingOutPlayer = outgoing
+        fadingOutGainState = outgoingGainState
         player = standbyPlayer
         self.standbyPlayer = nil
         currentItem = standbyItem
         self.standbyItem = nil
+        currentGainState = standbyGainState
+        standbyGainState = nil
         standbyItemObservation?.invalidate()
         standbyItemObservation = nil
         pendingNextURL = nil
@@ -431,7 +515,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         isCrossfading = true
         gainScale = nextGainScale
         attachPlayer(player, preserveStallingPolicy: true)
-        player.volume = 0
+        applyGain(0, to: player, gainState: currentGainState)
         player.play()
 
         resetMetrics()
@@ -449,15 +533,16 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         while !Task.isCancelled {
             let t = min(max((ContinuousClock.now - start) / .seconds(duration), 0), 1)
             let gains = CrossfadeSettings.equalPowerGains(progress: t)
-            outgoing.volume = max(0, min(1, userVolume * outgoingGain * gains.outgoing))
-            player.volume = max(0, min(1, userVolume * gainScale * gains.incoming))
+            applyGain(userVolume * outgoingGain * gains.outgoing, to: outgoing, gainState: fadingOutGainState)
+            applyGain(userVolume * gainScale * gains.incoming, to: player, gainState: currentGainState)
             if t >= 1 { break }
-            try? await Task.sleep(for: .milliseconds(30))
+            try? await Task.sleep(for: .milliseconds(20))
         }
         guard !Task.isCancelled else { return }
         outgoing.pause()
         outgoing.removeAllItems()
         fadingOutPlayer = nil
+        fadingOutGainState = nil
         crossfadeTask = nil
         isCrossfading = false
         applyVolume()
@@ -473,6 +558,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             fadingOutPlayer.removeAllItems()
             self.fadingOutPlayer = nil
         }
+        fadingOutGainState = nil
         applyVolume()
     }
 
@@ -489,25 +575,63 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     private func setEqualizerSettings(_ newValue: EqualizerSettings) {
         eqSettings = newValue
         equalizerTapState.update(newValue)
-        if newValue.isEnabled {
-            if let currentItem { attachEqualizerIfNeeded(to: currentItem) }
-            if let nextItem { attachEqualizerIfNeeded(to: nextItem) }
-            if let standbyItem { attachEqualizerIfNeeded(to: standbyItem) }
-        }
     }
 
-    private func attachEqualizerIfNeeded(to item: AVPlayerItem) {
-        guard eqSettings.isEnabled, item.audioMix == nil else { return }
+    /// Attaches the real-time tap to an item, upfront and unconditionally (not gated on the EQ being enabled), so the
+    /// tap owns volume/ReplayGain/crossfade gain from the very first sample. HLS streams are skipped: AVFoundation never
+    /// calls a tap's `prepare` for them, so `isTapActive` stays false and `player.volume` keeps working on its own.
+    private func attachAudioTapIfNeeded(to item: AVPlayerItem, forPlayer targetPlayer: AVQueuePlayer,
+                                        gainState: DeckGainState?) {
+        guard let gainState, item.audioMix == nil else { return }
+        if let url = (item.asset as? AVURLAsset)?.url, looksLikeHLS(url) { return }
+
+        // When the tap becomes active the CoreAudio path owns the gain; park the player volume at unity to avoid double
+        // attenuation. When it stops being active (and it is still the current deck), fall back to the raw player volume.
+        gainState.onTapActiveChanged = { [weak self, weak gainState] active in
+            Task { @MainActor in
+                guard let self, let gainState, let targetPlayer = self.player(for: gainState) else { return }
+                if active {
+                    targetPlayer.volume = 1.0
+                } else if self.currentGainState === gainState {
+                    targetPlayer.volume = gainState.targetGain
+                }
+            }
+        }
+
+        // Synchronous fast path: once an item is ready, its tracks are already in memory (no network round-trip).
+        if let audioTrack = item.tracks.compactMap(\.assetTrack).first(where: { $0.mediaType == .audio }) {
+            item.audioMix = EqualizerAudioTap.makeAudioMix(for: audioTrack, state: equalizerTapState, gainState: gainState)
+            return
+        }
+
+        // Async fallback for items whose tracks are not loaded yet.
         let id = ObjectIdentifier(item)
         eqAttachTasks[id]?.cancel()
         eqAttachTasks[id] = Task { @MainActor [weak self, weak item] in
             defer { self?.eqAttachTasks[id] = nil }
-            guard let self, let item, self.eqSettings.isEnabled, item.audioMix == nil else { return }
+            guard let self, let item, item.audioMix == nil else { return }
             let tracks = (try? await item.asset.loadTracks(withMediaType: .audio)) ?? []
-            guard !Task.isCancelled, self.eqSettings.isEnabled, item.audioMix == nil,
-                  let audioTrack = tracks.first else { return }
-            item.audioMix = EqualizerAudioTap.makeAudioMix(for: audioTrack, state: self.equalizerTapState)
+            guard !Task.isCancelled, item.audioMix == nil, let audioTrack = tracks.first else { return }
+            item.audioMix = EqualizerAudioTap.makeAudioMix(for: audioTrack, state: self.equalizerTapState, gainState: gainState)
         }
+    }
+
+    /// The player that owns `gainState`'s deck: the main player for the current and preloaded (gapless) next items, the
+    /// standby player before a crossfade begins, or the outgoing player while a crossfade fades it out.
+    private func player(for gainState: DeckGainState) -> AVQueuePlayer? {
+        if currentGainState === gainState || nextGainState === gainState {
+            return player
+        } else if standbyGainState === gainState {
+            return standbyPlayer
+        } else if fadingOutGainState === gainState {
+            return fadingOutPlayer
+        }
+        return nil
+    }
+
+    private func looksLikeHLS(_ url: URL) -> Bool {
+        let lower = url.path.lowercased()
+        return lower.hasSuffix(".m3u8") || lower.hasSuffix(".ts") || lower.contains("/hls")
     }
 
     private func cancelEQAttachTasks() {

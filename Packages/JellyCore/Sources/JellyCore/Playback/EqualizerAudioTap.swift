@@ -73,31 +73,102 @@ public struct BiquadCoefficients: Sendable, Equatable {
     }
 }
 
-/// A fixed 10-band double-precision biquad cascade. All mutable state lives on the audio render thread once a tap is
-/// attached, so its methods allocate nothing while processing. Tests drive it directly on the main actor.
+/// Per-deck gain state bridged to the audio render thread. The render thread reads the target gain with a non-blocking
+/// lock (`withLockIfAvailable`), so the main thread can drag the volume (or run a crossfade) without ever stalling the
+/// real-time audio callback. `onTapActiveChanged` fires on the tap's `prepare`/`unprepare`/`finalize` lifecycle
+/// callbacks (never the render callback), so the backend can switch `AVPlayer.volume` between "tap-driven gain" and
+/// "raw volume" without any actor hop or allocation on the audio thread.
+public final class DeckGainState: @unchecked Sendable {
+    private struct State {
+        var targetGain: Float
+        var isTapActive: Bool
+    }
+
+    private let lock: OSAllocatedUnfairLock<State>
+    public var onTapActiveChanged: (@Sendable (Bool) -> Void)?
+
+    public init(initialGain: Float = 1, onTapActiveChanged: (@Sendable (Bool) -> Void)? = nil) {
+        lock = OSAllocatedUnfairLock(initialState: State(targetGain: Self.clamp(initialGain), isTapActive: false))
+        self.onTapActiveChanged = onTapActiveChanged
+    }
+
+    public func setTargetGain(_ gain: Float) {
+        let clamped = Self.clamp(gain)
+        lock.withLock { $0.targetGain = clamped }
+    }
+
+    public var targetGain: Float {
+        lock.withLock { $0.targetGain }
+    }
+
+    public var isTapActive: Bool {
+        lock.withLock { $0.isTapActive }
+    }
+
+    public func setTapActive(_ active: Bool) {
+        let changed = lock.withLock { state -> Bool in
+            guard state.isTapActive != active else { return false }
+            state.isTapActive = active
+            return true
+        }
+        if changed {
+            onTapActiveChanged?(active)
+        }
+    }
+
+    /// Never blocks: the render thread uses this and simply sees the previous value if a write is in flight.
+    public func targetGainIfAvailable() -> Float? {
+        lock.withLockIfAvailable { $0.targetGain }
+    }
+
+    private static func clamp(_ gain: Float) -> Float {
+        min(max(gain, 0), 1)
+    }
+}
+
+/// A fixed 10-band double-precision biquad cascade with a stereo-linked brickwall peak limiter and a per-sample smoothed
+/// output gain. All mutable state lives on the audio render thread once a tap is attached, so its methods allocate
+/// nothing while processing (the scratch buffer and delay lines are pre-allocated in `prepare`). Tests drive it directly.
 public final class EqualizerDSP: @unchecked Sendable {
     private static let bandCount = EqualizerSettings.bandCount
-    private static let softClipThreshold = 0.95
-    private static let softClipKnee = 0.05
+    private static let limiterCeiling: Double = 0.92
+    private static let limiterReleaseSeconds: Double = 0.080
 
     private var coefficients = [BiquadCoefficients](repeating: .unity, count: EqualizerDSP.bandCount)
     private var z1: [Double] = []
     private var z2: [Double] = []
+    private var frameScratch: [Double] = []
     private var sampleRate: Double = 44_100
     private var channelCount = 2
     private var preampLinear: Double = 1
     private var isActive = false
     private var settings = EqualizerSettings()
 
+    // Stereo-linked brickwall peak limiter: instant attack (zero overshoot), 80 ms release. A single gain rides every
+    // channel so the stereo image never tilts during loud passages.
+    private var limiterGain: Double = 1.0
+    private var limiterReleaseCoeff: Double = 0.999
+
+    // Per-sample smoothed output gain (volume, ReplayGain, crossfade): a 10 ms one-pole low-pass that removes every
+    // zipper/click on volume drag and crossfade, and a zero-cost bypass when neither EQ nor gain is active.
+    private var currentOutputGain: Double = 1.0
+    private var targetOutputGain: Double = 1.0
+    private var gainSmoothingCoeff: Double = 0.995
+
     public init() {}
 
-    /// Recomputes the coefficient bank for the current sample rate and channel count, resetting the delay lines.
+    /// Recomputes the coefficient bank for the current sample rate and channel count, resetting the delay lines and
+    /// pre-allocating the render-thread scratch buffers.
     public func prepare(sampleRate: Double, channelCount: Int) {
         self.sampleRate = sampleRate > 0 ? sampleRate : 44_100
         self.channelCount = max(1, channelCount)
         let count = self.channelCount * Self.bandCount
         z1 = [Double](repeating: 0, count: count)
         z2 = [Double](repeating: 0, count: count)
+        frameScratch = [Double](repeating: 0, count: self.channelCount)
+        limiterGain = 1.0
+        limiterReleaseCoeff = exp(-1.0 / (Self.limiterReleaseSeconds * self.sampleRate))
+        gainSmoothingCoeff = exp(-1.0 / (0.010 * self.sampleRate))
         recomputeCoefficients()
     }
 
@@ -113,6 +184,17 @@ public final class EqualizerDSP: @unchecked Sendable {
         for i in z1.indices {
             z1[i] = 0
             z2[i] = 0
+        }
+        limiterGain = 1.0
+    }
+
+    /// Sets the smoothed output gain target. `immediate` snaps the current gain too (used by the tap's `prepare` so the
+    /// very first rendered sample starts at the deck's exact gain).
+    public func setOutputGain(_ gain: Float, immediate: Bool = false) {
+        let clamped = Double(min(max(gain, 0), 1))
+        targetOutputGain = clamped
+        if immediate {
+            currentOutputGain = clamped
         }
     }
 
@@ -130,45 +212,128 @@ public final class EqualizerDSP: @unchecked Sendable {
         }
     }
 
-    /// Processes one channel of Float32 samples in place. A no-op when the equalizer is inactive.
-    public func processBuffer(_ samples: UnsafeMutablePointer<Float>, frameCount: Int, channel: Int, stride: Int = 1) {
-        guard isActive, frameCount > 0, channel >= 0, channel < channelCount else { return }
+    @inline(__always)
+    private func advanceOutputGain() {
+        let diff = targetOutputGain - currentOutputGain
+        if abs(diff) < 1e-6 {
+            currentOutputGain = targetOutputGain
+        } else {
+            currentOutputGain = targetOutputGain + (currentOutputGain - targetOutputGain) * gainSmoothingCoeff
+        }
+    }
+
+    @inline(__always)
+    private func applyEQ(_ input: Double, channel: Int) -> Double {
+        var y = input * preampLinear
         let zBase = channel * Self.bandCount
+        for band in 0..<Self.bandCount {
+            let stateIndex = zBase + band
+            let c = coefficients[band]
+            let output = c.b0 * y + z1[stateIndex]
+            z1[stateIndex] = c.b1 * y - c.a1 * output + z2[stateIndex]
+            z2[stateIndex] = c.b2 * y - c.a2 * output
+            y = output
+        }
+        return y
+    }
+
+    /// Processes one channel of Float32 samples in place. Mirrors `processAudioBufferList` (same limiter and output-gain
+    /// smoothing) so single-channel unit tests exercise the exact same DSP behavior as the real tap.
+    public func processBuffer(_ samples: UnsafeMutablePointer<Float>, frameCount: Int, channel: Int, stride: Int = 1) {
+        guard frameCount > 0, channel >= 0, channel < channelCount else { return }
+        let needsEQ = isActive
+        let needsGain = abs(currentOutputGain - 1.0) > 1e-6 || abs(targetOutputGain - 1.0) > 1e-6
+        guard needsEQ || needsGain else { return }
         for frame in 0..<frameCount {
+            advanceOutputGain()
             let index = frame * stride
-            var y = Double(samples[index]) * preampLinear
-            for band in 0..<Self.bandCount {
-                let stateIndex = zBase + band
-                let c = coefficients[band]
-                let output = c.b0 * y + z1[stateIndex]
-                z1[stateIndex] = c.b1 * y - c.a1 * output + z2[stateIndex]
-                z2[stateIndex] = c.b2 * y - c.a2 * output
-                y = output
-            }
-            let magnitude = abs(y)
-            if magnitude > Self.softClipThreshold {
-                let excess = magnitude - Self.softClipThreshold
-                y = copysign(Self.softClipThreshold + Self.softClipKnee * tanh(excess / Self.softClipKnee), y)
+            var y = Double(samples[index])
+            if needsEQ {
+                y = applyEQ(y, channel: channel)
+                let peak = abs(y)
+                let desiredLimiter = peak > Self.limiterCeiling ? Self.limiterCeiling / peak : 1.0
+                if desiredLimiter < limiterGain {
+                    limiterGain = desiredLimiter
+                } else {
+                    limiterGain = desiredLimiter + (limiterGain - desiredLimiter) * limiterReleaseCoeff
+                }
+                y = min(max(y * limiterGain * currentOutputGain, -0.99), 0.99)
+            } else {
+                y *= currentOutputGain
             }
             samples[index] = Float(y)
         }
     }
 
-    /// Processes a whole `AudioBufferList`, handling interleaved and non-interleaved Float32 layouts.
+    /// Processes a whole `AudioBufferList`, handling interleaved and non-interleaved Float32 layouts frame-by-frame
+    /// across all channels without allocating. A fast zero-cost bypass returns immediately when the EQ is inactive and
+    /// the output gain is unity.
     public func processAudioBufferList(_ bufferList: UnsafeMutablePointer<AudioBufferList>, frameCount: Int,
                                        isNonInterleaved: Bool, channelCount: Int) {
-        guard isActive, frameCount > 0 else { return }
+        let needsEQ = isActive
+        let needsGain = abs(currentOutputGain - 1.0) > 1e-6 || abs(targetOutputGain - 1.0) > 1e-6
+        guard frameCount > 0, needsEQ || needsGain else { return }
+
         let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
+        let activeChannels: Int
         if isNonInterleaved {
-            let count = min(buffers.count, channelCount)
-            for channel in 0..<count {
-                guard let data = buffers[channel].mData?.assumingMemoryBound(to: Float.self) else { continue }
-                processBuffer(data, frameCount: frameCount, channel: channel, stride: 1)
-            }
+            activeChannels = min(buffers.count, channelCount)
         } else {
-            guard let first = buffers.first, let data = first.mData?.assumingMemoryBound(to: Float.self) else { return }
-            for channel in 0..<channelCount {
-                processBuffer(data.advanced(by: channel), frameCount: frameCount, channel: channel, stride: channelCount)
+            activeChannels = channelCount
+        }
+        guard activeChannels > 0 else { return }
+
+        for frame in 0..<frameCount {
+            advanceOutputGain()
+
+            // Read every channel into the pre-allocated scratch, applying the EQ cascade on the way.
+            if isNonInterleaved {
+                for channel in 0..<activeChannels {
+                    guard let data = buffers[channel].mData?.assumingMemoryBound(to: Float.self) else { continue }
+                    var y = Double(data[frame])
+                    if needsEQ { y = applyEQ(y, channel: channel) }
+                    frameScratch[channel] = y
+                }
+            } else {
+                guard let first = buffers.first, let data = first.mData?.assumingMemoryBound(to: Float.self) else { return }
+                for channel in 0..<activeChannels {
+                    var y = Double(data[frame * activeChannels + channel])
+                    if needsEQ { y = applyEQ(y, channel: channel) }
+                    frameScratch[channel] = y
+                }
+            }
+
+            // Stereo-linked limiter rides a single gain over all channels (instant attack, smooth release).
+            if needsEQ {
+                var peak = 0.0
+                for channel in 0..<activeChannels {
+                    peak = max(peak, abs(frameScratch[channel]))
+                }
+                let desiredLimiter = peak > Self.limiterCeiling ? Self.limiterCeiling / peak : 1.0
+                if desiredLimiter < limiterGain {
+                    limiterGain = desiredLimiter
+                } else {
+                    limiterGain = desiredLimiter + (limiterGain - desiredLimiter) * limiterReleaseCoeff
+                }
+            }
+
+            // Apply limiter + smoothed output gain and write back.
+            if isNonInterleaved {
+                for channel in 0..<activeChannels {
+                    guard let data = buffers[channel].mData?.assumingMemoryBound(to: Float.self) else { continue }
+                    let sample = needsEQ
+                        ? min(max(frameScratch[channel] * limiterGain * currentOutputGain, -0.99), 0.99)
+                        : frameScratch[channel] * currentOutputGain
+                    data[frame] = Float(sample)
+                }
+            } else {
+                guard let first = buffers.first, let data = first.mData?.assumingMemoryBound(to: Float.self) else { return }
+                for channel in 0..<activeChannels {
+                    let sample = needsEQ
+                        ? min(max(frameScratch[channel] * limiterGain * currentOutputGain, -0.99), 0.99)
+                        : frameScratch[channel] * currentOutputGain
+                    data[frame * activeChannels + channel] = Float(sample)
+                }
             }
         }
     }
@@ -195,10 +360,12 @@ public final class EqualizerTapState: @unchecked Sendable {
     }
 }
 
-/// Builds the `AVAudioMix` that attaches a `MTAudioProcessingTap` to an audio track, running the real-time equalizer.
+/// Builds the `AVAudioMix` that attaches a `MTAudioProcessingTap` to an audio track, running the real-time equalizer
+/// plus the per-deck smoothed output gain.
 public enum EqualizerAudioTap {
     final class TapContext: @unchecked Sendable {
         let state: EqualizerTapState
+        let gainState: DeckGainState
         let dsp = EqualizerDSP()
         var appliedRevision: UInt64 = 0
         var sampleRate: Double = 44_100
@@ -206,13 +373,15 @@ public enum EqualizerAudioTap {
         var isNonInterleaved = true
         var isFloat32 = true
 
-        init(state: EqualizerTapState) {
+        init(state: EqualizerTapState, gainState: DeckGainState) {
             self.state = state
+            self.gainState = gainState
         }
     }
 
-    public static func makeAudioMix(for track: AVAssetTrack, state: EqualizerTapState) -> AVAudioMix? {
-        let context = TapContext(state: state)
+    public static func makeAudioMix(for track: AVAssetTrack, state: EqualizerTapState,
+                                    gainState: DeckGainState = DeckGainState()) -> AVAudioMix? {
+        let context = TapContext(state: state, gainState: gainState)
         var tapOut: MTAudioProcessingTap?
         let status = withExtendedLifetime(context) { () -> OSStatus in
             var callbacks = MTAudioProcessingTapCallbacks(
@@ -225,6 +394,8 @@ public enum EqualizerAudioTap {
                 },
                 finalize: { tap in
                     let storage = MTAudioProcessingTapGetStorage(tap)
+                    let context = Unmanaged<TapContext>.fromOpaque(storage).takeUnretainedValue()
+                    context.gainState.setTapActive(false)
                     Unmanaged<TapContext>.fromOpaque(storage).release()
                 },
                 prepare: { tap, _, processingFormat in
@@ -235,14 +406,19 @@ public enum EqualizerAudioTap {
                     context.sampleRate = asbd.mSampleRate
                     context.channelCount = Int(asbd.mChannelsPerFrame)
                     context.dsp.prepare(sampleRate: asbd.mSampleRate, channelCount: context.channelCount)
+                    // The very first rendered sample starts at the deck's exact gain (0 for an incoming crossfade deck,
+                    // user volume × ReplayGain for the active deck) so there is never a pop.
+                    context.dsp.setOutputGain(context.gainState.targetGain, immediate: true)
                     if let snapshot = context.state.snapshotIfAvailable() {
                         context.dsp.update(settings: snapshot.settings)
                         context.appliedRevision = snapshot.revision
                     }
+                    context.gainState.setTapActive(true)
                 },
                 unprepare: { tap in
                     guard let context = equalizerTapContext(from: tap) else { return }
                     context.dsp.resetState()
+                    context.gainState.setTapActive(false)
                 },
                 process: { tap, numberFrames, _, bufferListInOut, numberFramesOut, flagsOut in
                     let status = MTAudioProcessingTapGetSourceAudio(tap, numberFrames, bufferListInOut, flagsOut, nil, numberFramesOut)
@@ -251,6 +427,9 @@ public enum EqualizerAudioTap {
                     if let snapshot = context.state.snapshotIfAvailable(), snapshot.revision != context.appliedRevision {
                         context.dsp.update(settings: snapshot.settings)
                         context.appliedRevision = snapshot.revision
+                    }
+                    if let gain = context.gainState.targetGainIfAvailable() {
+                        context.dsp.setOutputGain(gain)
                     }
                     context.dsp.processAudioBufferList(bufferListInOut, frameCount: Int(numberFramesOut.pointee),
                                                        isNonInterleaved: context.isNonInterleaved, channelCount: context.channelCount)
