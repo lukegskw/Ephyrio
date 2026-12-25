@@ -109,6 +109,43 @@ private func queryItems(_ url: URL) -> [String: String] {
     }
 }
 
+@Suite struct StartTimeTicksTests {
+    @Test func addsStartTimeTicksInHundredNanosecondUnits() throws {
+        let url = try #require(URL(string: "https://music.test/Audio/a/universal?UserId=u&ApiKey=k"))
+        let result = StreamURLBuilder.withStartTimeTicks(45.5, on: url)
+        #expect(queryItems(result)["StartTimeTicks"] == "455000000")
+    }
+
+    @Test func replacesAnExistingStartTimeTicks() throws {
+        let url = try #require(URL(string: "https://music.test/Audio/a/universal?StartTimeTicks=300000000&ApiKey=k"))
+        let result = StreamURLBuilder.withStartTimeTicks(10, on: url)
+        #expect(queryItems(result)["StartTimeTicks"] == "100000000")
+        #expect(!result.absoluteString.contains("StartTimeTicks=300000000"))
+    }
+
+    @Test func removesStartTimeTicksWhenNotPositive() throws {
+        let url = try #require(URL(string: "https://music.test/Audio/a/universal?StartTimeTicks=300000000&ApiKey=k"))
+        for seconds in [0.0, -5.0] {
+            let result = StreamURLBuilder.withStartTimeTicks(seconds, on: url)
+            #expect(queryItems(result)["StartTimeTicks"] == nil)
+        }
+    }
+
+    @Test func leavesFileURLsUntouched() {
+        let file = URL(fileURLWithPath: "/tmp/ephyrio-test.mp3")
+        #expect(StreamURLBuilder.withStartTimeTicks(45, on: file) == file)
+    }
+
+    @Test func preservesAnApiKeyContainingPlusAndAmpersand() throws {
+        let token = "a+b/c=d&e f"
+        let base = try #require(builder(token: token).url(forTrack: "abc"))
+        let result = StreamURLBuilder.withStartTimeTicks(45, on: base)
+        #expect(queryItems(result)["ApiKey"] == token, "the token must decode back unchanged")
+        #expect(queryItems(result)["StartTimeTicks"] == "450000000")
+        #expect(result.absoluteString.hasSuffix("&StartTimeTicks=450000000"))
+    }
+}
+
 @Suite struct StreamingSettingsTests {
     @Test func defaultsAreFullQualityOnWiFiAndDataFriendlyOnCellular() {
         let settings = StreamingSettings()

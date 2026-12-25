@@ -20,7 +20,7 @@ private func rms(_ samples: [Float]) -> Double { rms(samples[...]) }
 private func process(_ samples: [Float], settings: EqualizerSettings, channelCount: Int = 1) -> [Float] {
     let dsp = EqualizerDSP()
     dsp.prepare(sampleRate: sampleRate, channelCount: channelCount)
-    dsp.update(settings: settings)
+    dsp.update(settings: settings, immediate: true)
     var out = samples
     let count = out.count
     out.withUnsafeMutableBufferPointer { buffer in
@@ -44,7 +44,7 @@ private func processStereo(_ channels: [[Float]], settings: EqualizerSettings, o
 
     let dsp = EqualizerDSP()
     dsp.prepare(sampleRate: sampleRate, channelCount: channelCount)
-    dsp.update(settings: settings)
+    dsp.update(settings: settings, immediate: true)
     if let outputGain { dsp.setOutputGain(outputGain) }
 
     let ablPointer = AudioBufferList.allocate(maximumBuffers: channelCount)
@@ -195,13 +195,46 @@ private func processStereo(_ channels: [[Float]], settings: EqualizerSettings, o
         }
     }
 
+    @Test func togglingEqualizerOnMidSineRampsSmoothlyWithoutASpike() {
+        let frameCount = 8_000
+        let input = sine(frequency: 1_000, count: frameCount, amplitude: 0.1)
+
+        let dsp = EqualizerDSP()
+        dsp.prepare(sampleRate: sampleRate, channelCount: 1)
+        dsp.update(settings: EqualizerSettings(isEnabled: false), immediate: true)
+
+        var out = input
+        // The first half is a dry pass-through (EQ off → zero-cost bypass).
+        out.withUnsafeMutableBufferPointer { buffer in
+            dsp.processBuffer(buffer.baseAddress!, frameCount: 4_000, channel: 0, stride: 1)
+        }
+        #expect(Array(out[0..<4_000]) == Array(input[0..<4_000]), "EQ off must leave the dry signal bit-for-bit identical")
+
+        // Toggle EQ on mid-sine: the wet/dry mix ramps from 0 to 1 over ~25 ms instead of jumping.
+        var enabled = EqualizerSettings(isEnabled: true)
+        enabled.setBand(5, gainDB: 6)   // 1 kHz
+        dsp.update(settings: enabled)
+
+        out.withUnsafeMutableBufferPointer { buffer in
+            dsp.processBuffer(buffer.baseAddress! + 4_000, frameCount: 4_000, channel: 0, stride: 1)
+        }
+
+        // No spike: the first rendered sample after the toggle is still essentially the dry sample.
+        #expect(abs(Double(out[4_000]) - Double(input[4_000])) < 0.01,
+                "the first sample after the toggle must not jump: \(out[4_000]) vs \(input[4_000])")
+
+        // The tail (well past 25 ms) settles at the full +6 dB boost.
+        let gainDB = 20 * log10(rms(out[7_000...]) / rms(input[7_000...]))
+        #expect(gainDB > 4, "the tail should reach the +6 dB boost, got \(gainDB)")
+    }
+
     private func processBufferList(_ channels: [[Float]], isNonInterleaved: Bool, settings: EqualizerSettings) -> [[Float]] {
         let channelCount = channels.count
         let frameCount = channels[0].count
 
         let dsp = EqualizerDSP()
         dsp.prepare(sampleRate: sampleRate, channelCount: channelCount)
-        dsp.update(settings: settings)
+        dsp.update(settings: settings, immediate: true)
 
         let bufferCount = isNonInterleaved ? channelCount : 1
         let ablPointer = AudioBufferList.allocate(maximumBuffers: max(bufferCount, 1))

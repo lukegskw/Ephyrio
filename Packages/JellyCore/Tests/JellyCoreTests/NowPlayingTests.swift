@@ -162,9 +162,9 @@ private actor LoaderProbe {
 
     @Test func theRealDurationReportedByTheAudioIsPublishedWithTheCurrentPosition() async {
         let (_, publisher, _, backend) = await make()
-        backend.emit(.timeChanged(elapsed: 5, duration: 97))
+        backend.emit(.timeChanged(elapsed: 5, duration: 205))   // longer than the tagged 200 s: it is adopted
         await settle()
-        #expect(value(MPMediaItemPropertyPlaybackDuration, in: publisher.last) == 97.0)
+        #expect(value(MPMediaItemPropertyPlaybackDuration, in: publisher.last) == 205.0)
         #expect(value(MPNowPlayingInfoPropertyElapsedPlaybackTime, in: publisher.last) == 5.0)
     }
 

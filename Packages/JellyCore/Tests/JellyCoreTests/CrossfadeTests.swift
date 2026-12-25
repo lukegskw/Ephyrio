@@ -35,16 +35,6 @@ private final class RecordingBackend: PlaybackBackend {
     func emit(_ event: PlaybackEvent) { onEvent?(event) }
 }
 
-@MainActor
-private func waitUntil(_ timeout: Double = 2, _ condition: @MainActor () -> Bool) async -> Bool {
-    let deadline = ContinuousClock.now.advanced(by: .seconds(timeout))
-    while ContinuousClock.now < deadline {
-        if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(10))
-    }
-    return condition()
-}
-
 @Suite struct CrossfadeSettingsTests {
     @Test func equalPowerGainsAreCosineAndSineAndSumToUnityPower() {
         let start = CrossfadeSettings.equalPowerGains(progress: 0)
@@ -127,7 +117,7 @@ private func waitUntil(_ timeout: Double = 2, _ condition: @MainActor () -> Bool
         #expect(backend.loads.count == 1, "a direct-play FLAC needs no reload")
     }
 
-    @Test func enablingTheEqualizerOnAnHLSATranscodeReloadsAtTheCurrentPosition() async {
+    @Test func enablingTheEqualizerOnAnHLSATranscodeReloadsAtTheCurrentPosition() throws {
         let (engine, backend) = makeEngine(streamInfo: { _, _ in StreamInfo(delivery: .transcode, codec: "AAC") })
         engine.play([track("a")])
         #expect(backend.loads.count == 1)
@@ -136,7 +126,11 @@ private func waitUntil(_ timeout: Double = 2, _ condition: @MainActor () -> Bool
         engine.setEqualizerSettings(EqualizerSettings(isEnabled: true))
 
         #expect(backend.loads.count == 2, "an HLS/AAC transcode reloads as progressive MP3")
-        #expect(await waitUntil { backend.seeks == [42] }, "the reload resumes at the previous position: \(backend.seeks)")
+        let reloaded = try #require(backend.loads.last?.current)
+        #expect(reloaded.absoluteString.contains("StartTimeTicks=420000000"),
+                "the position is baked into the reload URL as StartTimeTicks")
+        #expect(engine.elapsed == 42, "the reload resumes at the previous position")
+        #expect(backend.seeks.isEmpty, "no separate seek is needed after the reload")
     }
 
     @Test func enablingTheEqualizerOnAProgressiveMP3TranscodeDoesNotReload() {

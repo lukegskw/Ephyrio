@@ -185,7 +185,7 @@ private func eventually(_ timeout: Double = 3, _ condition: @MainActor () -> Boo
         backend.emit(.timeChanged(elapsed: 0, duration: 197.4))     // AVPlayer reports 0 before it applies the seek
 
         #expect(engine.elapsed == 42)
-        #expect(engine.duration == 197.4, "the real duration is still taken")
+        #expect(engine.duration == 200, "an inaccurate remote estimate must not shrink the tagged duration")
 
         engine.play()
         backend.emit(.timeChanged(elapsed: 43, duration: 197.4))

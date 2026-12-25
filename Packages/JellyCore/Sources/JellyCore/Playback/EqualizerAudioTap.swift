@@ -144,6 +144,12 @@ public final class EqualizerDSP: @unchecked Sendable {
     private var isActive = false
     private var settings = EqualizerSettings()
 
+    // Wet/dry mix smoothing: a 25 ms one-pole ramp between the dry signal and the filtered signal so toggling the
+    // equalizer never clicks or pops. `currentWetMix` lives entirely on the render thread once the tap is attached.
+    private var currentWetMix: Double = 0.0
+    private var targetWetMix: Double = 0.0
+    private var wetSmoothingCoeff: Double = 0.999
+
     // Stereo-linked brickwall peak limiter: instant attack (zero overshoot), 80 ms release. A single gain rides every
     // channel so the stereo image never tilts during loud passages.
     private var limiterGain: Double = 1.0
@@ -169,13 +175,31 @@ public final class EqualizerDSP: @unchecked Sendable {
         limiterGain = 1.0
         limiterReleaseCoeff = exp(-1.0 / (Self.limiterReleaseSeconds * self.sampleRate))
         gainSmoothingCoeff = exp(-1.0 / (0.010 * self.sampleRate))
+        wetSmoothingCoeff = exp(-1.0 / (0.025 * self.sampleRate))
         recomputeCoefficients()
     }
 
-    /// Applies new equalizer settings in place (no allocation), recomputing the coefficient bank.
-    public func update(settings: EqualizerSettings) {
+    /// Applies new equalizer settings in place (no allocation), recomputing the coefficient bank. `immediate` snaps the
+    /// wet/dry mix straight to its target (used by the tap's `prepare` so a track starts cleanly at its final state);
+    /// otherwise the mix ramps over ~25 ms to avoid a click when the EQ is toggled mid-song.
+    public func update(settings: EqualizerSettings, immediate: Bool = false) {
         self.settings = settings
-        isActive = settings.isEnabled && !settings.isEffectivelyFlat
+        let active = settings.isEnabled && !settings.isEffectivelyFlat
+        let wasActive = isActive
+        isActive = active
+        targetWetMix = active ? 1.0 : 0.0
+        if immediate {
+            currentWetMix = targetWetMix
+        }
+        // Turning the EQ on from dry starts the 0→1 wet ramp from a clean filter: reset the delay lines and limiter so
+        // stale state from an earlier track or setting never bleeds into the start of the ramp.
+        if active && !wasActive {
+            for i in z1.indices {
+                z1[i] = 0
+                z2[i] = 0
+            }
+            limiterGain = 1.0
+        }
         preampLinear = pow(10.0, settings.preampDB / 20.0)
         recomputeCoefficients()
     }
@@ -223,6 +247,16 @@ public final class EqualizerDSP: @unchecked Sendable {
     }
 
     @inline(__always)
+    private func advanceWetMix() {
+        let diff = targetWetMix - currentWetMix
+        if abs(diff) < 1e-5 {
+            currentWetMix = targetWetMix
+        } else {
+            currentWetMix = targetWetMix + (currentWetMix - targetWetMix) * wetSmoothingCoeff
+        }
+    }
+
+    @inline(__always)
     private func applyEQ(_ input: Double, channel: Int) -> Double {
         var y = input * preampLinear
         let zBase = channel * Self.bandCount
@@ -241,23 +275,27 @@ public final class EqualizerDSP: @unchecked Sendable {
     /// smoothing) so single-channel unit tests exercise the exact same DSP behavior as the real tap.
     public func processBuffer(_ samples: UnsafeMutablePointer<Float>, frameCount: Int, channel: Int, stride: Int = 1) {
         guard frameCount > 0, channel >= 0, channel < channelCount else { return }
-        let needsEQ = isActive
+        let needsWet = currentWetMix > 1e-5 || targetWetMix > 1e-5
         let needsGain = abs(currentOutputGain - 1.0) > 1e-6 || abs(targetOutputGain - 1.0) > 1e-6
-        guard needsEQ || needsGain else { return }
+        guard needsWet || needsGain else { return }
         for frame in 0..<frameCount {
             advanceOutputGain()
+            advanceWetMix()
             let index = frame * stride
-            var y = Double(samples[index])
-            if needsEQ {
-                y = applyEQ(y, channel: channel)
-                let peak = abs(y)
+            let dry = Double(samples[index])
+            var y = dry
+            if needsWet {
+                let wet = applyEQ(dry, channel: channel)
+                let peak = abs(wet)
                 let desiredLimiter = peak > Self.limiterCeiling ? Self.limiterCeiling / peak : 1.0
                 if desiredLimiter < limiterGain {
                     limiterGain = desiredLimiter
                 } else {
                     limiterGain = desiredLimiter + (limiterGain - desiredLimiter) * limiterReleaseCoeff
                 }
-                y = min(max(y * limiterGain * currentOutputGain, -0.99), 0.99)
+                let limitedWet = wet * limiterGain
+                y = currentWetMix >= 0.9999 ? limitedWet : dry * (1.0 - currentWetMix) + limitedWet * currentWetMix
+                y = min(max(y * currentOutputGain, -0.99), 0.99)
             } else {
                 y *= currentOutputGain
             }
@@ -270,9 +308,9 @@ public final class EqualizerDSP: @unchecked Sendable {
     /// the output gain is unity.
     public func processAudioBufferList(_ bufferList: UnsafeMutablePointer<AudioBufferList>, frameCount: Int,
                                        isNonInterleaved: Bool, channelCount: Int) {
-        let needsEQ = isActive
+        let needsWet = currentWetMix > 1e-5 || targetWetMix > 1e-5
         let needsGain = abs(currentOutputGain - 1.0) > 1e-6 || abs(targetOutputGain - 1.0) > 1e-6
-        guard frameCount > 0, needsEQ || needsGain else { return }
+        guard frameCount > 0, needsWet || needsGain else { return }
 
         let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
         let activeChannels: Int
@@ -285,26 +323,27 @@ public final class EqualizerDSP: @unchecked Sendable {
 
         for frame in 0..<frameCount {
             advanceOutputGain()
+            advanceWetMix()
 
             // Read every channel into the pre-allocated scratch, applying the EQ cascade on the way.
             if isNonInterleaved {
                 for channel in 0..<activeChannels {
                     guard let data = buffers[channel].mData?.assumingMemoryBound(to: Float.self) else { continue }
                     var y = Double(data[frame])
-                    if needsEQ { y = applyEQ(y, channel: channel) }
+                    if needsWet { y = applyEQ(y, channel: channel) }
                     frameScratch[channel] = y
                 }
             } else {
                 guard let first = buffers.first, let data = first.mData?.assumingMemoryBound(to: Float.self) else { return }
                 for channel in 0..<activeChannels {
                     var y = Double(data[frame * activeChannels + channel])
-                    if needsEQ { y = applyEQ(y, channel: channel) }
+                    if needsWet { y = applyEQ(y, channel: channel) }
                     frameScratch[channel] = y
                 }
             }
 
             // Stereo-linked limiter rides a single gain over all channels (instant attack, smooth release).
-            if needsEQ {
+            if needsWet {
                 var peak = 0.0
                 for channel in 0..<activeChannels {
                     peak = max(peak, abs(frameScratch[channel]))
@@ -317,21 +356,37 @@ public final class EqualizerDSP: @unchecked Sendable {
                 }
             }
 
-            // Apply limiter + smoothed output gain and write back.
+            // Blend wet/dry, apply the smoothed output gain and write back.
             if isNonInterleaved {
                 for channel in 0..<activeChannels {
                     guard let data = buffers[channel].mData?.assumingMemoryBound(to: Float.self) else { continue }
-                    let sample = needsEQ
-                        ? min(max(frameScratch[channel] * limiterGain * currentOutputGain, -0.99), 0.99)
-                        : frameScratch[channel] * currentOutputGain
+                    let dry = Double(data[frame])
+                    let sample: Double
+                    if needsWet {
+                        let limitedWet = frameScratch[channel] * limiterGain
+                        let blended = currentWetMix >= 0.9999
+                            ? limitedWet
+                            : dry * (1.0 - currentWetMix) + limitedWet * currentWetMix
+                        sample = min(max(blended * currentOutputGain, -0.99), 0.99)
+                    } else {
+                        sample = dry * currentOutputGain
+                    }
                     data[frame] = Float(sample)
                 }
             } else {
                 guard let first = buffers.first, let data = first.mData?.assumingMemoryBound(to: Float.self) else { return }
                 for channel in 0..<activeChannels {
-                    let sample = needsEQ
-                        ? min(max(frameScratch[channel] * limiterGain * currentOutputGain, -0.99), 0.99)
-                        : frameScratch[channel] * currentOutputGain
+                    let dry = Double(data[frame * activeChannels + channel])
+                    let sample: Double
+                    if needsWet {
+                        let limitedWet = frameScratch[channel] * limiterGain
+                        let blended = currentWetMix >= 0.9999
+                            ? limitedWet
+                            : dry * (1.0 - currentWetMix) + limitedWet * currentWetMix
+                        sample = min(max(blended * currentOutputGain, -0.99), 0.99)
+                    } else {
+                        sample = dry * currentOutputGain
+                    }
                     data[frame * activeChannels + channel] = Float(sample)
                 }
             }
@@ -410,7 +465,7 @@ public enum EqualizerAudioTap {
                     // user volume × ReplayGain for the active deck) so there is never a pop.
                     context.dsp.setOutputGain(context.gainState.targetGain, immediate: true)
                     if let snapshot = context.state.snapshotIfAvailable() {
-                        context.dsp.update(settings: snapshot.settings)
+                        context.dsp.update(settings: snapshot.settings, immediate: true)
                         context.appliedRevision = snapshot.revision
                     }
                     context.gainState.setTapActive(true)

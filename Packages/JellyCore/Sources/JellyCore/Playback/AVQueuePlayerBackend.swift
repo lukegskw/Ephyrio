@@ -33,6 +33,10 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         get { eqSettings }
         set { setEqualizerSettings(newValue) }
     }
+    public var currentTrackDuration: TimeInterval {
+        get { knownCurrentDuration ?? 0 }
+        set { knownCurrentDuration = newValue > 0 ? newValue : nil }
+    }
 
     private var player = AVQueuePlayer()
     private var currentItem: AVPlayerItem?
@@ -46,6 +50,12 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     private var metricsTask: Task<Void, Never>?
     private var lastReportedMetrics: StreamMetrics?
     private nonisolated(unsafe) var accessLogObserver: NSObjectProtocol?
+
+    // Progressive HTTP transcode seek state. A `StartTimeTicks` URL makes the server start the stream mid-track, so the
+    // item's own clock is offset by `streamTimeOffset` seconds and its `duration` only covers the remainder.
+    private var currentItemBaseURL: URL?
+    private var streamTimeOffset: TimeInterval = 0
+    private var knownCurrentDuration: TimeInterval?
 
     // Dual-deck crossfade.
     private var nextGainScale: Float = 1
@@ -100,6 +110,16 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         pendingNextURL = next
         clearStandby()
 
+        // A `StartTimeTicks` URL means the server starts streaming mid-track: remember the offset and store the base
+        // URL (StartTimeTicks stripped) so a later seek can re-issue it at a different position.
+        if let offset = Self.startTimeTicks(in: current), offset > 0 {
+            streamTimeOffset = offset
+            currentItemBaseURL = StreamURLBuilder.withStartTimeTicks(0, on: current)
+        } else {
+            streamTimeOffset = 0
+            currentItemBaseURL = current
+        }
+
         player.automaticallyWaitsToMinimizeStalling = !current.isFileURL
 
         let (item, gainState) = makeItem(current, initialGain: userVolume * gainScale)
@@ -112,6 +132,14 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     }
 
     public func setNext(_ url: URL?) {
+        // Same-URL guard: toggling the EQ (or any other refresh) that recomputes the same preload URL must never rip the
+        // already-inserted `nextItem`/`standbyItem` out of the live player and re-insert it — that causes a stutter.
+        if url == pendingNextURL {
+            if url == nil && nextItem == nil && standbyItem == nil { return }
+            if url != nil && ((crossfadeSeconds > 0 && standbyItem != nil) || (crossfadeSeconds <= 0 && nextItem != nil)) {
+                return
+            }
+        }
         pendingNextURL = url
         if let nextItem {
             player.remove(nextItem)
@@ -153,20 +181,48 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             guard currentItem === item, item.status != .failed else { return }
         }
 
-        // Live progressive transcodes (Jellyfin HTTP MP3) often expose an empty or non-seekable range that only streams
-        // from 0:00: forcing a seek there would silently fail and leave the scrubber lying. Snap the clock to the true
-        // audio position instead.
-        guard canSeek(to: seconds, in: item) else {
+        // Fast native seek when the item is directly seekable (local files, byte-range HTTP direct play).
+        if streamTimeOffset == 0, canSeek(to: seconds, in: item) {
+            let currentTimescale = item.currentTime().timescale
+            let timescale: CMTimeScale = currentTimescale > 0 ? currentTimescale : 600
+            await player.seek(
+                to: CMTime(seconds: seconds, preferredTimescale: timescale),
+                toleranceBefore: .zero,
+                toleranceAfter: .zero)
             tick(player.currentTime())
             return
         }
 
-        let currentTimescale = item.currentTime().timescale
-        let timescale: CMTimeScale = currentTimescale > 0 ? currentTimescale : 600
-        await player.seek(
-            to: CMTime(seconds: seconds, preferredTimescale: timescale),
-            toleranceBefore: .zero,
-            toleranceAfter: .zero)
+        // Non-seekable progressive HTTP transcode (or an item already playing from a `StartTimeTicks` offset): reload
+        // seamlessly at `seconds` via `StartTimeTicks`, keeping the preload, play intent and crossfade config intact.
+        if let baseURL = currentItemBaseURL, !baseURL.isFileURL {
+            let target = max(seconds, 0)
+            let seekURL = StreamURLBuilder.withStartTimeTicks(target, on: baseURL)
+            streamTimeOffset = target
+
+            cancelEQAttachTasks()
+            player.removeAllItems()
+            itemObservations.removeAll()
+            reportedFailureIDs.removeAll()
+            resetMetrics()
+            nextItem = nil
+            nextGainState = nil
+
+            let (newItem, newGainState) = makeItem(seekURL, initialGain: userVolume * gainScale)
+            currentItem = newItem
+            currentGainState = newGainState
+            player.insert(newItem, after: nil)
+
+            if intendedPlaying {
+                player.play()
+            } else {
+                player.pause()
+            }
+
+            onEvent?(.timeChanged(elapsed: target, duration: nil))
+            return
+        }
+
         tick(player.currentTime())
     }
 
@@ -185,6 +241,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         nextGainState = nil
         pendingNextURL = nil
         clearStandby()
+        streamTimeOffset = 0
+        currentItemBaseURL = nil
+        knownCurrentDuration = nil
     }
 
     private func attachPlayer(_ target: AVQueuePlayer, preserveStallingPolicy: Bool = false) {
@@ -230,6 +289,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         nextGainState = nil
         pendingNextURL = nil
         clearStandby()
+        streamTimeOffset = 0
+        currentItemBaseURL = nil
+        knownCurrentDuration = nil
 
         let fresh = AVQueuePlayer()
         player = fresh
@@ -423,6 +485,8 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             nextGainState = nil
             pendingNextURL = nil
             resetMetrics()
+            streamTimeOffset = 0
+            currentItemBaseURL = (now.asset as? AVURLAsset).map { StreamURLBuilder.withStartTimeTicks(0, on: $0.url) }
             onEvent?(.advancedToNext)
             reportFailureIfAny(now)
             inspectCurrentItemMetrics()
@@ -452,13 +516,16 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     private func tick(_ time: CMTime) {
         guard time.isNumeric else { return }
+        let elapsed = max(streamTimeOffset + time.seconds, 0)
         var duration: TimeInterval?
-        if let itemDuration = currentItem?.duration, itemDuration.isNumeric, itemDuration.seconds > 0 {
+        if streamTimeOffset > 0 {
+            // The item only holds the remainder after `streamTimeOffset`, so its `duration` is not the full track length.
+            duration = nil
+        } else if let itemDuration = currentItem?.duration, itemDuration.isNumeric, itemDuration.seconds > 0 {
             duration = itemDuration.seconds
         }
-        let elapsed = max(time.seconds, 0)
         onEvent?(.timeChanged(elapsed: elapsed, duration: duration))
-        maybeStartCrossfade(elapsed: elapsed, duration: duration)
+        maybeStartCrossfade(elapsed: elapsed, duration: knownCurrentDuration ?? duration)
     }
 
     // MARK: Crossfade
@@ -511,6 +578,8 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         standbyItemObservation?.invalidate()
         standbyItemObservation = nil
         pendingNextURL = nil
+        streamTimeOffset = 0
+        currentItemBaseURL = (standbyItem.asset as? AVURLAsset).map { StreamURLBuilder.withStartTimeTicks(0, on: $0.url) }
 
         isCrossfading = true
         gainScale = nextGainScale
@@ -719,5 +788,18 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         case kAppleLosslessFormatFlag_32BitSourceData: return 32
         default: return nil
         }
+    }
+
+    /// The `StartTimeTicks` (Jellyfin) value of `url` in seconds, or `nil` when absent/unparseable.
+    private static func startTimeTicks(in url: URL) -> TimeInterval? {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let query = components.percentEncodedQuery else { return nil }
+        for pair in query.split(separator: "&", omittingEmptySubsequences: true) {
+            let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, parts[0].lowercased() == "starttimeticks" else { continue }
+            guard let ticks = Double(parts[1]) else { return nil }
+            return ticks / 10_000_000.0
+        }
+        return nil
     }
 }

@@ -82,6 +82,9 @@ public final class PlayerEngine {
     /// Set by `restore`: until the user plays or seeks, the audio layer's clock is not trusted, because `AVPlayer` may
     /// report 0 for a moment before it has applied the restored position, which would wipe it.
     @ObservationIgnored private var keepsRestoredPosition = false
+    /// True while the currently loaded stream is a local file (offline download or a `file://` URL). Local audio is
+    /// trusted to report an accurate duration, unlike a remote VBR/progressive stream.
+    @ObservationIgnored private var playingLocalFile = false
     @ObservationIgnored private var consecutiveFailures = 0
 
     /// - Parameters:
@@ -179,16 +182,12 @@ public final class PlayerEngine {
 
         if !wasEnabled && settings.isEnabled, let currentIndex,
            streamInfo?.delivery == .transcode, streamInfo?.codec != "MP3" {
+            // Switching from an HLS/AAC transcode to a progressive MP3 transcode (needed so the equalizer's audio tap can
+            // attach): reload in place, baking the current position into the URL as `StartTimeTicks` so playback resumes
+            // at the same instant with no separate seek race.
             let resumeAt = elapsed
             let wasPlaying = isPlaying
-            load(from: currentIndex, autoplay: wasPlaying)
-            if resumeAt > 0.5 {
-                let expectedSession = playSessionID
-                Task { [weak self] in
-                    guard let self, self.playSessionID == expectedSession else { return }
-                    await self.seek(to: resumeAt)
-                }
-            }
+            load(from: currentIndex, autoplay: wasPlaying, startAt: resumeAt > 0.5 ? resumeAt : nil)
         } else if wasEnabled != settings.isEnabled {
             refreshPreload()
         }
@@ -242,6 +241,7 @@ public final class PlayerEngine {
     public func stop() {
         backend.stop()
         backend.normalizationGain = 1
+        backend.currentTrackDuration = 0
         session?.deactivate()
         consecutiveFailures = 0
         resumeAfterInterruption = false
@@ -254,6 +254,7 @@ public final class PlayerEngine {
         needsReload = false
         endedNaturallyAtLastTrack = false
         streamInfo = nil
+        playingLocalFile = false
     }
 
     /// Brings back what `PlaybackStatePersister` saved: the queue, shuffle and repeat, and the current track *paused* at
@@ -368,7 +369,7 @@ public final class PlayerEngine {
     // MARK: Loading
 
     /// Starts the first playable track at or after `index`, skipping tracks without a stream URL.
-    private func load(from index: Int, autoplay: Bool, forceReclaim: Bool = false) {
+    private func load(from index: Int, autoplay: Bool, forceReclaim: Bool = false, startAt: TimeInterval? = nil) {
         var candidate = index
         while queueState.items.indices.contains(candidate) {
             let track = queueState.items[candidate].track
@@ -380,7 +381,18 @@ public final class PlayerEngine {
                 playSessionID = autoplay ? UUID().uuidString : nil
                 keepsRestoredPosition = false
                 endedNaturallyAtLastTrack = false
-                elapsed = 0
+
+                // A remote track resumed mid-song starts directly at `StartTimeTicks`, with `elapsed` set to match, so the
+                // progressive MP3 transcode streams from the right instant with no separate seek race.
+                let startURL: URL
+                if let startAt, startAt > 0.5, !url.isFileURL {
+                    startURL = StreamURLBuilder.withStartTimeTicks(startAt, on: url)
+                    elapsed = startAt
+                } else {
+                    startURL = url
+                    elapsed = 0
+                }
+
                 duration = track.duration
                 error = nil
                 needsReload = false
@@ -388,9 +400,11 @@ public final class PlayerEngine {
                 let wasPlaying = isPlaying
                 isPlaying = autoplay
                 isBuffering = false
+                playingLocalFile = url.isFileURL
                 if autoplay { session?.activate(forceReclaim: forceReclaim || !wasPlaying) }
                 applyNormalizationGain()
-                backend.load(current: url, next: preloadURL(), autoplay: autoplay)
+                backend.currentTrackDuration = track.duration
+                backend.load(current: startURL, next: preloadURL(), autoplay: autoplay)
                 return
             }
             error = .noStreamURL(trackID: track.id)
@@ -465,6 +479,8 @@ public final class PlayerEngine {
             error = nil
             if let track = currentTrack {
                 streamInfo = streamInfoProvider(track, resolvedLocalURL(track))
+                backend.currentTrackDuration = track.duration
+                playingLocalFile = audioURL(track)?.isFileURL ?? false
             }
             backend.setNext(preloadURL())
 
@@ -497,7 +513,19 @@ public final class PlayerEngine {
                 elapsed = seconds
                 if seconds > 0.5 { consecutiveFailures = 0 }
             }
-            if let reportedDuration, reportedDuration.isFinite, reportedDuration > 0 { duration = reportedDuration }
+            let taggedDuration = currentTrack?.duration ?? 0
+            let isLocalFile = playingLocalFile
+            if let reportedDuration, reportedDuration.isFinite, reportedDuration > 0 {
+                // Only adopt the backend's duration when it is authoritative: a local file, an untagged remote track, or
+                // a value that grows past the current estimate. Never let an inaccurate remote VBR/progressive-MP3
+                // `AVPlayerItem` estimate shrink `duration` below the server's exact `track.duration` (the `-0:00` bug).
+                if isLocalFile || taggedDuration <= 0 || reportedDuration > duration {
+                    duration = reportedDuration
+                }
+            }
+            if seconds > duration, duration > 0 {
+                duration = seconds
+            }
 
         case .streamMetricsChanged(let metrics):
             if let current = streamInfo {

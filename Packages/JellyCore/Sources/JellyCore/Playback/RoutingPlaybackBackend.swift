@@ -31,6 +31,10 @@ public final class RoutingPlaybackBackend: PlaybackBackend {
         get { local.equalizerSettings }
         set { local.equalizerSettings = newValue }
     }
+    public var currentTrackDuration: TimeInterval {
+        get { local.currentTrackDuration }
+        set { local.currentTrackDuration = newValue }
+    }
 
     public init(local: any PlaybackBackend) {
         self.local = local

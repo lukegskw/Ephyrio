@@ -90,6 +90,28 @@ public struct StreamURLBuilder: Sendable {
         return components.url
     }
 
+    /// Returns `url` with `StartTimeTicks` set to `seconds * 10_000_000` (or removed when `seconds <= 0`), preserving
+    /// all existing percent-encoded query items (such as `Container` and `ApiKey`). Jellyfin honors this on progressive
+    /// HTTP transcode streams, which are not byte-range seekable, letting the server start the stream at `seconds`.
+    ///
+    /// The query is edited by hand: `URLQueryItem` leaves `+` and `&` unencoded in token values, so the raw
+    /// `percentEncodedQuery` is split on `&` and the existing `StartTimeTicks` (any casing) is dropped before the new
+    /// one is appended. File URLs and unparseable URLs are returned untouched.
+    public static func withStartTimeTicks(_ seconds: TimeInterval, on url: URL) -> URL {
+        guard !url.isFileURL,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+
+        var pairs = components.percentEncodedQuery?
+            .split(separator: "&", omittingEmptySubsequences: true)
+            .map(String.init) ?? []
+        pairs = pairs.filter { !$0.lowercased().hasPrefix("starttimeticks=") }
+        if seconds.isFinite, seconds > 0 {
+            pairs.append("StartTimeTicks=\(Int((seconds * 10_000_000).rounded()))")
+        }
+        components.percentEncodedQuery = pairs.isEmpty ? nil : pairs.joined(separator: "&")
+        return components.url ?? url
+    }
+
     /// What the dashboard should say about this track: untouched file in a format the player takes as is, or a
     /// transcode. An estimate (the server decides in the end): a capped bitrate is reported as a transcode.
     public static func playMethod(for track: Track, quality: StreamQuality) -> ReportedPlayMethod {

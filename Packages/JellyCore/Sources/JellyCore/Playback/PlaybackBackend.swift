@@ -34,6 +34,9 @@ public protocol PlaybackBackend: AnyObject {
     var crossfadeDuration: TimeInterval { get set }
     /// The real-time equalizer applied to the audio output.
     var equalizerSettings: EqualizerSettings { get set }
+    /// The server-tagged duration of the currently loaded track, when known (0 otherwise). The backend uses it to keep
+    /// crossfade and seek timing accurate even when the item's own `duration` estimate is unreliable.
+    var currentTrackDuration: TimeInterval { get set }
 
     /// Replaces everything with `current`, plus an optional preloaded `next`.
     func load(current: URL, next: URL?, autoplay: Bool)
@@ -61,6 +64,10 @@ public extension PlaybackBackend {
     }
     var equalizerSettings: EqualizerSettings {
         get { EqualizerSettings() }
+        set {}
+    }
+    var currentTrackDuration: TimeInterval {
+        get { 0 }
         set {}
     }
 }

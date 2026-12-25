@@ -204,17 +204,38 @@ private func url(_ id: String) -> URL { URL(string: "https://music.test/\(id)")!
         #expect(backend.nextSets == [nil])
     }
 
-    @Test func timeUpdatesMoveElapsedAndReplaceTheTaggedDuration() {
+    @Test func timeUpdatesMoveElapsedButDoNotShrinkARemoteTaggedDuration() {
         let (engine, backend) = makeEngine()
         engine.play(abc)
         backend.emit(.timeChanged(elapsed: 12.5, duration: 97.2))
         #expect(engine.elapsed == 12.5)
-        #expect(engine.duration == 97.2)
+        #expect(engine.duration == 100, "a remote VBR/progressive-MP3 estimate must not shrink the server-tagged length")
 
         backend.emit(.timeChanged(elapsed: 13, duration: nil))
-        #expect(engine.duration == 97.2, "an unknown duration keeps the last good value")
+        #expect(engine.duration == 100, "an unknown duration keeps the tagged value")
         backend.emit(.timeChanged(elapsed: 14, duration: .infinity))
-        #expect(engine.duration == 97.2, "a live-stream style infinite duration is ignored")
+        #expect(engine.duration == 100, "a live-stream style infinite duration is ignored")
+    }
+
+    @Test func aRemoteTaggedDurationGrowsWhenTheBackendReportsLongerAudio() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        backend.emit(.timeChanged(elapsed: 12.5, duration: 120))
+        #expect(engine.duration == 120, "a longer reported duration replaces the shorter tagged length")
+    }
+
+    @Test func anUntaggedTrackAdoptsTheBackendsDuration() {
+        let (engine, backend) = makeEngine()
+        engine.play([track("u", duration: 0)])
+        backend.emit(.timeChanged(elapsed: 5, duration: 120))
+        #expect(engine.duration == 120, "an untagged track adopts the backend's duration")
+    }
+
+    @Test func elapsedBeyondTheTaggedEndExtendsTheDuration() {
+        let (engine, backend) = makeEngine()
+        engine.play(abc)
+        backend.emit(.timeChanged(elapsed: 105, duration: nil))
+        #expect(engine.duration == 105, "elapsed past the tagged end extends the duration")
     }
 
     @Test func bufferingIsReportedWithoutChangingTheUsersIntent() {
