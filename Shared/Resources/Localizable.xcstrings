@@ -12093,47 +12093,6 @@
         }
       }
     },
-    "Left or right to scrub faster, or select for 2× to 8× shuttle": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Links oder rechts zum schnelleren Spulen oder Auswählen für 2×- bis 8×-Shuttle"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Left or right to scrub faster, or select for 2× to 8× shuttle"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Izquierda o derecha para avanzar más rápido, o selecciona para la modalidad acelerada de 2× a 8×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gauche ou droite pour défiler plus vite, ou sélectionnez pour la lecture accélérée de 2× à 8×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sinistra o destra per scorrere più velocemente, o seleziona per la modalità accelerata da 2× a 8×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esquerda ou direita para avançar mais rápido, ou selecione para o modo acelerado de 2× a 8×"
-          }
-        }
-      }
-    },
     "Left or right to seek 10 seconds": {
       "extractionState": "manual",
       "localizations": {
@@ -20611,47 +20570,6 @@
         }
       }
     },
-    "Select for 2×–8×": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auswählen für 2×–8×"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select for 2×–8×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selecciona para 2×–8×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sélectionner pour 2×–8×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seleziona per 2×–8×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selecionar para 2×–8×"
-          }
-        }
-      }
-    },
     "Select music to see actions": {
       "extractionState": "manual",
       "localizations": {
@@ -23239,47 +23157,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suporte"
-          }
-        }
-      }
-    },
-    "Swipe or Select for 2×–4×": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wischen oder Auswählen für 2×–4×"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Swipe or Select for 2×–4×"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desliza o selecciona para 2×–4×"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Balayer ou sélectionner pour 2×–4×"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scorri o seleziona per 2×–4×"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deslize ou selecione para 2×–4×"
           }
         }
       }
@@ -26725,84 +26602,84 @@
         }
       }
     },
-    "Select for 2×–4×": {
+    "Hold ◀/▶ for 2×–4×": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auswählen für 2×–4×"
+            "value": "◀/▶ halten für 2×–4×"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select for 2×–4×"
+            "value": "Hold ◀/▶ for 2×–4×"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selecciona para 2×–4×"
+            "value": "Mantén ◀/▶ para 2×–4×"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sélectionner pour 2×–4×"
+            "value": "Maintenir ◀/▶ pour 2×–4×"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seleziona per 2×–4×"
+            "value": "Tieni ◀/▶ per 2×–4×"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selecione para 2×–4×"
+            "value": "Segure ◀/▶ para 2×–4×"
           }
         }
       }
     },
-    "Left or right to scrub faster, or select for 2× to 4×": {
+    "Tap left or right to skip 10 seconds, or hold for 2× to 4×": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Links oder rechts für schnelleres Spulen, oder Auswählen für 2× bis 4×"
+            "value": "Links oder rechts drücken für 10 Sekunden, oder halten für 2× bis 4×"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Left or right to scrub faster, or select for 2× to 4×"
+            "value": "Tap left or right to skip 10 seconds, or hold for 2× to 4×"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Izquierda o derecha para avanzar más rápido, o selecciona para 2× a 4×"
+            "value": "Pulsa izquierda o derecha para saltar 10 segundos, o mantén para 2× a 4×"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gauche ou droite pour avancer plus vite, ou sélectionner pour 2× à 4×"
+            "value": "Appuyez sur gauche ou droite pour sauter 10 secondes, ou maintenez pour 2× à 4×"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sinistra o destra per scorrere più velocemente, o seleziona per 2×–4×"
+            "value": "Premi sinistra o destra per saltare 10 secondi, o tieni premuto per 2× a 4×"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esquerda ou direita para avançar mais rápido, ou selecione para 2× a 4×"
+            "value": "Toque para esquerda ou direita para avançar 10 segundos, ou segure para 2× a 4×"
           }
         }
       }

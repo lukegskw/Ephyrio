@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import JellyCore
 
 struct TVNowPlayingView: View {
@@ -26,6 +27,8 @@ struct TVNowPlayingView: View {
     @State private var scrubCommitTask: Task<Void, Never>? = nil
     @State private var shuttleRate: Int = 0
     @State private var shuttleTask: Task<Void, Never>? = nil
+    @State private var isHoldingScan = false
+    @State private var lastHoldEndedAt: Date = .distantPast
     @FocusState private var focus: Control?
     private enum Control: Hashable { case play, timeline, queue, lyrics, ambient, favorite, sleepTimer, equalizer }
     private var player: PlayerEngine { context.player }
@@ -101,7 +104,7 @@ struct TVNowPlayingView: View {
                                                 .padding(.vertical, 4)
                                                 .background(Theme.ink.opacity(0.85), in: Capsule())
                                         } else if focus == .timeline {
-                                            Text(L10n.text("Select for 2×–4×"))
+                                            Text(L10n.text("Hold ◀/▶ for 2×–4×"))
                                                 .font(.caption2)
                                                 .opacity(0.75)
                                         }
@@ -124,13 +127,15 @@ struct TVNowPlayingView: View {
                             .buttonStyle(TVTimelineButtonStyle())
                             .focused($focus, equals: .timeline)
                             .accessibilityLabel(L10n.text("Playback position: \(clock(displayedElapsed))"))
-                            .accessibilityHint(L10n.text("Left or right to scrub faster, or select for 2× to 4×"))
+                            .accessibilityHint(L10n.text("Tap left or right to skip 10 seconds, or hold for 2× to 4×"))
                             .accessibilityIdentifier("tv.player.position")
                             .onMoveCommand { direction in
                                 handleTimelineMove(direction)
                             }
                             .onPlayPauseCommand {
-                                if shuttleRate != 0 || scrubCommitTask != nil {
+                                if shuttleRate != 0 {
+                                    commitPreviewAndStopShuttle(resumeIfPaused: true)
+                                } else if scrubCommitTask != nil {
                                     commitPreviewAndStopShuttle()
                                 } else {
                                     player.togglePlayPause()
@@ -237,10 +242,28 @@ struct TVNowPlayingView: View {
         }
         .alert(L10n.text("Couldn't update favorite. Check your connection and retry."), isPresented: $favoriteFailed) { Button(L10n.text("OK"), role: .cancel) {} }
         .onChange(of: focus) { _, newFocus in
-            if newFocus != .timeline { commitPendingScrubIfAny() }
+            if newFocus != .timeline {
+                isHoldingScan = false
+                commitPendingScrubIfAny()
+            }
         }
         .onChange(of: player.playSessionID) { _, _ in resetScrubState() }
         .onDisappear { resetScrubState() }
+        .background {
+            TVTimelinePressBridge(
+                isEnabled: isTimelineScanEligible,
+                onHoldBegan: { direction in handleTimelineHoldBegan(direction: direction) },
+                onHoldEnded: { direction in handleTimelineHoldEnded(direction: direction) }
+            )
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private var isTimelineScanEligible: Bool {
+        focus == .timeline
+            && !showsQueue && !showsLyrics && !showsSleepTimer && !showsEqualizer && !showsAmbient
+            && player.duration.isFinite && player.duration > 0
     }
 
     private var displayedElapsed: TimeInterval { previewElapsed ?? player.elapsed }
@@ -265,38 +288,50 @@ struct TVNowPlayingView: View {
     }
 
     private func handleTimelineSelect() {
-        if shuttleRate != 0 || previewElapsed != nil {
+        if shuttleRate != 0 {
+            commitPreviewAndStopShuttle(resumeIfPaused: true)
+        } else if previewElapsed != nil {
             commitPreviewAndStopShuttle()
         } else {
-            startShuttle(rate: 2)
+            player.togglePlayPause()
         }
     }
 
+    private func handleTimelineHoldBegan(direction: Int) {
+        guard isTimelineScanEligible else { return }
+        isHoldingScan = true
+        scrubCommitTask?.cancel()
+        scrubCommitTask = nil
+        if shuttleRate == 0 {
+            startShuttle(rate: direction > 0 ? 2 : -2)
+        }
+    }
+
+    private func handleTimelineHoldEnded(direction: Int) {
+        isHoldingScan = false
+        lastHoldEndedAt = Date()
+    }
+
     private func handleTimelineMove(_ direction: MoveCommandDirection) {
-        if shuttleRate != 0 {
-            switch direction {
-            case .left: stepShuttle(forward: false)
-            case .right: stepShuttle(forward: true)
-            case .up:
-                commitPreviewAndStopShuttle()
-                focus = .play
-            case .down:
-                commitPreviewAndStopShuttle()
-                focus = .queue
-            default: break
+        switch direction {
+        case .up:
+            isHoldingScan = false
+            commitPendingScrubIfAny()
+            focus = .play
+        case .down:
+            isHoldingScan = false
+            commitPendingScrubIfAny()
+            focus = .queue
+        case .left, .right:
+            // Suppress OS key-repeat events while holding an arrow to scan (and brief trailing repeats on key-up).
+            guard !isHoldingScan, Date().timeIntervalSince(lastHoldEndedAt) > 0.12 else { return }
+            if shuttleRate != 0 {
+                stepShuttle(forward: direction == .right)
+            } else {
+                stepScrub(direction: direction == .right ? 1 : -1)
             }
-        } else {
-            switch direction {
-            case .left: stepScrub(direction: -1)
-            case .right: stepScrub(direction: 1)
-            case .up:
-                commitPendingScrubIfAny()
-                focus = .play
-            case .down:
-                commitPendingScrubIfAny()
-                focus = .queue
-            default: break
-            }
+        default:
+            break
         }
     }
 
@@ -318,8 +353,9 @@ struct TVNowPlayingView: View {
         let duration = max(player.duration, 0)
         previewElapsed = min(max(base + Double(direction) * scrubStepSeconds, 0), duration)
         scrubCommitTask?.cancel()
+        // Slightly longer than the 350 ms press-and-hold threshold so holding an arrow smoothly promotes into 2× scan.
         scrubCommitTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(220))
+            try? await Task.sleep(for: .milliseconds(420))
             guard !Task.isCancelled else { return }
             commitPreviewAndStopShuttle()
         }
@@ -336,6 +372,16 @@ struct TVNowPlayingView: View {
         startShuttle(rate: rates[next])
     }
 
+    /// Timeline seconds per real second for each Apple TV scan speed (`2×`, `3×`, `4×`).
+    private static func scanSecondsPerSecond(for rate: Int) -> TimeInterval {
+        switch abs(rate) {
+        case 2: return 4
+        case 3: return 10
+        case 4: return 24
+        default: return 0
+        }
+    }
+
     private func startShuttle(rate: Int) {
         guard player.duration.isFinite, player.duration > 0 else { return }
         scrubCommitTask?.cancel()
@@ -349,7 +395,9 @@ struct TVNowPlayingView: View {
                 try? await Task.sleep(for: .milliseconds(50))
                 guard !Task.isCancelled else { break }
                 let duration = max(player.duration, 0)
-                let next = (previewElapsed ?? player.elapsed) + Double(shuttleRate) * 0.05
+                let sign: Double = shuttleRate >= 0 ? 1 : -1
+                let delta = sign * Self.scanSecondsPerSecond(for: shuttleRate) * 0.05
+                let next = (previewElapsed ?? player.elapsed) + delta
                 if next <= 0 || (duration > 0 && next >= duration) {
                     previewElapsed = min(max(next, 0), duration)
                     commitPreviewAndStopShuttle()
@@ -365,13 +413,14 @@ struct TVNowPlayingView: View {
         commitPreviewAndStopShuttle()
     }
 
-    private func commitPreviewAndStopShuttle() {
-        let wasActive = shuttleRate != 0 || scrubCommitTask != nil
+    private func commitPreviewAndStopShuttle(resumeIfPaused: Bool = false) {
+        let wasActive = shuttleRate != 0 || scrubCommitTask != nil || previewElapsed != nil
         scrubCommitTask?.cancel()
         scrubCommitTask = nil
         shuttleTask?.cancel()
         shuttleTask = nil
         shuttleRate = 0
+        isHoldingScan = false
         scrubOriginElapsed = nil
         lastScrubDirection = 0
         scrubStepSeconds = 10
@@ -379,6 +428,9 @@ struct TVNowPlayingView: View {
         let session = player.playSessionID
         Task { @MainActor in
             await player.seek(to: target)
+            if resumeIfPaused && !player.isPlaying {
+                player.play()
+            }
             if player.playSessionID == session, previewElapsed == target {
                 previewElapsed = nil
             }
@@ -393,6 +445,7 @@ struct TVNowPlayingView: View {
         previewElapsed = nil
         scrubOriginElapsed = nil
         shuttleRate = 0
+        isHoldingScan = false
         lastScrubDirection = 0
         scrubStepSeconds = 10
     }
@@ -927,5 +980,164 @@ private struct TVAmbientView: View {
     private func clock(_ seconds: TimeInterval) -> String {
         let value = seconds.isFinite ? Int(max(seconds, 0)) : 0
         return String(format: "%d:%02d", value / 60, value % 60)
+    }
+}
+
+/// Detects press-and-hold on Left/Right arrow buttons (Siri Remote clickpad, IR remote, or Simulator arrow keys)
+/// while the timeline control is focused, without adding any focusable or hit-testable view above the SwiftUI Button.
+private struct TVTimelinePressBridge: UIViewRepresentable {
+    var isEnabled: Bool
+    var onHoldBegan: (Int) -> Void
+    var onHoldEnded: (Int) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onHoldBegan: onHoldBegan, onHoldEnded: onHoldEnded)
+    }
+
+    func makeUIView(context: Context) -> PressBridgeView {
+        let view = PressBridgeView()
+        view.isHidden = true
+        view.isUserInteractionEnabled = false
+        view.onWindowChange = { [weak coordinator = context.coordinator] window in
+            coordinator?.attach(to: window)
+        }
+        context.coordinator.setEnabled(isEnabled)
+        return view
+    }
+
+    func updateUIView(_ uiView: PressBridgeView, context: Context) {
+        context.coordinator.onHoldBegan = onHoldBegan
+        context.coordinator.onHoldEnded = onHoldEnded
+        context.coordinator.attach(to: uiView.window)
+        context.coordinator.setEnabled(isEnabled)
+    }
+
+    static func dismantleUIView(_ uiView: PressBridgeView, coordinator: Coordinator) {
+        uiView.onWindowChange = nil
+        coordinator.detach()
+    }
+
+    final class PressBridgeView: UIView {
+        var onWindowChange: ((UIWindow?) -> Void)?
+
+        override var canBecomeFocused: Bool { false }
+
+        override func willMove(toWindow newWindow: UIWindow?) {
+            super.willMove(toWindow: newWindow)
+            if newWindow == nil {
+                onWindowChange?(nil)
+            }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            onWindowChange?(window)
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onHoldBegan: (Int) -> Void
+        var onHoldEnded: (Int) -> Void
+
+        private weak var attachedWindow: UIWindow?
+        private var leftRecognizer: UILongPressGestureRecognizer?
+        private var rightRecognizer: UILongPressGestureRecognizer?
+        private var activeHoldDirection: Int = 0
+        private var enabled = false
+
+        init(onHoldBegan: @escaping (Int) -> Void, onHoldEnded: @escaping (Int) -> Void) {
+            self.onHoldBegan = onHoldBegan
+            self.onHoldEnded = onHoldEnded
+            super.init()
+        }
+
+        func attach(to window: UIWindow?) {
+            guard attachedWindow !== window else { return }
+            detach()
+            guard let window else { return }
+
+            let left = makeRecognizer(pressType: .leftArrow, action: #selector(handleLeft(_:)))
+            let right = makeRecognizer(pressType: .rightArrow, action: #selector(handleRight(_:)))
+            window.addGestureRecognizer(left)
+            window.addGestureRecognizer(right)
+            attachedWindow = window
+            leftRecognizer = left
+            rightRecognizer = right
+            applyEnabledState()
+        }
+
+        func detach() {
+            if activeHoldDirection != 0 {
+                let direction = activeHoldDirection
+                activeHoldDirection = 0
+                onHoldEnded(direction)
+            }
+            if let window = attachedWindow {
+                if let left = leftRecognizer { window.removeGestureRecognizer(left) }
+                if let right = rightRecognizer { window.removeGestureRecognizer(right) }
+            }
+            attachedWindow = nil
+            leftRecognizer = nil
+            rightRecognizer = nil
+        }
+
+        func setEnabled(_ newValue: Bool) {
+            guard enabled != newValue else { return }
+            enabled = newValue
+            if !newValue, activeHoldDirection != 0 {
+                let direction = activeHoldDirection
+                activeHoldDirection = 0
+                onHoldEnded(direction)
+            }
+            applyEnabledState()
+        }
+
+        private func applyEnabledState() {
+            leftRecognizer?.isEnabled = enabled
+            rightRecognizer?.isEnabled = enabled
+        }
+
+        private func makeRecognizer(pressType: UIPress.PressType, action: Selector) -> UILongPressGestureRecognizer {
+            let recognizer = UILongPressGestureRecognizer(target: self, action: action)
+            recognizer.allowedPressTypes = [NSNumber(value: pressType.rawValue)]
+            recognizer.allowedTouchTypes = []
+            recognizer.minimumPressDuration = 0.35
+            recognizer.cancelsTouchesInView = false
+            recognizer.delaysTouchesBegan = false
+            recognizer.delaysTouchesEnded = false
+            recognizer.delegate = self
+            return recognizer
+        }
+
+        @objc private func handleLeft(_ recognizer: UILongPressGestureRecognizer) {
+            handle(recognizer, direction: -1)
+        }
+
+        @objc private func handleRight(_ recognizer: UILongPressGestureRecognizer) {
+            handle(recognizer, direction: 1)
+        }
+
+        private func handle(_ recognizer: UILongPressGestureRecognizer, direction: Int) {
+            switch recognizer.state {
+            case .began:
+                activeHoldDirection = direction
+                onHoldBegan(direction)
+            case .ended, .cancelled, .failed:
+                if activeHoldDirection == direction {
+                    activeHoldDirection = 0
+                    onHoldEnded(direction)
+                }
+            default:
+                break
+            }
+        }
+
+        nonisolated func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
     }
 }
