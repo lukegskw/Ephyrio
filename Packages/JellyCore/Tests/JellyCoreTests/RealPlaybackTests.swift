@@ -174,4 +174,18 @@ private func waitUntil(_ timeout: Double = 10, _ condition: @MainActor () -> Boo
         #expect(!engine.isPlaying)
         engine.stop()
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func multipleBrokenTracksStopWithErrorInsteadOfSkippingEntireQueue() async {
+        let engine = PlayerEngine(backend: AVQueuePlayerBackend()) { track in
+            URL(fileURLWithPath: "/nonexistent/ephyrio-\(track.id)-\(UUID().uuidString).wav")
+        }
+        let tracks = (1...6).map { track("bad-\($0)", duration: 10) }
+
+        engine.play(tracks)
+
+        #expect(await waitUntil { !engine.isPlaying && engine.error != nil })
+        #expect((engine.currentIndex ?? 99) < PlayerEngine.maxConsecutiveFailures)
+        engine.stop()
+    }
 }

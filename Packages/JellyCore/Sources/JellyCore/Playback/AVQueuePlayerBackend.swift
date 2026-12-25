@@ -1,10 +1,6 @@
 import AVFoundation
 import Foundation
 
-/// `PlaybackBackend` on top of `AVQueuePlayer`. Keeps at most two items loaded, the current one and the
-/// preloaded next, for best-effort gapless transitions.
-///
-/// Audio session category, interruptions and route changes are handled by `AudioSessionController`.
 @MainActor
 public final class AVQueuePlayerBackend: PlaybackBackend {
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
@@ -25,63 +21,57 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         }
     }
 
-    private let player = AVQueuePlayer()
+    private var player = AVQueuePlayer()
     private var currentItem: AVPlayerItem?
     private var nextItem: AVPlayerItem?
+    private var pendingNextURL: URL?
     private var intendedPlaying = false
     private var observations: [NSKeyValueObservation] = []
     private var itemObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
+    private var reportedFailureIDs: Set<ObjectIdentifier> = []
     private var timeObserver: Any?
 
     public init() {
-        player.automaticallyWaitsToMinimizeStalling = true
-
-        // AVFoundation calls these from whatever thread changed the property. Each closure is `@Sendable` so it is not
-        // bound to the main actor (the Swift 6 runtime would crash the app off the main thread) and only hops over.
-        observations.append(player.observe(\.currentItem) { @Sendable [weak self] _, _ in
-            Task { @MainActor in self?.currentItemChanged() }
-        })
-        observations.append(player.observe(\.timeControlStatus) { @Sendable [weak self] _, _ in
-            Task { @MainActor in self?.timeControlChanged() }
-        })
-        timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main
-        ) { @Sendable [weak self] time in
-            MainActor.assumeIsolated { self?.tick(time) }
-        }
+        attachPlayer(player)
     }
 
-    // MARK: PlaybackBackend
-
     public func load(current: URL, next: URL?, autoplay: Bool) {
+        if player.status == .failed {
+            rebuildPlayer()
+        }
         player.removeAllItems()
         itemObservations.removeAll()
+        reportedFailureIDs.removeAll()
+        nextItem = nil
+        pendingNextURL = next
+
+        player.automaticallyWaitsToMinimizeStalling = !current.isFileURL
 
         let item = makeItem(current)
         currentItem = item
         player.insert(item, after: nil)
-        nextItem = nil
-        setNext(next)
 
         intendedPlaying = autoplay
         autoplay ? player.play() : player.pause()
     }
 
     public func setNext(_ url: URL?) {
+        pendingNextURL = url
         if let nextItem {
             player.remove(nextItem)
             itemObservations[ObjectIdentifier(nextItem)] = nil
             self.nextItem = nil
         }
-        guard let url, let currentItem else { return }
-        let item = makeItem(url)
-        nextItem = item
-        player.insert(item, after: currentItem)
+        materializeNextIfReady()
     }
 
     public func play() {
+        if player.status == .failed {
+            rebuildPlayer()
+        }
         intendedPlaying = true
         player.play()
+        materializeNextIfReady()
     }
 
     public func pause() {
@@ -104,68 +94,158 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         player.pause()
         player.removeAllItems()
         itemObservations.removeAll()
+        reportedFailureIDs.removeAll()
         currentItem = nil
         nextItem = nil
+        pendingNextURL = nil
     }
 
-    // MARK: Observation
+    private func attachPlayer(_ target: AVQueuePlayer) {
+        target.automaticallyWaitsToMinimizeStalling = true
+        target.volume = max(0, min(1, userVolume * gainScale))
+
+        observations.append(target.observe(\.currentItem) { @Sendable [weak self] _, _ in
+            Task { @MainActor in self?.currentItemChanged() }
+        })
+        observations.append(target.observe(\.timeControlStatus) { @Sendable [weak self] _, _ in
+            Task { @MainActor in self?.timeControlChanged() }
+        })
+        observations.append(target.observe(\.status) { @Sendable [weak self] _, _ in
+            Task { @MainActor in self?.playerStatusChanged() }
+        })
+        timeObserver = target.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main
+        ) { @Sendable [weak self] time in
+            MainActor.assumeIsolated { self?.tick(time) }
+        }
+    }
+
+    private func rebuildPlayer() {
+        if let timeObserver {
+            player.removeTimeObserver(timeObserver)
+            self.timeObserver = nil
+        }
+        observations.removeAll()
+        itemObservations.removeAll()
+        reportedFailureIDs.removeAll()
+        player.pause()
+        player.removeAllItems()
+        currentItem = nil
+        nextItem = nil
+        pendingNextURL = nil
+
+        let fresh = AVQueuePlayer()
+        player = fresh
+        attachPlayer(fresh)
+    }
 
     private func applyVolume() {
         player.volume = max(0, min(1, userVolume * gainScale))
     }
 
+    private func materializeNextIfReady() {
+        guard nextItem == nil, let url = pendingNextURL, let currentItem else { return }
+        guard currentItem.status == .readyToPlay && intendedPlaying else { return }
+
+        let item = makeItem(url)
+        nextItem = item
+        player.insert(item, after: currentItem)
+    }
+
     private func makeItem(_ url: URL) -> AVPlayerItem {
-        // Without precise duration and timing, AVPlayer estimates byte offsets linearly on FLAC and VBR MP3
-        // streams, which causes audio and synced lyrics to drift out of sync after seeking to a line.
-        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let asset: AVURLAsset
+        if url.isFileURL {
+            asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        } else {
+            asset = AVURLAsset(url: url)
+        }
         let item = AVPlayerItem(asset: asset)
-        // The handler receives the observed item; only Sendable values (id, flag, message) cross to the main actor.
+        if !url.isFileURL {
+            item.preferredForwardBufferDuration = 2
+            item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
+        }
         itemObservations[ObjectIdentifier(item)] = item.observe(\.status) { @Sendable [weak self] observed, _ in
             let id = ObjectIdentifier(observed)
-            let failed = observed.status == .failed
+            let status = observed.status
             let message = observed.error?.localizedDescription
-            Task { @MainActor in self?.itemStatusChanged(id, failed: failed, message: message) }
+            Task { @MainActor in
+                self?.itemStatusChanged(id, status: status, message: message)
+            }
         }
         return item
     }
 
-    private func itemStatusChanged(_ id: ObjectIdentifier, failed: Bool, message: String?) {
-        guard failed, let currentItem, ObjectIdentifier(currentItem) == id else { return }
-        onEvent?(.itemFailed(message ?? "unknown error"))
+    private func playerStatusChanged() {
+        guard player.status == .failed else { return }
+        let message = player.error?.localizedDescription ?? "unknown error"
+        rebuildPlayer()
+        onEvent?(.itemFailed(message))
+    }
+
+    private func itemStatusChanged(_ id: ObjectIdentifier, status: AVPlayerItem.Status, message: String?) {
+        guard let currentItem, ObjectIdentifier(currentItem) == id else { return }
+        switch status {
+        case .failed:
+            guard reportedFailureIDs.insert(id).inserted else { return }
+            onEvent?(.itemFailed(message ?? "unknown error"))
+        case .readyToPlay:
+            materializeNextIfReady()
+        default:
+            break
+        }
     }
 
     private func reportFailureIfAny(_ item: AVPlayerItem) {
         guard item.status == .failed else { return }
+        let id = ObjectIdentifier(item)
+        guard reportedFailureIDs.insert(id).inserted else { return }
         onEvent?(.itemFailed(item.error?.localizedDescription ?? "unknown error"))
     }
 
-    /// `AVQueuePlayer` moves to the next item by itself when one ends. A settled `currentItem` that equals what we
-    /// loaded means nothing happened (the KVO fires during our own reloads too); anything else is an advance or the end.
     private func currentItemChanged() {
         let now = player.currentItem
         guard now !== currentItem else { return }
 
+        if let previous = currentItem, previous.status == .failed || previous.error != nil {
+            let previousID = ObjectIdentifier(previous)
+            let reason = previous.error?.localizedDescription ?? "unknown error"
+            currentItem = nil
+            nextItem = nil
+            pendingNextURL = nil
+            player.pause()
+            player.removeAllItems()
+            itemObservations.removeAll()
+            if reportedFailureIDs.insert(previousID).inserted {
+                onEvent?(.itemFailed(reason))
+            }
+            return
+        }
+
         if let now, now === nextItem {
             currentItem = now
             nextItem = nil
+            pendingNextURL = nil
             onEvent?(.advancedToNext)
-            reportFailureIfAny(now)   // it may have failed while it was only preloaded
+            reportFailureIfAny(now)
         } else if now == nil, currentItem != nil {
             currentItem = nil
             nextItem = nil
+            pendingNextURL = nil
             onEvent?(.finishedQueue)
         }
     }
 
     private func timeControlChanged() {
         switch player.timeControlStatus {
-        case .playing: onEvent?(.activityChanged(.playing))
-        case .waitingToPlayAtSpecifiedRate: onEvent?(.activityChanged(.buffering))
+        case .playing:
+            materializeNextIfReady()
+            onEvent?(.activityChanged(.playing))
+        case .waitingToPlayAtSpecifiedRate:
+            onEvent?(.activityChanged(.buffering))
         case .paused:
-            // Pauses we asked for are reflected by the engine already; a pause while we meant to play
-            // (system interruption) is handled in P2.4.
             if !intendedPlaying { onEvent?(.activityChanged(.paused)) }
-        @unknown default: break
+        @unknown default:
+            break
         }
     }
 

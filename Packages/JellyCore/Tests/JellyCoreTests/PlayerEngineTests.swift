@@ -585,6 +585,43 @@ private func url(_ id: String) -> URL { URL(string: "https://music.test/\(id)")!
         #expect(backend.stops == 1)
     }
 
+    @Test func consecutiveFailuresStopInsteadOfSkippingThroughLargeQueue() {
+        let (engine, backend) = makeEngine()
+        let many = (1...10).map { track("t\($0)", duration: 100) }
+        engine.play(many)
+
+        backend.emit(.itemFailed("x"))
+        backend.emit(.itemFailed("x"))
+        backend.emit(.itemFailed("x"))
+
+        #expect(backend.loads.count == PlayerEngine.maxConsecutiveFailures)
+        #expect(engine.currentTrack?.id == "t3")
+        #expect(!engine.isPlaying)
+        #expect(engine.error == .playbackFailed("x"))
+        #expect(backend.stops == 1)
+    }
+
+    @Test func playingResetsConsecutiveFailureCounter() {
+        let (engine, backend) = makeEngine()
+        let many = (1...10).map { track("t\($0)", duration: 100) }
+        engine.play(many)
+
+        backend.emit(.itemFailed("x"))
+        backend.emit(.itemFailed("x"))
+        backend.emit(.timeChanged(elapsed: 1.0, duration: 100))
+        backend.emit(.itemFailed("x"))
+        backend.emit(.itemFailed("x"))
+
+        #expect(engine.isPlaying)
+        #expect(engine.currentTrack?.id == "t5")
+
+        backend.emit(.itemFailed("x"))
+
+        #expect(!engine.isPlaying)
+        #expect(engine.currentTrack?.id == "t5")
+        #expect(backend.stops == 1)
+    }
+
     @Test func stopKeepsTheRepeatPreference() {
         let (engine, _) = makeEngine()
         engine.play(abc)

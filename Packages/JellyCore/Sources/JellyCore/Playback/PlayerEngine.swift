@@ -26,6 +26,7 @@ public final class PlayerEngine {
     /// A restart threshold like most players: "previous" within the first seconds goes to the previous track,
     /// later it restarts the current one.
     static let restartThreshold: TimeInterval = 3
+    public static let maxConsecutiveFailures = 3
 
     /// The full queue state (order, current entry, shuffle, repeat). Read-only: change it through the engine.
     public private(set) var queueState = PlaybackQueue()
@@ -73,6 +74,7 @@ public final class PlayerEngine {
     /// Set by `restore`: until the user plays or seeks, the audio layer's clock is not trusted, because `AVPlayer` may
     /// report 0 for a moment before it has applied the restored position, which would wipe it.
     @ObservationIgnored private var keepsRestoredPosition = false
+    @ObservationIgnored private var consecutiveFailures = 0
 
     /// - Parameters:
     ///   - session: the platform audio session; nil where there is none (macOS) or in tests that do not need it.
@@ -93,6 +95,7 @@ public final class PlayerEngine {
     /// Does nothing for an empty list. Repeat mode is kept.
     public func play(_ tracks: [Track], startingAt index: Int? = nil, shuffled: Bool = false) {
         guard !tracks.isEmpty else { return }
+        consecutiveFailures = 0
         queueState.replace(with: tracks, startAt: index, shuffled: shuffled)
         load(from: queueState.currentIndex ?? 0, autoplay: true, forceReclaim: true)
     }
@@ -100,6 +103,7 @@ public final class PlayerEngine {
     public func play() {
         guard currentTrack != nil else { return }
         let wasPlaying = isPlaying
+        consecutiveFailures = 0
         resumeAfterInterruption = false
         keepsRestoredPosition = false
         endedNaturallyAtLastTrack = false
@@ -172,11 +176,13 @@ public final class PlayerEngine {
     /// Skips forward. At the end of the queue it wraps with repeat all and otherwise does nothing.
     public func next() {
         guard let next = queueState.indexAfterCurrent(automatic: false) else { return }
+        consecutiveFailures = 0
         load(from: next, autoplay: true)
     }
 
     public func previous() {
         guard currentIndex != nil else { return }
+        consecutiveFailures = 0
         if elapsed > Self.restartThreshold {
             Task { await seek(to: 0) }
         } else if let previous = queueState.indexBeforeCurrent {
@@ -191,6 +197,7 @@ public final class PlayerEngine {
         backend.stop()
         backend.normalizationGain = 1
         session?.deactivate()
+        consecutiveFailures = 0
         resumeAfterInterruption = false
         playSessionID = nil
         queueState.clear()
@@ -280,6 +287,7 @@ public final class PlayerEngine {
     /// Starts the entry at `index` (tapping a row in the queue).
     public func jump(to index: Int) {
         guard queueState.items.indices.contains(index) else { return }
+        consecutiveFailures = 0
         load(from: index, autoplay: true)
     }
 
@@ -401,13 +409,17 @@ public final class PlayerEngine {
 
         case .activityChanged(let activity):
             switch activity {
-            case .playing: isBuffering = false
+            case .playing:
+                isBuffering = false
             case .buffering: isBuffering = true
             case .paused: isBuffering = false
             }
 
         case .timeChanged(let seconds, let reportedDuration):
-            if !keepsRestoredPosition { elapsed = seconds }
+            if !keepsRestoredPosition {
+                elapsed = seconds
+                if seconds > 0.5 { consecutiveFailures = 0 }
+            }
             if let reportedDuration, reportedDuration.isFinite, reportedDuration > 0 { duration = reportedDuration }
 
         case .itemFailed(let reason):
@@ -415,13 +427,12 @@ public final class PlayerEngine {
             lastFailure = error; failureRevision += 1
             endedNaturallyAtLastTrack = false
             guard isPlaying else {
-                // Nothing was playing (a restored or paused track): never start something by itself. Keep the queue;
-                // the next play() reloads the track.
                 needsReload = true
                 playSessionID = nil
                 return
             }
-            if let next = nextIndexAfterFailure {
+            consecutiveFailures += 1
+            if consecutiveFailures < Self.maxConsecutiveFailures, let next = nextIndexAfterFailure {
                 load(from: next, autoplay: true)
             } else {
                 isPlaying = false
