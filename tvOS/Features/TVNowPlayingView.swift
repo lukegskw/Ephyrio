@@ -17,8 +17,9 @@ struct TVNowPlayingView: View {
     @State private var showsLyrics = false
     @State private var showsSleepTimer = false
     @State private var showsAmbient = false
+    @State private var showsEqualizer = false
     @FocusState private var focus: Control?
-    private enum Control: Hashable { case play, timeline, queue, lyrics, ambient, favorite, sleepTimer }
+    private enum Control: Hashable { case play, timeline, queue, lyrics, ambient, favorite, sleepTimer, equalizer }
     private var player: PlayerEngine { context.player }
 
     var body: some View {
@@ -34,8 +35,11 @@ struct TVNowPlayingView: View {
                                 Text(track.title).font(.largeTitle.bold()).lineLimit(2).accessibilityIdentifier("tv.player.title")
                                 Text(track.artistName).font(.title2).foregroundStyle(Theme.muted).lineLimit(1)
                                 Text(track.album?.name ?? " ").foregroundStyle(Theme.muted).lineLimit(1).opacity(track.album == nil ? 0 : 1).accessibilityHidden(track.album == nil)
+                                if let info = player.streamInfo {
+                                    StreamQualityBadge(info: info, interactive: false)
+                                }
                             }
-                            .frame(height: 184, alignment: .topLeading)
+                            .frame(minHeight: 224, alignment: .topLeading)
                             HStack(spacing: 24) {
                                 transport(L10n.text("Shuffle"), symbol: "shuffle", active: player.isShuffled) { player.setShuffle(!player.isShuffled) }
                                 transport(L10n.text("Previous"), symbol: "backward.fill") { player.previous() }
@@ -126,6 +130,15 @@ struct TVNowPlayingView: View {
                                     .focused($focus, equals: .sleepTimer)
                                     .accessibilityValue(context.sleepTimer.isActive ? L10n.text("On") : L10n.text("Off"))
                                     .accessibilityIdentifier("tv.player.sleepTimer")
+                                    Button(L10n.text("Equalizer"), systemImage: "slider.vertical.3") {
+                                        showsEqualizer = true
+                                    }
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .buttonStyle(EphyrioFocusButtonStyle(emphasis: .standard, isActive: context.streaming.equalizer.isEnabled, activeForeground: Theme.accent))
+                                    .focused($focus, equals: .equalizer)
+                                    .accessibilityValue(context.streaming.equalizer.isEnabled ? L10n.text("On") : L10n.text("Off"))
+                                    .accessibilityIdentifier("tv.player.equalizer")
                                 }
                             }
                             ZStack(alignment: .leading) {
@@ -154,6 +167,9 @@ struct TVNowPlayingView: View {
         .sheet(isPresented: $showsLyrics) { TVLyricsView(player: player, lyrics: context.lyrics) }
         .sheet(isPresented: $showsSleepTimer) {
             TVSleepTimerSheet(sleepTimer: context.sleepTimer) { showsSleepTimer = false }
+        }
+        .sheet(isPresented: $showsEqualizer) {
+            TVEqualizerView(streaming: context.streaming) { showsEqualizer = false }
         }
         .fullScreenCover(isPresented: $showsAmbient) {
             TVAmbientView(context: context)

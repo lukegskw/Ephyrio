@@ -121,6 +121,8 @@ private struct TVSettingsView: View {
     @State private var confirmsClear = false
     @State private var showsQuality = false
     @State private var showsReplayGain = false
+    @State private var showsCrossfade = false
+    @State private var showsEqualizer = false
     @State private var showsMusicLibrary = false
     @State private var showsAddAccount = false
     @State private var status = ""
@@ -265,6 +267,33 @@ private struct TVSettingsView: View {
                     Text(L10n.text("Balances loudness across songs using ReplayGain tags from your server."))
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
+                    Button {
+                        showsCrossfade = true
+                    } label: {
+                        HStack(spacing: 16) {
+                            Text(L10n.text("Crossfade"))
+                            Spacer(minLength: 16)
+                            Text(CrossfadeCopy.label(for: context.streaming.crossfadeSeconds)).opacity(0.85)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.7)
+                        }
+                    }
+                    .jellyRowButton()
+                    .accessibilityIdentifier("tv.settings.crossfade")
+                    Text(L10n.text("Smoothly blends the end of one song into the start of the next."))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
+                    Button {
+                        showsEqualizer = true
+                    } label: {
+                        HStack(spacing: 16) {
+                            Text(L10n.text("Equalizer"))
+                            Spacer(minLength: 16)
+                            Text(EqualizerCopy.summary(for: context.streaming.equalizer)).opacity(0.85)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).opacity(0.7)
+                        }
+                    }
+                    .jellyRowButton()
+                    .accessibilityIdentifier("tv.settings.equalizer")
                 }
 
                 if let sync = context.librarySync, let synchronize = context.synchronize {
@@ -330,6 +359,12 @@ private struct TVSettingsView: View {
         }
         .sheet(isPresented: $showsReplayGain) {
             TVReplayGainSheet(streaming: context.streaming) { showsReplayGain = false }
+        }
+        .sheet(isPresented: $showsCrossfade) {
+            TVCrossfadeSheet(streaming: context.streaming) { showsCrossfade = false }
+        }
+        .sheet(isPresented: $showsEqualizer) {
+            TVEqualizerView(streaming: context.streaming) { showsEqualizer = false }
         }
         .sheet(isPresented: $showsMusicLibrary) {
             if let libraryFilter = context.libraryFilter {
@@ -451,6 +486,50 @@ private struct TVReplayGainSheet: View {
                         }
                         .jellyRowButton(isActive: selected)
                         .accessibilityIdentifier("tv.settings.replayGain.\(mode.rawValue)")
+                    }
+                }
+                .padding(.horizontal, 70)
+                .padding(.vertical, 16)
+            }
+            Button(L10n.text("Done"), action: close)
+                .jellySecondaryButton()
+        }
+        .padding(48)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ephyrioTheme()
+        .onExitCommand(perform: close)
+    }
+}
+
+private struct TVCrossfadeSheet: View {
+    let streaming: StreamingSettingsModel
+    let close: () -> Void
+
+    var body: some View {
+        let current = streaming.crossfadeSeconds
+        VStack(spacing: 28) {
+            Text(L10n.text("Crossfade")).font(.title2.bold())
+            Text(L10n.text("Smoothly blends the end of one song into the start of the next."))
+                .font(.footnote)
+                .foregroundStyle(Theme.muted)
+            ScrollView {
+                VStack(spacing: 14) {
+                    ForEach(CrossfadeSettings.presets, id: \.self) { seconds in
+                        let selected = current == seconds
+                        Button {
+                            streaming.setCrossfadeSeconds(seconds)
+                            close()
+                        } label: {
+                            HStack {
+                                Text(CrossfadeCopy.label(for: seconds))
+                                Spacer()
+                                if selected {
+                                    Image(systemName: "checkmark").fontWeight(.bold)
+                                }
+                            }
+                        }
+                        .jellyRowButton(isActive: selected)
+                        .accessibilityIdentifier("tv.settings.crossfade.\(seconds)")
                     }
                 }
                 .padding(.horizontal, 70)

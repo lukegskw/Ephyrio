@@ -124,6 +124,7 @@ struct MacExpandedNowPlaying: View {
     let showQueue: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var showsLyrics = false
+    @State private var showsEqualizer = false
     private var player: PlayerEngine { workspace.player }
     var body: some View {
         VStack(spacing: 20) {
@@ -131,6 +132,18 @@ struct MacExpandedNowPlaying: View {
                 Text(L10n.text("Now Playing")).font(.title2.bold())
                 Spacer()
                 MacSleepTimerMenu(sleepTimer: workspace.context.sleepTimer, identifier: "mac.nowPlaying.sleepTimer")
+                if let streaming = workspace.context.streaming {
+                    Button { showsEqualizer.toggle() } label: {
+                        Image(systemName: "slider.vertical.3")
+                            .foregroundStyle(streaming.equalizer.isEnabled ? Theme.accent : Theme.text)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(L10n.text("Equalizer"))
+                    .accessibilityLabel(L10n.text("Equalizer"))
+                    .accessibilityValue(EqualizerCopy.summary(for: streaming.equalizer))
+                    .accessibilityIdentifier("mac.nowPlaying.equalizer")
+                    .popover(isPresented: $showsEqualizer) { MacEqualizerView(streaming: streaming) }
+                }
                 Button {
                     showsLyrics.toggle()
                 } label: {
@@ -173,6 +186,9 @@ struct MacExpandedNowPlaying: View {
                 Text(player.currentTrack?.title ?? L10n.text("Nothing playing")).font(.title.bold()).lineLimit(2).multilineTextAlignment(.center)
                 Text(player.currentTrack?.artistName ?? L10n.text("Choose music from your library")).foregroundStyle(Theme.muted).lineLimit(2)
                 if let album = player.currentTrack?.album { Text(album.name).font(.callout).foregroundStyle(Theme.muted) }
+                if let info = player.streamInfo {
+                    StreamQualityBadge(info: info)
+                }
                 if let track = player.currentTrack {
                     Button(player.currentTrack?.isFavorite == true ? L10n.text("Unfavorite") : L10n.text("Favorite"), systemImage: "heart") {
                         workspace.toggleFavorite(.track(track))

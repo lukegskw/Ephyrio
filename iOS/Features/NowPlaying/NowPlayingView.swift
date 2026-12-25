@@ -10,6 +10,7 @@ struct NowPlayingView: View {
     let chromecast: ChromecastService
     var isOnline: Bool = true
     var remoteSessions: RemoteSessionController? = nil
+    var streaming: StreamingSettingsModel? = nil
     let close: () -> Void
 
     private enum Panel: Equatable { case artwork, queue, lyrics }
@@ -21,6 +22,7 @@ struct NowPlayingView: View {
     @Environment(\.artworkStore) private var store
     @State private var wash: Color?
     @State private var showsDevices = false
+    @State private var showsEqualizer = false
     @State private var panel: Panel = {
         #if DEBUG
         if StoreCaptureMode.isActive {
@@ -90,6 +92,12 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showsDevices) {
             DevicesSheetView(chromecast: chromecast, player: player, isOnline: isOnline, remoteSessions: remoteSessions) { showsDevices = false }
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
+        }
+        .sheet(isPresented: $showsEqualizer) {
+            if let streaming {
+                EqualizerSheetView(streaming: streaming) { showsEqualizer = false }
+                    .ephyrioTheme()
+            }
         }
         // No identifier on this container: it would replace the identifiers of everything inside it.
     }
@@ -173,6 +181,10 @@ struct NowPlayingView: View {
                             .accessibilityIdentifier("nowPlaying.title")
                         Text(track.artistName).font(.body).foregroundStyle(Theme.muted).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             .accessibilityIdentifier("nowPlaying.artist")
+                        if let info = player.streamInfo {
+                            StreamQualityBadge(info: info)
+                                .padding(.top, 2)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Button { actions.setFavorite(track.id, !track.isFavorite) } label: {
@@ -238,6 +250,19 @@ struct NowPlayingView: View {
             .accessibilityLabel(L10n.text("Devices"))
             .accessibilityValue(chromecast.connectedDevice?.name ?? L10n.text("This device"))
             .accessibilityIdentifier("nowPlaying.devices")
+            if let streaming {
+                Spacer()
+                Button { showsEqualizer = true } label: {
+                    Image(systemName: "slider.vertical.3")
+                        .font(.title3)
+                        .foregroundStyle(streaming.equalizer.isEnabled ? Theme.accent : Theme.text)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(L10n.text("Equalizer"))
+                .accessibilityValue(EqualizerCopy.summary(for: streaming.equalizer))
+                .accessibilityIdentifier("nowPlaying.equalizer")
+            }
             Spacer()
             Menu {
                 ForEach(SleepTimerPreset.allCases) { preset in

@@ -79,6 +79,7 @@ struct MacSettingsView: View {
     @State private var confirmsSignOut = false
     @State private var confirmsClear = false
     @State private var showsAddAccount = false
+    @State private var showsEqualizer = false
     @State private var busy = false
     @State private var bytes = 0
     @State private var status: String?
@@ -171,6 +172,24 @@ struct MacSettingsView: View {
                 .accessibilityIdentifier("mac.settings.replayGain")
                 Text(L10n.text("Balances loudness across songs using ReplayGain tags from your server."))
                     .font(.caption).foregroundStyle(.secondary)
+                Picker(L10n.text("Crossfade"), selection: Binding(
+                    get: { streaming.crossfadeSeconds },
+                    set: { streaming.setCrossfadeSeconds($0) })) {
+                    ForEach(CrossfadeSettings.presets, id: \.self) { seconds in
+                        Text(CrossfadeCopy.label(for: seconds)).tag(seconds)
+                    }
+                }
+                .accessibilityIdentifier("mac.settings.crossfade")
+                Text(L10n.text("Smoothly blends the end of one song into the start of the next."))
+                    .font(.caption).foregroundStyle(.secondary)
+                LabeledContent(L10n.text("Equalizer")) {
+                    HStack(spacing: 10) {
+                        Text(EqualizerCopy.summary(for: streaming.equalizer))
+                            .foregroundStyle(.secondary)
+                        Button(L10n.text("Configure…")) { showsEqualizer = true }
+                            .accessibilityIdentifier("mac.settings.equalizer")
+                    }
+                }
             }
             if let sync = librarySync, let synchronize {
                 Section(L10n.text("Library sync")) {
@@ -216,6 +235,10 @@ struct MacSettingsView: View {
         .formStyle(.grouped).frame(width: 540, height: 620).disabled(busy)
         .onAppear { bytes = cacheBytes() }
         .task { if libraryFilter != nil { await loadLibraries?() } }
+        .sheet(isPresented: $showsEqualizer) {
+            MacEqualizerView(streaming: streaming) { showsEqualizer = false }
+                .ephyrioTheme()
+        }
         .sheet(isPresented: $showsAddAccount) {
             if let auth {
                 NavigationStack {

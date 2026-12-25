@@ -53,6 +53,7 @@ struct SettingsView: View {
     @State private var confirmsClear = false
     @State private var confirmsSignOut = false
     @State private var showsAddAccount = false
+    @State private var showsEqualizer = false
     @State private var siriStatus = INPreferences.siriAuthorizationStatus()
     @Environment(\.openURL) private var openURL
     @State private var cacheByteCount = 0
@@ -176,6 +177,44 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.ink2)
 
+                Section {
+                    menuRow(L10n.text("Crossfade"), value: CrossfadeCopy.label(for: context.streaming.crossfadeSeconds), selection: Binding(
+                        get: { context.streaming.crossfadeSeconds },
+                        set: { context.streaming.setCrossfadeSeconds($0) }), id: "settings.crossfade") {
+                        ForEach(CrossfadeSettings.presets, id: \.self) { seconds in
+                            Text(CrossfadeCopy.label(for: seconds)).tag(seconds)
+                        }
+                    }
+                } footer: {
+                    Text(L10n.text("Smoothly blends the end of one song into the start of the next."))
+                }
+                .listRowBackground(Theme.ink2)
+
+                Section {
+                    Button {
+                        showsEqualizer = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text(L10n.text("Equalizer"))
+                                .foregroundStyle(Theme.text)
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text(EqualizerCopy.summary(for: context.streaming.equalizer))
+                                .foregroundStyle(Theme.accent)
+                                .lineLimit(1)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L10n.text("Equalizer"))
+                    .accessibilityValue(EqualizerCopy.summary(for: context.streaming.equalizer))
+                    .accessibilityIdentifier("settings.equalizer")
+                }
+                .listRowBackground(Theme.ink2)
+
                 if let sync = context.librarySync, let synchronize = context.synchronize {
                     Section(L10n.text("Library sync")) {
                         if let date = sync.lastSynced { Text(L10n.text("Last synced \(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLanguageSettings.shared.locale)))")).font(.footnote) }
@@ -272,6 +311,10 @@ struct SettingsView: View {
             }
         }
         .onAppear { cacheByteCount = context.cacheBytes() }
+        .sheet(isPresented: $showsEqualizer) {
+            EqualizerSheetView(streaming: context.streaming) { showsEqualizer = false }
+                .ephyrioTheme()
+        }
         .sheet(isPresented: $showsAddAccount) {
             if let auth = context.auth {
                 NavigationStack {

@@ -7,6 +7,7 @@ struct MacPlayerBar: View {
     @Binding var showsLyrics: Bool
     var workspace: MacWorkspace? = nil
     let expand: (() -> Void)?
+    @State private var showsEqualizer = false
 
     var body: some View {
         HStack(spacing: 24) {
@@ -24,8 +25,13 @@ struct MacPlayerBar: View {
                     Text(player.currentTrack?.artistName ?? L10n.text("Choose music to start listening"))
                         .font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
                     if player.currentTrack != nil {
-                        Text(player.isBuffering ? L10n.text("Buffering…") : player.isPlaying ? L10n.text("Playing") : L10n.text("Paused"))
-                            .font(.caption2).foregroundStyle(Theme.muted).accessibilityIdentifier("mac.player.state")
+                        HStack(spacing: 6) {
+                            Text(player.isBuffering ? L10n.text("Buffering…") : player.isPlaying ? L10n.text("Playing") : L10n.text("Paused"))
+                                .font(.caption2).foregroundStyle(Theme.muted).accessibilityIdentifier("mac.player.state")
+                            if let info = player.streamInfo {
+                                StreamQualityBadge(info: info, compact: true)
+                            }
+                        }
                     }
                 }
                 .help(player.currentTrack.map { L10n.text("\($0.title) — \($0.artistName)") } ?? L10n.text("Nothing playing"))
@@ -60,6 +66,18 @@ struct MacPlayerBar: View {
                     .accessibilityLabel(L10n.text("Volume"))
                     .accessibilityValue(L10n.text("\(Int(player.volume * 100)) percent"))
                     .accessibilityIdentifier("mac.player.volume")
+                if let streaming = workspace?.context.streaming {
+                    Button { showsEqualizer.toggle() } label: {
+                        Image(systemName: "slider.vertical.3")
+                            .foregroundStyle(streaming.equalizer.isEnabled ? Theme.accent : Theme.text)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(L10n.text("Equalizer"))
+                    .accessibilityLabel(L10n.text("Equalizer"))
+                    .accessibilityValue(EqualizerCopy.summary(for: streaming.equalizer))
+                    .accessibilityIdentifier("mac.player.equalizer")
+                    .popover(isPresented: $showsEqualizer) { MacEqualizerView(streaming: streaming) }
+                }
                 if let sleepTimer = workspace?.context.sleepTimer {
                     MacSleepTimerMenu(sleepTimer: sleepTimer, identifier: "mac.player.sleepTimer")
                 }
@@ -80,7 +98,7 @@ struct MacPlayerBar: View {
                     .accessibilityValue(showsQueue ? L10n.text("Shown") : L10n.text("Hidden"))
                     .accessibilityIdentifier("mac.player.queue")
                     .dropDestination(for: MacMusicTransfer.self) { values, _ in workspace?.dropIntoQueue(values, before: nil) ?? false }
-            }.frame(width: 232)
+            }.frame(width: 268)
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
         .frame(height: 112)

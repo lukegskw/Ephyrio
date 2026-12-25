@@ -84,7 +84,7 @@ struct AppShell: View {
             let open = itemActions.open
             actions.open = { destination in showsNowPlaying = false; open(destination) }
             actions.addToPlaylist = { coverPlaylistSource = $0 }
-            return NowPlayingView(player: player, sleepTimer: sleepTimer, lyrics: lyrics, chromecast: chromecast, isOnline: isOnline, remoteSessions: remoteSessions) { showsNowPlaying = false }
+            return NowPlayingView(player: player, sleepTimer: sleepTimer, lyrics: lyrics, chromecast: chromecast, isOnline: isOnline, remoteSessions: remoteSessions, streaming: settings.streaming) { showsNowPlaying = false }
                 .environment(\.dynamicTypeSize, textSize)
                 .environment(\.itemActions, actions)
                 .environment(\.downloadManager, downloads)
