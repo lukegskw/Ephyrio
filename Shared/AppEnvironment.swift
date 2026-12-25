@@ -618,10 +618,11 @@ final class AppEnvironment {
             streamInfoProvider: { track, local in
                 let quality = streaming.quality(for: network.kind)
                 #if os(iOS)
-                let transcodeCodec = chromecast.isConnected ? "MP3" : "AAC"
+                let isCasting = chromecast.isConnected
                 #else
-                let transcodeCodec = "AAC"
+                let isCasting = false
                 #endif
+                let transcodeCodec = (isCasting || streaming.equalizer.isEnabled) ? "MP3" : "AAC"
                 return StreamInfo.baseline(track: track, localURL: local, quality: quality, transcodeCodec: transcodeCodec)
             }
         ) { track in
@@ -633,11 +634,15 @@ final class AppEnvironment {
                 return builder.castURL(forTrack: track.id, quality: quality)
             }
             #endif
-            return builder.url(forTrack: track.id, quality: quality)
+            return builder.url(forTrack: track.id, quality: quality, preferProgressiveTranscode: streaming.equalizer.isEnabled)
         }
         player = engine
         engine.setReplayGainMode(streaming.replayGain)
         streaming.onReplayGainChanged = { [engine] mode in engine.setReplayGainMode(mode) }
+        engine.setCrossfadeDuration(TimeInterval(streaming.crossfadeSeconds))
+        engine.setEqualizerSettings(streaming.equalizer)
+        streaming.onCrossfadeChanged = { [engine] seconds in engine.setCrossfadeDuration(TimeInterval(seconds)) }
+        streaming.onEqualizerChanged = { [engine] eq in engine.setEqualizerSettings(eq) }
         sleepTimer = SleepTimer(engine: engine)
 
         nowPlaying = NowPlayingService(

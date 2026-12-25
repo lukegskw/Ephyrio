@@ -31,13 +31,16 @@ public struct StreamURLBuilder: Sendable {
     }
 
     /// `nil` only if `trackID` is empty or the server URL cannot be turned into a request URL.
-    public func url(forTrack trackID: String, quality: StreamQuality = .original) -> URL? {
+    /// `preferProgressiveTranscode` swaps the HLS/TS/AAC fallback for progressive MP3 over HTTP, which `AVFoundation`
+    /// can attach a `MTAudioProcessingTap` to (used when the equalizer is on).
+    public func url(forTrack trackID: String, quality: StreamQuality = .original,
+                    preferProgressiveTranscode: Bool = false) -> URL? {
         buildUniversalURL(
             trackID: trackID,
             containers: Self.directPlayContainers,
-            transcodingContainer: "ts",
-            transcodingProtocol: "hls",
-            audioCodec: "aac",
+            transcodingContainer: preferProgressiveTranscode ? "mp3" : "ts",
+            transcodingProtocol: preferProgressiveTranscode ? "http" : "hls",
+            audioCodec: preferProgressiveTranscode ? "mp3" : "aac",
             quality: quality
         )
     }

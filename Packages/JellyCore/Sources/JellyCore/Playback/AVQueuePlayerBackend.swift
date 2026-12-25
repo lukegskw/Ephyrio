@@ -21,6 +21,18 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             applyVolume()
         }
     }
+    public var nextNormalizationGain: Float {
+        get { nextGainScale }
+        set { nextGainScale = min(max(newValue, 0), 1) }
+    }
+    public var crossfadeDuration: TimeInterval {
+        get { crossfadeSeconds }
+        set { setCrossfadeDuration(newValue) }
+    }
+    public var equalizerSettings: EqualizerSettings {
+        get { eqSettings }
+        set { setEqualizerSettings(newValue) }
+    }
 
     private var player = AVQueuePlayer()
     private var currentItem: AVPlayerItem?
@@ -34,6 +46,21 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     private var metricsTask: Task<Void, Never>?
     private var lastReportedMetrics: StreamMetrics?
     private nonisolated(unsafe) var accessLogObserver: NSObjectProtocol?
+
+    // Dual-deck crossfade.
+    private var nextGainScale: Float = 1
+    private var crossfadeSeconds: TimeInterval = 0
+    private var standbyPlayer: AVQueuePlayer?
+    private var standbyItem: AVPlayerItem?
+    private var standbyItemObservation: NSKeyValueObservation?
+    private var fadingOutPlayer: AVQueuePlayer?
+    private var crossfadeTask: Task<Void, Never>?
+    private var isCrossfading = false
+
+    // Real-time equalizer.
+    private let equalizerTapState = EqualizerTapState()
+    private var eqSettings = EqualizerSettings()
+    private var eqAttachTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
 
     public init() {
         accessLogObserver = NotificationCenter.default.addObserver(
@@ -53,6 +80,8 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     }
 
     public func load(current: URL, next: URL?, autoplay: Bool) {
+        cancelCrossfade()
+        cancelEQAttachTasks()
         if player.status == .failed {
             rebuildPlayer()
         }
@@ -62,6 +91,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         resetMetrics()
         nextItem = nil
         pendingNextURL = next
+        clearStandby()
 
         player.automaticallyWaitsToMinimizeStalling = !current.isFileURL
 
@@ -80,6 +110,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             itemObservations[ObjectIdentifier(nextItem)] = nil
             self.nextItem = nil
         }
+        if crossfadeSeconds > 0 {
+            clearStandby()
+        }
         materializeNextIfReady()
     }
 
@@ -94,10 +127,12 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     public func pause() {
         intendedPlaying = false
+        cancelCrossfade()
         player.pause()
     }
 
     public func seek(to seconds: TimeInterval) async {
+        cancelCrossfade()
         let currentTimescale = currentItem?.currentTime().timescale ?? 0
         let timescale: CMTimeScale = currentTimescale > 0 ? currentTimescale : 600
         await player.seek(
@@ -109,6 +144,8 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     public func stop() {
         intendedPlaying = false
+        cancelCrossfade()
+        cancelEQAttachTasks()
         player.pause()
         player.removeAllItems()
         itemObservations.removeAll()
@@ -117,11 +154,16 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         currentItem = nil
         nextItem = nil
         pendingNextURL = nil
+        clearStandby()
     }
 
-    private func attachPlayer(_ target: AVQueuePlayer) {
-        target.automaticallyWaitsToMinimizeStalling = true
-        target.volume = max(0, min(1, userVolume * gainScale))
+    private func attachPlayer(_ target: AVQueuePlayer, preserveStallingPolicy: Bool = false) {
+        if !preserveStallingPolicy {
+            target.automaticallyWaitsToMinimizeStalling = true
+        }
+        if !isCrossfading {
+            target.volume = max(0, min(1, userVolume * gainScale))
+        }
 
         observations.append(target.observe(\.currentItem) { @Sendable [weak self] _, _ in
             Task { @MainActor in self?.currentItemChanged() }
@@ -140,6 +182,8 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     }
 
     private func rebuildPlayer() {
+        cancelCrossfade()
+        cancelEQAttachTasks()
         if let timeObserver {
             player.removeTimeObserver(timeObserver)
             self.timeObserver = nil
@@ -153,6 +197,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         currentItem = nil
         nextItem = nil
         pendingNextURL = nil
+        clearStandby()
 
         let fresh = AVQueuePlayer()
         player = fresh
@@ -160,16 +205,66 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     }
 
     private func applyVolume() {
+        guard !isCrossfading else { return }
         player.volume = max(0, min(1, userVolume * gainScale))
     }
 
     private func materializeNextIfReady() {
-        guard nextItem == nil, let url = pendingNextURL, let currentItem else { return }
+        guard let url = pendingNextURL, let currentItem else { return }
         guard currentItem.status == .readyToPlay && intendedPlaying else { return }
 
+        if crossfadeSeconds > 0 {
+            guard standbyItem == nil else { return }
+            materializeStandby(url: url)
+        } else {
+            guard nextItem == nil else { return }
+            let item = makeItem(url)
+            nextItem = item
+            player.insert(item, after: currentItem)
+        }
+    }
+
+    private func materializeStandby(url: URL) {
+        let standby: AVQueuePlayer
+        if let existing = standbyPlayer {
+            standby = existing
+            standby.removeAllItems()
+        } else {
+            standby = AVQueuePlayer()
+            standbyPlayer = standby
+        }
+        standby.automaticallyWaitsToMinimizeStalling = !url.isFileURL
+        standby.volume = 0
+        standby.pause()
+
         let item = makeItem(url)
-        nextItem = item
-        player.insert(item, after: currentItem)
+        standbyItem = item
+        standby.insert(item, after: nil)
+
+        standbyItemObservation?.invalidate()
+        standbyItemObservation = item.observe(\.status) { @Sendable [weak self] observed, _ in
+            let status = observed.status
+            Task { @MainActor in self?.standbyItemStatusChanged(status) }
+        }
+    }
+
+    private func clearStandby() {
+        standbyItemObservation?.invalidate()
+        standbyItemObservation = nil
+        if let standbyItem {
+            itemObservations[ObjectIdentifier(standbyItem)] = nil
+        }
+        standbyPlayer?.pause()
+        standbyPlayer?.removeAllItems()
+        standbyPlayer = nil
+        standbyItem = nil
+    }
+
+    private func standbyItemStatusChanged(_ status: AVPlayerItem.Status) {
+        guard crossfadeSeconds > 0 else { return }
+        if status == .failed {
+            clearStandby()
+        }
     }
 
     private func makeItem(_ url: URL) -> AVPlayerItem {
@@ -183,6 +278,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         if !url.isFileURL {
             item.preferredForwardBufferDuration = 2
             item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
+        }
+        if eqSettings.isEnabled {
+            attachEqualizerIfNeeded(to: item)
         }
         itemObservations[ObjectIdentifier(item)] = item.observe(\.status) { @Sendable [weak self] observed, _ in
             let id = ObjectIdentifier(observed)
@@ -211,6 +309,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         case .readyToPlay:
             materializeNextIfReady()
             inspectCurrentItemMetrics()
+            attachEqualizerIfNeeded(to: currentItem)
         default:
             break
         }
@@ -278,7 +377,142 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         if let itemDuration = currentItem?.duration, itemDuration.isNumeric, itemDuration.seconds > 0 {
             duration = itemDuration.seconds
         }
-        onEvent?(.timeChanged(elapsed: max(time.seconds, 0), duration: duration))
+        let elapsed = max(time.seconds, 0)
+        onEvent?(.timeChanged(elapsed: elapsed, duration: duration))
+        maybeStartCrossfade(elapsed: elapsed, duration: duration)
+    }
+
+    // MARK: Crossfade
+
+    private func setCrossfadeDuration(_ duration: TimeInterval) {
+        let clamped = min(max(duration, 0), Double(CrossfadeSettings.maxSeconds))
+        let wasCrossfading = crossfadeSeconds > 0
+        crossfadeSeconds = clamped
+        let nowCrossfading = crossfadeSeconds > 0
+
+        guard wasCrossfading != nowCrossfading else { return }
+        cancelCrossfade()
+        if let nextItem {
+            player.remove(nextItem)
+            self.nextItem = nil
+            itemObservations[ObjectIdentifier(nextItem)] = nil
+        }
+        clearStandby()
+        materializeNextIfReady()
+    }
+
+    private func maybeStartCrossfade(elapsed: TimeInterval, duration: TimeInterval?) {
+        guard crossfadeSeconds > 0, intendedPlaying, crossfadeTask == nil,
+              let duration, duration.isFinite,
+              let effectiveFade = CrossfadeSettings.effectiveDuration(requested: crossfadeSeconds, trackDuration: duration),
+              let standbyItem, standbyItem.status == .readyToPlay,
+              standbyPlayer != nil else { return }
+        guard duration - elapsed <= effectiveFade, elapsed > 0.5 else { return }
+        beginCrossfade(duration: effectiveFade)
+    }
+
+    private func beginCrossfade(duration effectiveFade: TimeInterval) {
+        guard let standbyPlayer, let standbyItem, crossfadeTask == nil else { return }
+
+        let outgoing = player
+        let outgoingGain = gainScale
+
+        detachPlayerObservers()
+
+        fadingOutPlayer = outgoing
+        player = standbyPlayer
+        self.standbyPlayer = nil
+        currentItem = standbyItem
+        self.standbyItem = nil
+        standbyItemObservation?.invalidate()
+        standbyItemObservation = nil
+        pendingNextURL = nil
+
+        isCrossfading = true
+        gainScale = nextGainScale
+        attachPlayer(player, preserveStallingPolicy: true)
+        player.volume = 0
+        player.play()
+
+        resetMetrics()
+        onEvent?(.advancedToNext)
+        inspectCurrentItemMetrics()
+
+        crossfadeTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.runCrossfade(outgoing: outgoing, outgoingGain: outgoingGain, duration: effectiveFade)
+        }
+    }
+
+    private func runCrossfade(outgoing: AVQueuePlayer, outgoingGain: Float, duration: TimeInterval) async {
+        let start = ContinuousClock.now
+        while !Task.isCancelled {
+            let t = min(max((ContinuousClock.now - start) / .seconds(duration), 0), 1)
+            let gains = CrossfadeSettings.equalPowerGains(progress: t)
+            outgoing.volume = max(0, min(1, userVolume * outgoingGain * gains.outgoing))
+            player.volume = max(0, min(1, userVolume * gainScale * gains.incoming))
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        guard !Task.isCancelled else { return }
+        outgoing.pause()
+        outgoing.removeAllItems()
+        fadingOutPlayer = nil
+        crossfadeTask = nil
+        isCrossfading = false
+        applyVolume()
+        materializeNextIfReady()
+    }
+
+    private func cancelCrossfade() {
+        crossfadeTask?.cancel()
+        crossfadeTask = nil
+        isCrossfading = false
+        if let fadingOutPlayer {
+            fadingOutPlayer.pause()
+            fadingOutPlayer.removeAllItems()
+            self.fadingOutPlayer = nil
+        }
+        applyVolume()
+    }
+
+    private func detachPlayerObservers() {
+        if let timeObserver {
+            player.removeTimeObserver(timeObserver)
+            self.timeObserver = nil
+        }
+        observations.removeAll()
+    }
+
+    // MARK: Equalizer
+
+    private func setEqualizerSettings(_ newValue: EqualizerSettings) {
+        eqSettings = newValue
+        equalizerTapState.update(newValue)
+        if newValue.isEnabled {
+            if let currentItem { attachEqualizerIfNeeded(to: currentItem) }
+            if let nextItem { attachEqualizerIfNeeded(to: nextItem) }
+            if let standbyItem { attachEqualizerIfNeeded(to: standbyItem) }
+        }
+    }
+
+    private func attachEqualizerIfNeeded(to item: AVPlayerItem) {
+        guard eqSettings.isEnabled, item.audioMix == nil else { return }
+        let id = ObjectIdentifier(item)
+        eqAttachTasks[id]?.cancel()
+        eqAttachTasks[id] = Task { @MainActor [weak self, weak item] in
+            defer { self?.eqAttachTasks[id] = nil }
+            guard let self, let item, self.eqSettings.isEnabled, item.audioMix == nil else { return }
+            let tracks = (try? await item.asset.loadTracks(withMediaType: .audio)) ?? []
+            guard !Task.isCancelled, self.eqSettings.isEnabled, item.audioMix == nil,
+                  let audioTrack = tracks.first else { return }
+            item.audioMix = EqualizerAudioTap.makeAudioMix(for: audioTrack, state: self.equalizerTapState)
+        }
+    }
+
+    private func cancelEQAttachTasks() {
+        for task in eqAttachTasks.values { task.cancel() }
+        eqAttachTasks.removeAll()
     }
 
     // MARK: Stream metrics

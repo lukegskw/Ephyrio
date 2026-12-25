@@ -28,6 +28,12 @@ public protocol PlaybackBackend: AnyObject {
     /// App-local gain, independent of the device's system volume.
     var volume: Float { get set }
     var normalizationGain: Float { get set }
+    /// The normalization gain to apply when the preloaded next track becomes current.
+    var nextNormalizationGain: Float { get set }
+    /// Seconds of crossfade overlap, `0` for the gapless path.
+    var crossfadeDuration: TimeInterval { get set }
+    /// The real-time equalizer applied to the audio output.
+    var equalizerSettings: EqualizerSettings { get set }
 
     /// Replaces everything with `current`, plus an optional preloaded `next`.
     func load(current: URL, next: URL?, autoplay: Bool)
@@ -43,6 +49,18 @@ public protocol PlaybackBackend: AnyObject {
 public extension PlaybackBackend {
     var normalizationGain: Float {
         get { 1 }
+        set {}
+    }
+    var nextNormalizationGain: Float {
+        get { 1 }
+        set {}
+    }
+    var crossfadeDuration: TimeInterval {
+        get { 0 }
+        set {}
+    }
+    var equalizerSettings: EqualizerSettings {
+        get { EqualizerSettings() }
         set {}
     }
 }

@@ -37,19 +37,25 @@ public struct StreamingSettings: Codable, Sendable, Equatable {
     /// Quality used for new downloads. Existing downloaded files keep the extension they were saved with.
     public var downloadQuality: StreamQuality
     public var replayGain: ReplayGainMode
+    /// Seconds of overlap when one track hands off to the next; `0` keeps the gapless path.
+    public var crossfadeSeconds: Int
+    public var equalizer: EqualizerSettings
 
     /// Full quality on Wi-Fi, a data-friendly 192 kbps on cellular, with Autoplay enabled and downloads at original quality.
     public init(wifi: StreamQuality = .original, cellular: StreamQuality = .kbps192, autoplay: Bool = true,
-                downloadQuality: StreamQuality = .original, replayGain: ReplayGainMode = .off) {
+                downloadQuality: StreamQuality = .original, replayGain: ReplayGainMode = .off,
+                crossfadeSeconds: Int = 0, equalizer: EqualizerSettings = EqualizerSettings()) {
         self.wifi = wifi
         self.cellular = cellular
         self.autoplay = autoplay
         self.downloadQuality = downloadQuality
         self.replayGain = replayGain
+        self.crossfadeSeconds = CrossfadeSettings.clamped(crossfadeSeconds)
+        self.equalizer = equalizer
     }
 
     private enum CodingKeys: String, CodingKey {
-        case wifi, cellular, autoplay, downloadQuality, replayGain
+        case wifi, cellular, autoplay, downloadQuality, replayGain, crossfadeSeconds, equalizer
     }
 
     public init(from decoder: Decoder) throws {
@@ -59,6 +65,8 @@ public struct StreamingSettings: Codable, Sendable, Equatable {
         autoplay = try container.decodeIfPresent(Bool.self, forKey: .autoplay) ?? true
         downloadQuality = try container.decodeIfPresent(StreamQuality.self, forKey: .downloadQuality) ?? .original
         replayGain = try container.decodeIfPresent(ReplayGainMode.self, forKey: .replayGain) ?? .off
+        crossfadeSeconds = CrossfadeSettings.clamped(try container.decodeIfPresent(Int.self, forKey: .crossfadeSeconds) ?? 0)
+        equalizer = try container.decodeIfPresent(EqualizerSettings.self, forKey: .equalizer) ?? EqualizerSettings()
     }
 
     public func quality(for network: NetworkKind) -> StreamQuality {

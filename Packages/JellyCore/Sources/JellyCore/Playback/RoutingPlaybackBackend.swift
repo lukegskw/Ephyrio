@@ -19,6 +19,18 @@ public final class RoutingPlaybackBackend: PlaybackBackend {
         get { local.normalizationGain }
         set { local.normalizationGain = newValue }
     }
+    public var nextNormalizationGain: Float {
+        get { local.nextNormalizationGain }
+        set { local.nextNormalizationGain = newValue }
+    }
+    public var crossfadeDuration: TimeInterval {
+        get { local.crossfadeDuration }
+        set { local.crossfadeDuration = newValue }
+    }
+    public var equalizerSettings: EqualizerSettings {
+        get { local.equalizerSettings }
+        set { local.equalizerSettings = newValue }
+    }
 
     public init(local: any PlaybackBackend) {
         self.local = local

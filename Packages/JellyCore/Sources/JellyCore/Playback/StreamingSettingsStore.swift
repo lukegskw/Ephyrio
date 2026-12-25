@@ -45,6 +45,8 @@ public final class StreamingSettingsModel {
     public private(set) var settings: StreamingSettings
     @ObservationIgnored private let store: any StreamingSettingsStore
     @ObservationIgnored public var onReplayGainChanged: (@MainActor (ReplayGainMode) -> Void)?
+    @ObservationIgnored public var onCrossfadeChanged: (@MainActor (Int) -> Void)?
+    @ObservationIgnored public var onEqualizerChanged: (@MainActor (EqualizerSettings) -> Void)?
 
     public init(store: any StreamingSettingsStore) {
         self.store = store
@@ -54,6 +56,8 @@ public final class StreamingSettingsModel {
     public var autoplay: Bool { settings.autoplay }
     public var downloadQuality: StreamQuality { settings.downloadQuality }
     public var replayGain: ReplayGainMode { settings.replayGain }
+    public var crossfadeSeconds: Int { settings.crossfadeSeconds }
+    public var equalizer: EqualizerSettings { settings.equalizer }
 
     public func setQuality(_ quality: StreamQuality, for network: NetworkKind) {
         switch network {
@@ -77,6 +81,18 @@ public final class StreamingSettingsModel {
         settings.replayGain = mode
         store.save(settings)
         onReplayGainChanged?(mode)
+    }
+
+    public func setCrossfadeSeconds(_ seconds: Int) {
+        settings.crossfadeSeconds = CrossfadeSettings.clamped(seconds)
+        store.save(settings)
+        onCrossfadeChanged?(settings.crossfadeSeconds)
+    }
+
+    public func setEqualizer(_ equalizer: EqualizerSettings) {
+        settings.equalizer = equalizer
+        store.save(settings)
+        onEqualizerChanged?(equalizer)
     }
 
     public func quality(for network: NetworkKind) -> StreamQuality { settings.quality(for: network) }

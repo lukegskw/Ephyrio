@@ -65,6 +65,10 @@ public final class PlayerEngine {
     /// What the badge shows about the playing track (delivery, codec, bitrate, sample rate). Starts as a baseline
     /// estimate and is refined as the audio layer reports live measurements.
     public private(set) var streamInfo: StreamInfo?
+    /// Seconds of crossfade overlap between tracks; `0` is the gapless path.
+    public private(set) var crossfadeDuration: TimeInterval = 0
+    /// The real-time equalizer applied to the audio output.
+    public private(set) var equalizerSettings = EqualizerSettings()
 
     @ObservationIgnored private let backend: PlaybackBackend
     @ObservationIgnored private let session: AudioSessionController?
@@ -160,6 +164,30 @@ public final class PlayerEngine {
     public func setReplayGainMode(_ mode: ReplayGainMode) {
         replayGainMode = mode
         applyNormalizationGain()
+    }
+
+    public func setCrossfadeDuration(_ duration: TimeInterval) {
+        let clamped = min(max(duration, 0), Double(CrossfadeSettings.maxSeconds))
+        crossfadeDuration = clamped
+        backend.crossfadeDuration = clamped
+    }
+
+    public func setEqualizerSettings(_ settings: EqualizerSettings) {
+        let wasEnabled = equalizerSettings.isEnabled
+        equalizerSettings = settings
+        backend.equalizerSettings = settings
+
+        if !wasEnabled && settings.isEnabled, let currentIndex,
+           streamInfo?.delivery == .transcode, streamInfo?.codec != "MP3" {
+            let resumeAt = elapsed
+            let wasPlaying = isPlaying
+            load(from: currentIndex, autoplay: wasPlaying)
+            if resumeAt > 0.5 {
+                Task { await self.seek(to: resumeAt) }
+            }
+        } else if wasEnabled != settings.isEnabled {
+            refreshPreload()
+        }
     }
 
     nonisolated public static func linearGain(for track: Track?, mode: ReplayGainMode) -> Float {
@@ -377,6 +405,7 @@ public final class PlayerEngine {
 
     private func applyNormalizationGain() {
         backend.normalizationGain = Self.linearGain(for: currentTrack, mode: replayGainMode)
+        backend.nextNormalizationGain = Self.linearGain(for: nextPreloadTrack, mode: replayGainMode)
     }
 
     /// The downloaded file for `track`, when one exists on disk (a missing or empty file means "not downloaded").
@@ -394,14 +423,20 @@ public final class PlayerEngine {
 
     /// The URL of whatever plays after the current track ends on its own (honors shuffle order and repeat).
     private func preloadURL() -> URL? {
+        nextPreloadTrack.flatMap { audioURL($0) }
+    }
+
+    /// The track that follows the current one on its own (honors shuffle order and repeat).
+    private var nextPreloadTrack: Track? {
         guard let index = queueState.indexAfterCurrent(automatic: true) else { return nil }
-        return audioURL(queueState.items[index].track)
+        return queueState.items[index].track
     }
 
     /// Queue edits can change what follows the current track: tell the audio layer.
     private func refreshPreload() {
         guard currentTrack != nil, !needsReload else { return }
         backend.setNext(preloadURL())
+        backend.nextNormalizationGain = Self.linearGain(for: nextPreloadTrack, mode: replayGainMode)
     }
 
     /// Index to try after a failure: strictly forward and never wrapping, so a queue of broken tracks cannot loop.
