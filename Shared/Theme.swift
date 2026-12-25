@@ -122,20 +122,30 @@ struct TVInputField: View {
     @State private var isFocused = false
 
     var body: some View {
-        TVTextFieldRepresentable(
-            placeholder: placeholder,
-            text: $text,
-            isSecure: isSecure,
-            keyboardType: keyboardType,
-            textContentType: textContentType,
-            returnKeyType: returnKeyType,
-            accessibilityID: accessibilityIdentifier,
-            onFocusChange: { isFocused = $0 },
-            onSubmit: onSubmit
-        )
+        ZStack(alignment: .leading) {
+            if text.isEmpty {
+                Text(placeholder)
+                    .font(.body)
+                    .foregroundStyle(isFocused ? Theme.text.opacity(0.68) : Theme.muted)
+                    .lineLimit(1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            TVTextFieldRepresentable(
+                placeholder: placeholder,
+                text: $text,
+                isSecure: isSecure,
+                keyboardType: keyboardType,
+                textContentType: textContentType,
+                returnKeyType: returnKeyType,
+                accessibilityID: accessibilityIdentifier,
+                onFocusChange: { isFocused = $0 },
+                onSubmit: onSubmit
+            )
+        }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
-        .background(Theme.ink3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(isFocused ? Theme.ink2 : Theme.ink3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(isFocused ? Theme.accent : Theme.line, lineWidth: isFocused ? 3 : 1.5)
@@ -163,8 +173,11 @@ private struct TVTextFieldRepresentable: UIViewRepresentable {
     func makeUIView(context: Context) -> NoWhiteFocusTextField {
         let field = NoWhiteFocusTextField()
         field.borderStyle = .none
+        field.background = nil
+        field.disabledBackground = nil
         field.backgroundColor = .clear
         field.isOpaque = false
+        field.placeholder = nil
         field.textColor = UIColor(Theme.text)
         field.tintColor = UIColor(Theme.accent)
         field.font = UIFont.preferredFont(forTextStyle: .body)
@@ -183,15 +196,14 @@ private struct TVTextFieldRepresentable: UIViewRepresentable {
         context.coordinator.onSubmit = onSubmit
         field.onFocusChange = onFocusChange
         if field.text != text { field.text = text }
-        field.attributedPlaceholder = NSAttributedString(
-            string: placeholder,
-            attributes: [.foregroundColor: UIColor(Theme.muted)]
-        )
+        field.attributedPlaceholder = nil
+        field.placeholder = nil
         field.isSecureTextEntry = isSecure
         field.keyboardType = keyboardType
         field.textContentType = textContentType
         field.returnKeyType = returnKeyType
         field.accessibilityIdentifier = accessibilityID
+        field.accessibilityLabel = placeholder
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: NoWhiteFocusTextField, context: Context) -> CGSize? {
@@ -201,6 +213,11 @@ private struct TVTextFieldRepresentable: UIViewRepresentable {
 
     final class NoWhiteFocusTextField: UITextField {
         var onFocusChange: ((Bool) -> Void)?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            clearFocusBackdrop(in: self)
+        }
 
         override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
             super.didUpdateFocus(in: context, with: coordinator)
@@ -219,18 +236,42 @@ private struct TVTextFieldRepresentable: UIViewRepresentable {
         private func clearFocusBackdrop(in root: UIView) {
             root.backgroundColor = .clear
             root.layer.backgroundColor = nil
+            root.layer.borderWidth = 0
             for subview in root.subviews {
                 let typeName = String(describing: type(of: subview))
-                if let effectView = subview as? UIVisualEffectView {
-                    effectView.effect = nil
-                    effectView.backgroundColor = .clear
-                } else if subview.subviews.isEmpty,
-                          !(subview is UILabel),
-                          !typeName.contains("Canvas"),
-                          !typeName.contains("Text"),
-                          !typeName.contains("Cursor") {
-                    // Use alpha rather than isHidden so layoutSubviews is never re-triggered.
-                    subview.alpha = 0
+                let preservesContent = subview is UILabel
+                    || typeName.contains("Canvas")
+                    || typeName.contains("FieldEditor")
+                    || (typeName.contains("Text") && !typeName.contains("Background"))
+                    || typeName.contains("Cursor")
+                    || typeName.contains("Selection")
+                if !preservesContent {
+                    if let effectView = subview as? UIVisualEffectView {
+                        effectView.effect = nil
+                        effectView.backgroundColor = .clear
+                        effectView.layer.backgroundColor = nil
+                        if effectView.contentView.subviews.isEmpty {
+                            effectView.alpha = 0
+                            continue
+                        }
+                    }
+                    if typeName.contains("FloatingContent") {
+                        // The floating content view wraps the editable text; clear its plate, keep its content.
+                        subview.backgroundColor = .clear
+                        subview.layer.backgroundColor = nil
+                        subview.layer.borderWidth = 0
+                        subview.layer.shadowOpacity = 0
+                        subview.alpha = 1
+                    } else if subview is UIImageView
+                                || typeName.contains("Background")
+                                || typeName.contains("Platter")
+                                || typeName.contains("Floating")
+                                || typeName.contains("Backdrop")
+                                || typeName.contains("Effect") {
+                        subview.alpha = 0
+                        subview.backgroundColor = .clear
+                        subview.layer.backgroundColor = nil
+                    }
                 }
                 clearFocusBackdrop(in: subview)
             }

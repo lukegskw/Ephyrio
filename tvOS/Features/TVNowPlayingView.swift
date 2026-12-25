@@ -18,6 +18,13 @@ struct TVNowPlayingView: View {
     @State private var showsSleepTimer = false
     @State private var showsAmbient = false
     @State private var showsEqualizer = false
+    @State private var previewElapsed: TimeInterval? = nil
+    @State private var scrubStepSeconds: TimeInterval = 10
+    @State private var lastScrubDirection: Int = 0
+    @State private var lastScrubTime: Date = .distantPast
+    @State private var scrubCommitTask: Task<Void, Never>? = nil
+    @State private var shuttleRate: Int = 0
+    @State private var shuttleTask: Task<Void, Never>? = nil
     @FocusState private var focus: Control?
     private enum Control: Hashable { case play, timeline, queue, lyrics, ambient, favorite, sleepTimer, equalizer }
     private var player: PlayerEngine { context.player }
@@ -51,15 +58,32 @@ struct TVNowPlayingView: View {
                                 transport(L10n.text("Repeat: \(L10n.key(player.repeatMode.rawValue.capitalized))"), symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
                                           active: player.repeatMode != .off) { player.setRepeat(player.repeatMode.cycled) }
                             }
-                            Button { } label: {
+                            Button {
+                                handleTimelineSelect()
+                            } label: {
                                 VStack(spacing: 12) {
-                                    ProgressView(value: progress).progressViewStyle(.linear)
+                                    ProgressView(value: displayedProgress).progressViewStyle(.linear)
                                         .tint(focus == .timeline ? Theme.onAccent : Theme.accent).frame(height: 8)
-                                    HStack {
-                                        Text(clock(player.elapsed))
-                                        Spacer()
-                                        Text("−" + clock(max(player.duration - player.elapsed, 0)))
-                                    }.font(.caption.monospacedDigit())
+                                    ZStack {
+                                        HStack {
+                                            Text(clock(displayedElapsed))
+                                            Spacer()
+                                            Text("−" + clock(max(player.duration - displayedElapsed, 0)))
+                                        }
+                                        if let badge = statusBadge {
+                                            Text(badge)
+                                                .font(.caption.weight(.bold).monospacedDigit())
+                                                .foregroundStyle(Theme.accent)
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 3)
+                                                .background(Theme.ink.opacity(0.85), in: Capsule())
+                                        } else if focus == .timeline {
+                                            Text(L10n.text("Select for 2×–8×"))
+                                                .font(.caption2)
+                                                .opacity(0.72)
+                                        }
+                                    }
+                                    .font(.caption.monospacedDigit())
                                 }
                                 .foregroundStyle(focus == .timeline ? Theme.onAccent : Theme.text)
                                 .padding(24).frame(minHeight: 112)
@@ -76,17 +100,21 @@ struct TVNowPlayingView: View {
                             // Custom ButtonStyle suppresses both tvOS's capsule clipping and .plain's white focus plate.
                             .buttonStyle(TVTimelineButtonStyle())
                             .focused($focus, equals: .timeline)
-                            .accessibilityLabel(L10n.text("Playback position: \(clock(player.elapsed))"))
-                            .accessibilityHint(L10n.text("Left or right to seek 10 seconds"))
+                            .accessibilityLabel(L10n.text("Playback position: \(clock(displayedElapsed))"))
+                            .accessibilityHint(L10n.text("Left or right to scrub faster, or select for 2× to 8× shuttle"))
                             .accessibilityIdentifier("tv.player.position")
                             .onMoveCommand { direction in
-                                switch direction {
-                                case .left: seek(by: -10)
-                                case .right: seek(by: 10)
-                                case .up: focus = .play
-                                case .down: focus = .queue
-                                default: break
+                                handleTimelineMove(direction)
+                            }
+                            .onPlayPauseCommand {
+                                if shuttleRate != 0 || scrubCommitTask != nil {
+                                    commitPendingScrubIfAny()
+                                } else {
+                                    player.togglePlayPause()
                                 }
+                            }
+                            .onExitCommand {
+                                commitPendingScrubIfAny()
                             }
                             VStack(alignment: .leading, spacing: 18) {
                                 HStack(spacing: 24) {
@@ -183,13 +211,159 @@ struct TVNowPlayingView: View {
             if let id = player.currentTrack?.id { await context.refreshFavorite(id) }
         }
         .alert(L10n.text("Couldn't update favorite. Check your connection and retry."), isPresented: $favoriteFailed) { Button(L10n.text("OK"), role: .cancel) {} }
+        .onChange(of: focus) { _, newFocus in
+            if newFocus != .timeline { commitPendingScrubIfAny() }
+        }
+        .onChange(of: player.playSessionID) { _, _ in resetScrubState() }
+        .onDisappear { resetScrubState() }
     }
 
-    private var progress: Double {
+    private var displayedElapsed: TimeInterval { previewElapsed ?? player.elapsed }
+
+    private var displayedProgress: Double {
         guard player.duration.isFinite, player.duration > 0 else { return 0 }
-        return min(max(player.elapsed / player.duration, 0), 1)
+        return min(max(displayedElapsed / player.duration, 0), 1)
     }
-    private func seek(by seconds: TimeInterval) { Task { await player.seek(to: max(player.elapsed + seconds, 0)) } }
+
+    private var statusBadge: String? {
+        if shuttleRate != 0 {
+            return shuttleRate > 0 ? "\(shuttleRate)× »" : "« \(abs(shuttleRate))×"
+        }
+        if previewElapsed != nil, lastScrubDirection != 0 {
+            return lastScrubDirection > 0 ? "+\(Int(scrubStepSeconds))s »" : "« -\(Int(scrubStepSeconds))s"
+        }
+        return nil
+    }
+
+    private func handleTimelineSelect() {
+        if shuttleRate != 0 || previewElapsed != nil {
+            commitPreviewAndStopShuttle()
+        } else {
+            startShuttle(rate: 2)
+        }
+    }
+
+    private func handleTimelineMove(_ direction: MoveCommandDirection) {
+        if shuttleRate != 0 {
+            switch direction {
+            case .left: stepShuttle(forward: false)
+            case .right: stepShuttle(forward: true)
+            case .up:
+                commitPreviewAndStopShuttle()
+                focus = .play
+            case .down:
+                commitPreviewAndStopShuttle()
+                focus = .queue
+            default: break
+            }
+        } else {
+            switch direction {
+            case .left: stepScrub(direction: -1)
+            case .right: stepScrub(direction: 1)
+            case .up:
+                commitPendingScrubIfAny()
+                focus = .play
+            case .down:
+                commitPendingScrubIfAny()
+                focus = .queue
+            default: break
+            }
+        }
+    }
+
+    private func stepScrub(direction: Int) {
+        let now = Date()
+        if direction == lastScrubDirection && now.timeIntervalSince(lastScrubTime) < 0.65 {
+            switch scrubStepSeconds {
+            case ..<20: scrubStepSeconds = 20
+            case ..<30: scrubStepSeconds = 30
+            default: scrubStepSeconds = 60
+            }
+        } else {
+            scrubStepSeconds = 10
+            lastScrubDirection = direction
+        }
+        lastScrubTime = now
+        let base = previewElapsed ?? player.elapsed
+        let duration = max(player.duration, 0)
+        previewElapsed = min(max(base + Double(direction) * scrubStepSeconds, 0), duration)
+        scrubCommitTask?.cancel()
+        scrubCommitTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(220))
+            guard !Task.isCancelled else { return }
+            commitPreviewAndStopShuttle()
+        }
+    }
+
+    private func stepShuttle(forward: Bool) {
+        let rates = [-8, -4, -2, 2, 4, 8]
+        guard let index = rates.firstIndex(of: shuttleRate) else {
+            startShuttle(rate: forward ? 2 : -2)
+            return
+        }
+        let next = forward ? min(index + 1, rates.count - 1) : max(index - 1, 0)
+        guard rates[next] != shuttleRate else { return }
+        startShuttle(rate: rates[next])
+    }
+
+    private func startShuttle(rate: Int) {
+        guard player.duration.isFinite, player.duration > 0 else { return }
+        scrubCommitTask?.cancel()
+        scrubCommitTask = nil
+        shuttleTask?.cancel()
+        shuttleRate = rate
+        if previewElapsed == nil { previewElapsed = player.elapsed }
+        shuttleTask = Task { @MainActor in
+            while !Task.isCancelled && shuttleRate != 0 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled else { break }
+                let duration = max(player.duration, 0)
+                let next = (previewElapsed ?? player.elapsed) + Double(shuttleRate) * 0.05
+                if next <= 0 || (duration > 0 && next >= duration) {
+                    previewElapsed = min(max(next, 0), duration)
+                    commitPreviewAndStopShuttle()
+                    break
+                }
+                previewElapsed = next
+            }
+        }
+    }
+
+    private func commitPendingScrubIfAny() {
+        guard shuttleRate != 0 || scrubCommitTask != nil else { return }
+        commitPreviewAndStopShuttle()
+    }
+
+    private func commitPreviewAndStopShuttle() {
+        let wasActive = shuttleRate != 0 || scrubCommitTask != nil
+        scrubCommitTask?.cancel()
+        scrubCommitTask = nil
+        shuttleTask?.cancel()
+        shuttleTask = nil
+        shuttleRate = 0
+        lastScrubDirection = 0
+        scrubStepSeconds = 10
+        guard wasActive, let target = previewElapsed else { return }
+        let session = player.playSessionID
+        Task { @MainActor in
+            await player.seek(to: target)
+            if player.playSessionID == session, previewElapsed == target {
+                previewElapsed = nil
+            }
+        }
+    }
+
+    private func resetScrubState() {
+        scrubCommitTask?.cancel()
+        scrubCommitTask = nil
+        shuttleTask?.cancel()
+        shuttleTask = nil
+        previewElapsed = nil
+        shuttleRate = 0
+        lastScrubDirection = 0
+        scrubStepSeconds = 10
+    }
+
     private func clock(_ seconds: TimeInterval) -> String {
         let value = seconds.isFinite ? Int(max(seconds, 0)) : 0
         return String(format: "%d:%02d", value / 60, value % 60)

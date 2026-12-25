@@ -11549,6 +11549,47 @@
         }
       }
     },
+    "Left or right to scrub faster, or select for 2× to 8× shuttle": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links oder rechts zum schnelleren Spulen oder Auswählen für 2×- bis 8×-Shuttle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left or right to scrub faster, or select for 2× to 8× shuttle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izquierda o derecha para avanzar más rápido, o selecciona para la modalidad acelerada de 2× a 8×"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauche ou droite pour défiler plus vite, ou sélectionnez pour la lecture accélérée de 2× à 8×"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sinistra o destra per scorrere più velocemente, o seleziona per la modalità accelerata da 2× a 8×"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esquerda ou direita para avançar mais rápido, ou selecione para o modo acelerado de 2× a 8×"
+          }
+        }
+      }
+    },
     "Left or right to seek 10 seconds": {
       "extractionState": "manual",
       "localizations": {
@@ -19807,6 +19848,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buscando…"
+          }
+        }
+      }
+    },
+    "Select for 2×–8×": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswählen für 2×–8×"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select for 2×–8×"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecciona para 2×–8×"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionner pour 2×–8×"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona per 2×–8×"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecionar para 2×–8×"
           }
         }
       }

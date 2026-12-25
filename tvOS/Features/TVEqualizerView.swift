@@ -21,13 +21,11 @@ struct TVEqualizerView: View {
     var body: some View {
         VStack(spacing: 18) {
             header
-                .padding(.horizontal, 60)
             bandGrid
             footer
-                .padding(.horizontal, 60)
         }
         .padding(.vertical, 32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minWidth: 1480, maxWidth: 1480, minHeight: 760, maxHeight: 760)
         .ephyrioTheme()
         .onAppear { focus = .preset }
         .sheet(isPresented: $showsPresets, onDismiss: { focus = .preset }) {
@@ -50,47 +48,57 @@ struct TVEqualizerView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 20) {
-            Text(L10n.text("Equalizer"))
-                .font(.title2.bold())
-            Spacer()
-            Button {
-                update { $0.isEnabled.toggle() }
-            } label: {
-                Text(eq.isEnabled ? L10n.text("On") : L10n.text("Off"))
+        VStack(spacing: 16) {
+            HStack {
+                Text(L10n.text("Equalizer"))
+                    .font(.title2.bold())
+                Spacer()
+                Button(L10n.text("Done"), action: close)
+                    .jellyCompactButton()
+                    .disabled(editingBand != nil)
+                    .focused($focus, equals: .done)
+                    .accessibilityIdentifier("tv.eq.done")
             }
-            .buttonStyle(EphyrioFocusButtonStyle(emphasis: .compact, isActive: eq.isEnabled))
-            .disabled(editingBand != nil)
-            .focused($focus, equals: .enable)
-            .accessibilityLabel(L10n.text("Enable Equalizer"))
-            .accessibilityValue(eq.isEnabled ? L10n.text("On") : L10n.text("Off"))
-            .accessibilityIdentifier("tv.eq.toggle")
-            Button {
-                showsPresets = true
-            } label: {
-                HStack(spacing: 8) {
-                    Text("\(L10n.text("Preset")): \(eq.preset.displayName)")
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption.weight(.semibold))
+            HStack(spacing: 20) {
+                Button {
+                    update { $0.isEnabled.toggle() }
+                } label: {
+                    Text(eq.isEnabled ? L10n.text("On") : L10n.text("Off"))
+                        .lineLimit(1)
+                        .frame(minWidth: 110)
                 }
-            }
-            .buttonStyle(EphyrioFocusButtonStyle(emphasis: .compact, isActive: eq.isEnabled && eq.preset != .flat))
-            .disabled(editingBand != nil)
-            .focused($focus, equals: .preset)
-            .accessibilityLabel(L10n.text("Preset"))
-            .accessibilityValue(eq.preset.displayName)
-            .accessibilityIdentifier("tv.eq.preset")
-            Button(L10n.text("Reset"), action: reset)
-                .jellyCompactButton()
-                .disabled(editingBand != nil || eq.isEffectivelyFlat)
-                .focused($focus, equals: .reset)
-                .accessibilityIdentifier("tv.eq.reset")
-            Button(L10n.text("Done"), action: close)
-                .jellySecondaryButton()
+                .buttonStyle(EphyrioFocusButtonStyle(emphasis: .compact, isActive: eq.isEnabled))
                 .disabled(editingBand != nil)
-                .focused($focus, equals: .done)
-                .accessibilityIdentifier("tv.eq.done")
+                .focused($focus, equals: .enable)
+                .accessibilityLabel(L10n.text("Enable Equalizer"))
+                .accessibilityValue(eq.isEnabled ? L10n.text("On") : L10n.text("Off"))
+                .accessibilityIdentifier("tv.eq.toggle")
+                Button {
+                    showsPresets = true
+                } label: {
+                    HStack(spacing: 10) {
+                        Text("\(L10n.text("Preset")): \(eq.preset.displayName)")
+                            .lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .buttonStyle(EphyrioFocusButtonStyle(emphasis: .compact, isActive: eq.isEnabled && eq.preset != .flat))
+                .disabled(editingBand != nil)
+                .focused($focus, equals: .preset)
+                .accessibilityLabel(L10n.text("Preset"))
+                .accessibilityValue(eq.preset.displayName)
+                .accessibilityIdentifier("tv.eq.preset")
+                Spacer()
+                Button(L10n.text("Reset"), action: reset)
+                    .jellyCompactButton()
+                    .disabled(editingBand != nil || eq.isEffectivelyFlat)
+                    .focused($focus, equals: .reset)
+                    .accessibilityIdentifier("tv.eq.reset")
+            }
         }
+        .padding(.horizontal, 60)
     }
 
     private var bandGrid: some View {
@@ -171,6 +179,7 @@ struct TVEqualizerView: View {
             .animation(.easeOut(duration: 0.14), value: isFocused)
         }
         .buttonStyle(TVEqualizerBandButtonStyle())
+        .frame(maxWidth: .infinity, minHeight: 280, maxHeight: 280)
         .disabled(editingBand != nil && !isEditing)
         .focused($focus, equals: .band(index))
         .onMoveCommand(perform: isEditing ? { direction in
@@ -200,13 +209,17 @@ struct TVEqualizerView: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
+                .lineLimit(1)
+                .frame(height: 30)
             HStack(spacing: 20) {
                 Text(L10n.text("Preamp"))
                     .font(.headline)
+                    .lineLimit(1)
                 Button {
                     adjustPreamp(by: -1)
                 } label: {
                     Text(L10n.text("-1 dB"))
+                        .lineLimit(1)
                 }
                 .jellyCompactButton()
                 .disabled(editingBand != nil)
@@ -215,20 +228,24 @@ struct TVEqualizerView: View {
                 Text(EqualizerCopy.formatDB(eq.preampDB))
                     .font(.title3.monospacedDigit())
                     .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
                     .frame(minWidth: 100)
                     .accessibilityIdentifier("tv.eq.preamp.value")
                 Button {
                     adjustPreamp(by: 1)
                 } label: {
                     Text(L10n.text("+1 dB"))
+                        .lineLimit(1)
                 }
                 .jellyCompactButton()
                 .disabled(editingBand != nil)
                 .focused($focus, equals: .preampUp)
                 .accessibilityIdentifier("tv.eq.preamp.up")
             }
+            .frame(height: 48)
             .opacity(eq.isEnabled ? 1 : 0.6)
         }
+        .padding(.horizontal, 60)
     }
 
     private func update(_ change: (inout EqualizerSettings) -> Void) {

@@ -166,39 +166,108 @@ private struct MacScrubber: View {
     let player: PlayerEngine
     @State private var value = 0.0
     @State private var isDragging = false
-    @State private var dragSession: String?
+    @State private var isSeeking = false
+    @State private var seekGeneration = 0
 
     var body: some View {
+        let duration = max(player.duration, 0)
+        let canSeek = player.currentTrack != nil && duration > 0
+        let thumbRadius: CGFloat = isDragging ? 6 : 5
+        let trackHeight: CGFloat = isDragging ? 5 : 4
+
         HStack(spacing: 8) {
-            Text(clock(player.elapsed)).frame(width: 42, alignment: .trailing)
+            Text(clock(value)).frame(width: 42, alignment: .trailing)
                 .accessibilityIdentifier("mac.player.elapsed")
-            Slider(value: $value, in: 0...max(player.duration, 1)) { editing in
-                isDragging = editing
-                if editing { dragSession = player.playSessionID }
-                else if dragSession == player.playSessionID { seek(value) }
+            GeometryReader { geo in
+                let width = geo.size.width
+                let usableWidth = max(width - thumbRadius * 2, 1)
+                let fraction = duration > 0 ? min(max(value / duration, 0), 1) : 0
+                let thumbX = thumbRadius + CGFloat(fraction) * usableWidth
+                let midY = geo.size.height / 2
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Theme.line)
+                        .frame(width: width, height: trackHeight)
+                        .position(x: width / 2, y: midY)
+                    Capsule()
+                        .fill(Theme.accent)
+                        .frame(width: max(thumbX, trackHeight), height: trackHeight)
+                        .position(x: max(thumbX, trackHeight) / 2, y: midY)
+                    Circle()
+                        .fill(Theme.text)
+                        .frame(width: thumbRadius * 2, height: thumbRadius * 2)
+                        .position(x: thumbX, y: midY)
+                }
+                .frame(width: width, height: geo.size.height)
+                .contentShape(Rectangle())
+                .animation(.easeOut(duration: 0.12), value: isDragging)
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                        .onChanged { gesture in
+                            isDragging = true
+                            let rawFraction = (gesture.location.x - thumbRadius) / usableWidth
+                            let clamped = min(max(Double(rawFraction), 0), 1)
+                            value = clamped * duration
+                        }
+                        .onEnded { gesture in
+                            let rawFraction = (gesture.location.x - thumbRadius) / usableWidth
+                            let clamped = min(max(Double(rawFraction), 0), 1)
+                            let target = clamped * duration
+                            value = target
+                            isDragging = false
+                            commitSeek(to: target)
+                        },
+                    including: canSeek ? .all : .none
+                )
             }
+            .frame(height: 20)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.text("Playback position"))
-            .accessibilityValue(L10n.text("\(clock(player.elapsed)) of \(clock(player.duration))"))
+            .accessibilityValue(L10n.text("\(clock(value)) of \(clock(player.duration))"))
             .accessibilityIdentifier("mac.player.position")
-            .disabled(player.currentTrack == nil || player.duration <= 0)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment:
+                    let target = min(value + 10, duration)
+                    value = target
+                    commitSeek(to: target)
+                case .decrement:
+                    let target = max(value - 10, 0)
+                    value = target
+                    commitSeek(to: target)
+                @unknown default:
+                    break
+                }
+            }
+            .disabled(!canSeek)
             Text(clock(player.duration)).frame(width: 42, alignment: .leading).accessibilityHidden(true)
         }
         .font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
         .onAppear { value = player.elapsed }
-        .onChange(of: player.elapsed) { _, now in if !isDragging { value = now } }
-        .onChange(of: value) { _, now in
-            // Keyboard/accessibility changes do not have a mouse-up callback.
-            if !isDragging, abs(now - player.elapsed) > 0.01 { seek(now) }
+        .onChange(of: player.elapsed) { _, now in
+            if !isDragging && !isSeeking { value = now }
+        }
+        .onChange(of: player.playSessionID) { _, _ in
+            isDragging = false
+            isSeeking = false
+            value = player.elapsed
         }
     }
 
-    private func seek(_ position: Double) {
+    private func commitSeek(to target: Double) {
+        seekGeneration &+= 1
+        let gen = seekGeneration
         let session = player.playSessionID
+        isSeeking = true
         Task {
-            guard player.playSessionID == session else { return }
-            await player.seek(to: position)
+            await player.seek(to: target)
+            if seekGeneration == gen {
+                isSeeking = false
+                if player.playSessionID == session { value = player.elapsed }
+            }
         }
     }
+
     private func clock(_ seconds: Double) -> String {
         Duration.seconds(seconds.isFinite ? max(seconds, 0) : 0).formatted(.time(pattern: .minuteSecond))
     }
