@@ -89,6 +89,13 @@ struct MacAppShell: View {
     @State private var visibility: NavigationSplitViewVisibility = .all
     @State private var didRestore = false
     @State private var restoredSelection: MacDestination?
+    @State private var showsStoreEqualizer: Bool = {
+        #if DEBUG
+        return StoreCaptureMode.isActive && StoreCaptureMode.scene == "equalizer"
+        #else
+        return false
+        #endif
+    }()
     @Environment(\.scenePhase) private var scenePhase
 
     init(context: MacLibraryContext) {
@@ -109,6 +116,22 @@ struct MacAppShell: View {
             .modifier(MacPlaylistPresentation(workspace: workspace, fromExpanded: false))
             .sheet(isPresented: $workspace.showsExpanded) {
                 MacExpandedNowPlaying(workspace: workspace) { workspace.showsQueue = true }
+            }
+            .overlay {
+                #if DEBUG
+                if showsStoreEqualizer, let streaming = workspace.context.streaming {
+                    ZStack {
+                        Color.black.opacity(0.45).ignoresSafeArea()
+                        MacEqualizerView(streaming: streaming) { showsStoreEqualizer = false }
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(Theme.line, lineWidth: 1)
+                            }
+                            .shadow(color: .black.opacity(0.55), radius: 28, y: 12)
+                    }
+                }
+                #endif
             }
             .sheet(item: $workspace.renamingPlaylist) { playlist in
                 MacRenamePlaylistSheet(playlist: playlist, workspace: workspace)
@@ -156,10 +179,48 @@ struct MacAppShell: View {
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
             }
     }
+    @ViewBuilder
     private var sidebar: some View {
         @Bindable var workspace = workspace
         let library: [MacDestination] = [.albums, .artists, .tracks, .genres, .favorites]
-        return List(selection: $workspace.selection) {
+        #if DEBUG
+        if StoreCaptureMode.isActive {
+            VStack(alignment: .leading, spacing: 2) {
+                storeSidebarRow(.home)
+                storeSidebarRow(.search)
+                Text(L10n.text("Library"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 14)
+                    .padding(.bottom, 4)
+                ForEach(library) { storeSidebarRow($0) }
+                Divider().overlay(Theme.line).padding(.vertical, 8).padding(.horizontal, 12)
+                storeSidebarRow(.playlists)
+                storeSidebarRow(.downloads)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.ink2)
+            .navigationTitle("Ephyrio")
+            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
+        } else {
+            List(selection: $workspace.selection) {
+                link(.home)
+                link(.search)
+                Section(L10n.text("Library")) { ForEach(library) { link($0) } }
+                Section {
+                    link(.playlists)
+                    link(.downloads)
+                }
+            }
+            .listStyle(.sidebar).navigationTitle("Ephyrio")
+            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
+        }
+        #else
+        List(selection: $workspace.selection) {
             link(.home)
             link(.search)
             Section(L10n.text("Library")) { ForEach(library) { link($0) } }
@@ -170,7 +231,28 @@ struct MacAppShell: View {
         }
         .listStyle(.sidebar).navigationTitle("Ephyrio")
         .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
+        #endif
     }
+
+    #if DEBUG
+    private func storeSidebarRow(_ destination: MacDestination) -> some View {
+        let selected = (workspace.selection ?? .home) == destination
+        return HStack(spacing: 8) {
+            Image(systemName: destination.symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(selected ? Theme.accent : Theme.muted)
+                .frame(width: 18, alignment: .center)
+            Text(destination.title)
+                .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Theme.text : Theme.text.opacity(0.85))
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(selected ? Color.white.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+    #endif
     private var detailStack: some View {
         @Bindable var workspace = workspace
         return NavigationStack(path: $workspace.path) {

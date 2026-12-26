@@ -18,7 +18,13 @@ struct TVNowPlayingView: View {
     @State private var showsLyrics = false
     @State private var showsSleepTimer = false
     @State private var showsAmbient = false
-    @State private var showsEqualizer = false
+    @State private var showsEqualizer: Bool = {
+        #if DEBUG
+        return StoreCaptureMode.isActive && StoreCaptureMode.scene == "equalizer"
+        #else
+        return false
+        #endif
+    }()
     @State private var previewElapsed: TimeInterval? = nil
     @State private var scrubOriginElapsed: TimeInterval? = nil
     @State private var scrubStepSeconds: TimeInterval = 10

@@ -42,294 +42,329 @@ CAPTURE_LOCALE = {
 SLIDES = {
     "en-US": {
         "iPhone": [
-            ("Ephyrio for Jellyfin", "Your music,", "from your server.", "Direct FLAC & ALAC, synced lyrics, ReplayGain and Sleep Timer — free."),
-            ("Offline listening", "Your music,", "even offline.", "Download tracks, albums, artists & playlists with custom transcoding quality."),
-            ("CarPlay & Siri", "Built for", "CarPlay & Siri.", "A–Z library browsing, playlists, Shortcuts & hands-free voice control."),
-            ("Universal Apple App", "iPhone, iPad,", "Mac & Apple TV.", "One native app with Home widgets, Apple Watch, Chromecast & remote handoff."),
-            ("Queue & Instant Search", "Instant search.", "Live queue.", "Drag to reorder, edit playlists, cast via AirPlay & sync with Jellyfin."),
+            ('Ephyrio for Jellyfin', 'Your music,', 'from your server.', 'Direct FLAC & ALAC, synced lyrics, ReplayGain and Sleep Timer — free.'),
+            ('10-Band EQ & Crossfade', 'Shape your sound', 'in real time.', '10-band equalizer with presets, preamp, peak limiter & smooth crossfade.'),
+            ('Offline listening', 'Your music,', 'even offline.', 'Download tracks, albums, artists & playlists with custom transcoding quality.'),
+            ('CarPlay & Siri', 'Built for', 'CarPlay & Siri.', 'A–Z library browsing, playlists, Shortcuts & hands-free voice control.'),
+            ('Universal Apple App', 'iPhone, iPad,', 'Mac & Apple TV.', 'One native app with Home widgets, Apple Watch, Chromecast & remote handoff.'),
+            ('Queue & Instant Search', 'Instant search.', 'Live queue.', 'Drag to reorder, edit playlists, cast via AirPlay & sync with Jellyfin.'),
         ],
         "iPad": [
-            ("Ephyrio for Jellyfin", "Your Jellyfin library,", "native on iPad.", "Fast browsing with direct FLAC & ALAC, synced lyrics and ReplayGain."),
-            ("Now Playing", "Artwork-first", "listening focus.", "Synced lyrics, Chromecast & AirPlay, Sleep Timer and editable live queue."),
-            ("Offline listening", "Take your albums", "anywhere offline.", "Download songs, albums, artists & playlists with selectable audio quality."),
-            ("Instant Search", "Find any track", "in seconds.", "Search songs, albums, artists and playlists across your entire server."),
-            ("Live Queue", "Shape your queue", "your way.", "Reorder, edit playlists, switch accounts and sync favorites with Jellyfin."),
+            ('Ephyrio for Jellyfin', 'Your Jellyfin library,', 'native on iPad.', 'Fast browsing with direct FLAC & ALAC, synced lyrics and ReplayGain.'),
+            ('Now Playing', 'Artwork-first', 'listening focus.', 'Synced lyrics, Chromecast & AirPlay, Sleep Timer and editable live queue.'),
+            ('10-Band EQ & Crossfade', 'Tune every band', 'in real time.', '10-band equalizer with presets, preamp, peak limiter and smooth crossfade.'),
+            ('Offline listening', 'Take your albums', 'anywhere offline.', 'Download songs, albums, artists & playlists with selectable audio quality.'),
+            ('Instant Search', 'Find any track', 'in seconds.', 'Search songs, albums, artists and playlists across your entire server.'),
+            ('Live Queue', 'Shape your queue', 'your way.', 'Reorder, edit playlists, switch accounts and sync favorites with Jellyfin.'),
         ],
         "Mac": [
-            ("Native macOS", "Native Jellyfin ", "player for Mac.", "Direct FLAC playback, offline Downloads, synced lyrics and ReplayGain."),
-            ("Full Library", "Browse every ", "album and artist.", "Sortable track table, full playlist editing, multi-account and filters."),
-            ("Instant Search", "Search your ", "entire server.", "Keyboard shortcuts, Sleep Timer, media keys and iPhone remote handoff."),
-            ("Drag & Drop Queue", "Edit your ", "queue live.", "Expandable queue and synced lyrics inspector synced with your library."),
+            ('Native macOS', 'Native Jellyfin ', 'player for Mac.', 'Direct FLAC playback, offline Downloads, synced lyrics and ReplayGain.'),
+            ('10-Band EQ & Crossfade', 'Real-time 10-band ', 'equalizer & crossfade.', 'Live frequency faders, curated presets, preamp and smooth track blending.'),
+            ('Full Library', 'Browse every ', 'album and artist.', 'Sortable track table, full playlist editing, multi-account and filters.'),
+            ('Instant Search', 'Search your ', 'entire server.', 'Keyboard shortcuts, Sleep Timer, media keys and iPhone remote handoff.'),
+            ('Drag & Drop Queue', 'Edit your ', 'queue live.', 'Expandable queue and synced lyrics inspector synced with your library.'),
         ],
         "TV": [
-            ("Native Apple TV", "Your Jellyfin music ", "on Apple TV.", "Living Room Ambient mode, synced lyrics, Sleep Timer and Siri Remote."),
-            ("Big-Screen Home", "Shelves made for ", "the living room.", "Recently played, latest albums, favorites, multi-account and mixes."),
-            ("Now Playing", "Crisp artwork ", "and timeline seek.", "Queue control, ReplayGain and instant playback handoff from iPhone."),
+            ('Native Apple TV', 'Your Jellyfin music ', 'on Apple TV.', 'Living Room Ambient mode, synced lyrics, Sleep Timer and Siri Remote.'),
+            ('10-Band EQ & Crossfade', '10-band equalizer ', 'on your Apple TV.', 'Curated presets, preamp, crossfade and 2×–4× fast-forward on the timeline.'),
+            ('Big-Screen Home', 'Shelves made for ', 'the living room.', 'Recently played, latest albums, favorites, multi-account and mixes.'),
+            ('Now Playing', 'Crisp artwork ', 'and timeline seek.', 'Queue control, ReplayGain and instant playback handoff from iPhone.'),
         ],
         "Watch": [
-            ("Apple Watch", "Control from", "your wrist.", ""),
-            ("Up Next Queue", "Jump to", "any track.", ""),
-            ("Quick Browse", "Favorites &", "playlists.", ""),
+            ('Apple Watch', 'Control from', 'your wrist.', ''),
+            ('Up Next Queue', 'Jump to', 'any track.', ''),
+            ('Quick Browse', 'Favorites &', 'playlists.', ''),
         ],
     },
     "en-GB": {
         "iPhone": [
-            ("Ephyrio for Jellyfin", "Your music,", "from your server.", "Direct FLAC & ALAC, synced lyrics, ReplayGain and Sleep Timer — free."),
-            ("Offline listening", "Your music,", "even offline.", "Download tracks, albums, artists & playlists with custom transcoding quality."),
-            ("CarPlay & Siri", "Built for", "CarPlay & Siri.", "A–Z library browsing, playlists, Shortcuts & hands-free voice control."),
-            ("Universal Apple App", "iPhone, iPad,", "Mac & Apple TV.", "One native app with Home widgets, Apple Watch, Chromecast & remote handoff."),
-            ("Queue & Instant Search", "Instant search.", "Live queue.", "Drag to reorder, edit playlists, cast via AirPlay & sync with Jellyfin."),
+            ('Ephyrio for Jellyfin', 'Your music,', 'from your server.', 'Direct FLAC & ALAC, synced lyrics, ReplayGain and Sleep Timer — free.'),
+            ('10-Band EQ & Crossfade', 'Shape your sound', 'in real time.', '10-band equaliser with presets, preamp, peak limiter & smooth crossfade.'),
+            ('Offline listening', 'Your music,', 'even offline.', 'Download tracks, albums, artists & playlists with custom transcoding quality.'),
+            ('CarPlay & Siri', 'Built for', 'CarPlay & Siri.', 'A–Z library browsing, playlists, Shortcuts & hands-free voice control.'),
+            ('Universal Apple App', 'iPhone, iPad,', 'Mac & Apple TV.', 'One native app with Home widgets, Apple Watch, Chromecast & remote handoff.'),
+            ('Queue & Instant Search', 'Instant search.', 'Live queue.', 'Drag to reorder, edit playlists, cast via AirPlay & sync with Jellyfin.'),
         ],
         "iPad": [
-            ("Ephyrio for Jellyfin", "Your Jellyfin library,", "native on iPad.", "Fast browsing with direct FLAC & ALAC, synced lyrics and ReplayGain."),
-            ("Now Playing", "Artwork-first", "listening focus.", "Synced lyrics, Chromecast & AirPlay, Sleep Timer and editable live queue."),
-            ("Offline listening", "Take your albums", "anywhere offline.", "Download songs, albums, artists & playlists with selectable audio quality."),
-            ("Instant Search", "Find any track", "in seconds.", "Search songs, albums, artists and playlists across your entire server."),
-            ("Live Queue", "Shape your queue", "your way.", "Reorder, edit playlists, switch accounts and sync favourites with Jellyfin."),
+            ('Ephyrio for Jellyfin', 'Your Jellyfin library,', 'native on iPad.', 'Fast browsing with direct FLAC & ALAC, synced lyrics and ReplayGain.'),
+            ('Now Playing', 'Artwork-first', 'listening focus.', 'Synced lyrics, Chromecast & AirPlay, Sleep Timer and editable live queue.'),
+            ('10-Band EQ & Crossfade', 'Tune every band', 'in real time.', '10-band equaliser with presets, preamp, peak limiter and smooth crossfade.'),
+            ('Offline listening', 'Take your albums', 'anywhere offline.', 'Download songs, albums, artists & playlists with selectable audio quality.'),
+            ('Instant Search', 'Find any track', 'in seconds.', 'Search songs, albums, artists and playlists across your entire server.'),
+            ('Live Queue', 'Shape your queue', 'your way.', 'Reorder, edit playlists, switch accounts and sync favourites with Jellyfin.'),
         ],
         "Mac": [
-            ("Native macOS", "Native Jellyfin ", "player for Mac.", "Direct FLAC playback, offline Downloads, synced lyrics and ReplayGain."),
-            ("Full Library", "Browse every ", "album and artist.", "Sortable track table, full playlist editing, multi-account and filters."),
-            ("Instant Search", "Search your ", "entire server.", "Keyboard shortcuts, Sleep Timer, media keys and iPhone remote handoff."),
-            ("Drag & Drop Queue", "Edit your ", "queue live.", "Expandable queue and synced lyrics inspector synced with your library."),
+            ('Native macOS', 'Native Jellyfin ', 'player for Mac.', 'Direct FLAC playback, offline Downloads, synced lyrics and ReplayGain.'),
+            ('10-Band EQ & Crossfade', 'Real-time 10-band ', 'equaliser & crossfade.', 'Live frequency faders, curated presets, preamp and smooth track blending.'),
+            ('Full Library', 'Browse every ', 'album and artist.', 'Sortable track table, full playlist editing, multi-account and filters.'),
+            ('Instant Search', 'Search your ', 'entire server.', 'Keyboard shortcuts, Sleep Timer, media keys and iPhone remote handoff.'),
+            ('Drag & Drop Queue', 'Edit your ', 'queue live.', 'Expandable queue and synced lyrics inspector synced with your library.'),
         ],
         "TV": [
-            ("Native Apple TV", "Your Jellyfin music ", "on Apple TV.", "Living Room Ambient mode, synced lyrics, Sleep Timer and Siri Remote."),
-            ("Big-Screen Home", "Shelves made for ", "the living room.", "Recently played, latest albums, favourites, multi-account and mixes."),
-            ("Now Playing", "Crisp artwork ", "and timeline seek.", "Queue control, ReplayGain and instant playback handoff from iPhone."),
+            ('Native Apple TV', 'Your Jellyfin music ', 'on Apple TV.', 'Living Room Ambient mode, synced lyrics, Sleep Timer and Siri Remote.'),
+            ('10-Band EQ & Crossfade', '10-band equaliser ', 'on your Apple TV.', 'Curated presets, preamp, crossfade and 2×–4× fast-forward on the timeline.'),
+            ('Big-Screen Home', 'Shelves made for ', 'the living room.', 'Recently played, latest albums, favourites, multi-account and mixes.'),
+            ('Now Playing', 'Crisp artwork ', 'and timeline seek.', 'Queue control, ReplayGain and instant playback handoff from iPhone.'),
         ],
         "Watch": [
-            ("Apple Watch", "Control from", "your wrist.", ""),
-            ("Up Next Queue", "Jump to", "any track.", ""),
-            ("Quick Browse", "Favourites &", "playlists.", ""),
+            ('Apple Watch', 'Control from', 'your wrist.', ''),
+            ('Up Next Queue', 'Jump to', 'any track.', ''),
+            ('Quick Browse', 'Favourites &', 'playlists.', ''),
         ],
     },
     "pt-BR": {
         "iPhone": [
-            ("Ephyrio para Jellyfin", "Sua música,", "do seu servidor.", "FLAC direto, letras sincronizadas, ReplayGain e timer de sono — grátis."),
-            ("Ouça sem internet", "Suas músicas,", "mesmo offline.", "Baixe faixas, álbuns, artistas e playlists com qualidade de transcodificação."),
-            ("CarPlay e Siri", "Feito para", "CarPlay e Siri.", "Índice A–Z, playlists, Atalhos e comandos de voz no carro sem distrações."),
-            ("App Universal Apple", "iPhone, iPad,", "Mac e Apple TV.", "Um app nativo com widgets, Apple Watch, Chromecast e controle remoto."),
-            ("Busca e Fila ao Vivo", "Busca instantânea.", "Fila ao vivo.", "Reordene fila e playlists, envie por AirPlay e sincronize com o Jellyfin."),
+            ('Ephyrio para Jellyfin', 'Sua música,', 'do seu servidor.', 'FLAC direto, letras sincronizadas, ReplayGain e timer de sono — grátis.'),
+            ('EQ de 10 Bandas e Crossfade', 'Ajuste seu som', 'em tempo real.', 'Equalizador de 10 bandas com presets, pré-amp e crossfade entre faixas.'),
+            ('Ouça sem internet', 'Suas músicas,', 'mesmo offline.', 'Baixe faixas, álbuns, artistas e playlists com qualidade de transcodificação.'),
+            ('CarPlay e Siri', 'Feito para', 'CarPlay e Siri.', 'Índice A–Z, playlists, Atalhos e comandos de voz no carro sem distrações.'),
+            ('App Universal Apple', 'iPhone, iPad,', 'Mac e Apple TV.', 'Um app nativo com widgets, Apple Watch, Chromecast e controle remoto.'),
+            ('Busca e Fila ao Vivo', 'Busca instantânea.', 'Fila ao vivo.', 'Reordene fila e playlists, envie por AirPlay e sincronize com o Jellyfin.'),
         ],
         "iPad": [
-            ("Ephyrio para Jellyfin", "Sua biblioteca,", "nativa no iPad.", "Navegação rápida com FLAC direto, letras sincronizadas e ReplayGain."),
-            ("Reproduzindo", "Foco total na", "capa e no som.", "Letras sincronizadas, Chromecast e AirPlay, timer de sono e fila ao vivo."),
-            ("Ouça sem internet", "Leve seus álbuns", "para qualquer lugar.", "Baixe músicas, álbuns, artistas e playlists com escolha de qualidade."),
-            ("Busca Instantânea", "Encontre qualquer", "faixa na hora.", "Pesquise músicas, álbuns, artistas e playlists em todo o seu servidor."),
-            ("Fila ao Vivo", "Organize sua fila", "do seu jeito.", "Edite playlists, alterne contas e sincronize favoritos com o Jellyfin."),
+            ('Ephyrio para Jellyfin', 'Sua biblioteca,', 'nativa no iPad.', 'Navegação rápida com FLAC direto, letras sincronizadas e ReplayGain.'),
+            ('Reproduzindo', 'Foco total na', 'capa e no som.', 'Letras sincronizadas, Chromecast e AirPlay, timer de sono e fila ao vivo.'),
+            ('EQ de 10 Bandas e Crossfade', 'Equalize cada', 'faixa ao vivo.', 'Equalizador de 10 bandas com presets, pré-amplificador e crossfade suave.'),
+            ('Ouça sem internet', 'Leve seus álbuns', 'para qualquer lugar.', 'Baixe músicas, álbuns, artistas e playlists com escolha de qualidade.'),
+            ('Busca Instantânea', 'Encontre qualquer', 'faixa na hora.', 'Pesquise músicas, álbuns, artistas e playlists em todo o seu servidor.'),
+            ('Fila ao Vivo', 'Organize sua fila', 'do seu jeito.', 'Edite playlists, alterne contas e sincronize favoritos com o Jellyfin.'),
         ],
         "Mac": [
-            ("macOS Nativo", "Player nativo ", "para o seu Mac.", "FLAC direto, Downloads offline com transcodificação, letras e ReplayGain."),
-            ("Biblioteca Completa", "Explore todos os ", "álbuns e artistas.", "Tabela ordenável, edição completa de playlists, contas e filtros."),
-            ("Busca Instantânea", "Busque em todo ", "o seu servidor.", "Atalhos de teclado, timer de sono, teclas de mídia e handoff do iPhone."),
-            ("Fila com Arraste", "Edite sua fila ", "ao vivo.", "Painel expansível de fila e letras sincronizadas com seu servidor."),
+            ('macOS Nativo', 'Player nativo ', 'para o seu Mac.', 'FLAC direto, Downloads offline com transcodificação, letras e ReplayGain.'),
+            ('EQ de 10 Bandas e Crossfade', 'Equalizador de 10 ', 'bandas e crossfade.', 'Ajuste frequências ao vivo com presets, pré-amp e transição suave.'),
+            ('Biblioteca Completa', 'Explore todos os ', 'álbuns e artistas.', 'Tabela ordenável, edição completa de playlists, contas e filtros.'),
+            ('Busca Instantânea', 'Busque em todo ', 'o seu servidor.', 'Atalhos de teclado, timer de sono, teclas de mídia e handoff do iPhone.'),
+            ('Fila com Arraste', 'Edite sua fila ', 'ao vivo.', 'Painel expansível de fila e letras sincronizadas com seu servidor.'),
         ],
         "TV": [
-            ("Apple TV Nativo", "Suas músicas ", "na Apple TV.", "Modo Ambiente em tela cheia, letras sincronizadas, timer e Siri Remote."),
-            ("Sala de Estar", "Estantes feitas ", "para a sua TV.", "Ouvidas recentemente, álbuns, favoritos, múltiplas contas e mixes."),
-            ("Reproduzindo", "Capas nítidas e ", "linha do tempo.", "Controle de fila, ReplayGain e transferência instantânea do iPhone."),
+            ('Apple TV Nativo', 'Suas músicas ', 'na Apple TV.', 'Modo Ambiente em tela cheia, letras sincronizadas, timer e Siri Remote.'),
+            ('EQ de 10 Bandas e Crossfade', 'Equalizador de 10 ', 'bandas na Apple TV.', 'Presets prontos, pré-amp, crossfade e avanço 2×–4× na linha do tempo.'),
+            ('Sala de Estar', 'Estantes feitas ', 'para a sua TV.', 'Ouvidas recentemente, álbuns, favoritos, múltiplas contas e mixes.'),
+            ('Reproduzindo', 'Capas nítidas e ', 'linha do tempo.', 'Controle de fila, ReplayGain e transferência instantânea do iPhone.'),
         ],
         "Watch": [
-            ("Apple Watch", "Controle no", "seu pulso.", ""),
-            ("Fila ao Vivo", "Escolha a", "próxima faixa.", ""),
-            ("Acesso Rápido", "Favoritos e", "playlists.", ""),
+            ('Apple Watch', 'Controle no', 'seu pulso.', ''),
+            ('Fila ao Vivo', 'Escolha a', 'próxima faixa.', ''),
+            ('Acesso Rápido', 'Favoritos e', 'playlists.', ''),
         ],
     },
     "es-ES": {
         "iPhone": [
-            ("Ephyrio para Jellyfin", "Tu música,", "desde tu servidor.", "FLAC directo, letras sincronizadas, ReplayGain y temporizador — gratis."),
-            ("Sin conexión", "Tu música,", "incluso offline.", "Descarga canciones, álbumes, artistas y listas con calidad configurable."),
-            ("CarPlay y Siri", "Hecho para", "CarPlay y Siri.", "Índice A–Z, listas, Atajos y control por voz en el coche sin soltar el volante."),
-            ("App Universal Apple", "iPhone, iPad,", "Mac y Apple TV.", "Una app nativa con widgets, Apple Watch, Chromecast y control remoto."),
-            ("Cola y Búsqueda", "Búsqueda rápida.", "Cola en vivo.", "Edita listas y cola, usa AirPlay y sincroniza favoritos con Jellyfin."),
+            ('Ephyrio para Jellyfin', 'Tu música,', 'desde tu servidor.', 'FLAC directo, letras sincronizadas, ReplayGain y temporizador — gratis.'),
+            ('EQ de 10 Bandas y Crossfade', 'Ajusta tu sonido', 'en tiempo real.', 'Ecualizador de 10 bandas con preajustes, preampli y crossfade suave.'),
+            ('Sin conexión', 'Tu música,', 'incluso offline.', 'Descarga canciones, álbumes, artistas y listas con calidad configurable.'),
+            ('CarPlay y Siri', 'Hecho para', 'CarPlay y Siri.', 'Índice A–Z, listas, Atajos y control por voz en el coche sin soltar el volante.'),
+            ('App Universal Apple', 'iPhone, iPad,', 'Mac y Apple TV.', 'Una app nativa con widgets, Apple Watch, Chromecast y control remoto.'),
+            ('Cola y Búsqueda', 'Búsqueda rápida.', 'Cola en vivo.', 'Edita listas y cola, usa AirPlay y sincroniza favoritos con Jellyfin.'),
         ],
         "iPad": [
-            ("Ephyrio para Jellyfin", "Tu biblioteca,", "nativa en iPad.", "Navegación fluida con FLAC directo, letras sincronizadas y ReplayGain."),
-            ("Reproduciendo", "Protagonismo para", "cada carátula.", "Letras sincronizadas, Chromecast y AirPlay, temporizador y cola editable."),
-            ("Sin conexión", "Lleva tu música", "a cualquier parte.", "Descarga temas, álbumes, artistas y listas con calidad seleccionable."),
-            ("Búsqueda Rápida", "Encuentra cualquier", "tema al instante.", "Busca canciones, álbumes, artistas y listas en todo tu servidor."),
-            ("Cola en Vivo", "Organiza tu cola", "a tu manera.", "Edita listas, cambia de cuenta y sincroniza favoritos con Jellyfin."),
+            ('Ephyrio para Jellyfin', 'Tu biblioteca,', 'nativa en iPad.', 'Navegación fluida con FLAC directo, letras sincronizadas y ReplayGain.'),
+            ('Reproduciendo', 'Protagonismo para', 'cada carátula.', 'Letras sincronizadas, Chromecast y AirPlay, temporizador y cola editable.'),
+            ('EQ de 10 Bandas y Crossfade', 'Ajusta cada banda', 'en tiempo real.', 'Ecualizador de 10 bandas con preajustes, preamplificador y crossfade.'),
+            ('Sin conexión', 'Lleva tu música', 'a cualquier parte.', 'Descarga temas, álbumes, artistas y listas con calidad seleccionable.'),
+            ('Búsqueda Rápida', 'Encuentra cualquier', 'tema al instante.', 'Busca canciones, álbumes, artistas y listas en todo tu servidor.'),
+            ('Cola en Vivo', 'Organiza tu cola', 'a tu manera.', 'Edita listas, cambia de cuenta y sincroniza favoritos con Jellyfin.'),
         ],
         "Mac": [
-            ("macOS Nativo", "Reproductor nativo ", "para tu Mac.", "FLAC directo, Descargas offline con calidad, letras y ReplayGain."),
-            ("Biblioteca Completa", "Explora todos tus ", "álbumes y artistas.", "Tabla ordenable, edición completa de listas, cuentas y filtros."),
-            ("Búsqueda Instantánea", "Busca en todo ", "tu servidor.", "Atajos de teclado, temporizador, teclas multimedia y envío desde iPhone."),
-            ("Cola con Arrastre", "Edita tu cola ", "en directo.", "Inspector de cola y letras sincronizadas con tu biblioteca."),
+            ('macOS Nativo', 'Reproductor nativo ', 'para tu Mac.', 'FLAC directo, Descargas offline con calidad, letras y ReplayGain.'),
+            ('EQ de 10 Bandas y Crossfade', 'Ecualizador de 10 ', 'bandas y crossfade.', 'Faders en vivo, preajustes, preamplificador y transición suave.'),
+            ('Biblioteca Completa', 'Explora todos tus ', 'álbumes y artistas.', 'Tabla ordenable, edición completa de listas, cuentas y filtros.'),
+            ('Búsqueda Instantánea', 'Busca en todo ', 'tu servidor.', 'Atajos de teclado, temporizador, teclas multimedia y envío desde iPhone.'),
+            ('Cola con Arrastre', 'Edita tu cola ', 'en directo.', 'Inspector de cola y letras sincronizadas con tu biblioteca.'),
         ],
         "TV": [
-            ("Apple TV Nativo", "Tu música Jellyfin ", "en Apple TV.", "Modo Ambiente, letras sincronizadas, temporizador y Siri Remote."),
-            ("Pantalla Grande", "Estanterías para ", "tu salón.", "Recientes, últimos álbumes, favoritos, varias cuentas y mezclas."),
-            ("Reproduciendo", "Carátulas nítidas y ", "línea de tiempo.", "Gestión de cola, ReplayGain y envío instantáneo desde tu iPhone."),
+            ('Apple TV Nativo', 'Tu música Jellyfin ', 'en Apple TV.', 'Modo Ambiente, letras sincronizadas, temporizador y Siri Remote.'),
+            ('EQ de 10 Bandas y Crossfade', 'Ecualizador de 10 ', 'bandas en Apple TV.', 'Preajustes, preamplificador, crossfade y avance 2×–4× en la línea de tiempo.'),
+            ('Pantalla Grande', 'Estanterías para ', 'tu salón.', 'Recientes, últimos álbumes, favoritos, varias cuentas y mezclas.'),
+            ('Reproduciendo', 'Carátulas nítidas y ', 'línea de tiempo.', 'Gestión de cola, ReplayGain y envío instantáneo desde tu iPhone.'),
         ],
         "Watch": [
-            ("Apple Watch", "Control en", "tu muñeca.", ""),
-            ("Cola en Vivo", "Salta a", "cualquier tema.", ""),
-            ("Acceso Rápido", "Favoritos y", "listas.", ""),
+            ('Apple Watch', 'Control en', 'tu muñeca.', ''),
+            ('Cola en Vivo', 'Salta a', 'cualquier tema.', ''),
+            ('Acceso Rápido', 'Favoritos y', 'listas.', ''),
         ],
     },
     "es-MX": {
         "iPhone": [
-            ("Ephyrio para Jellyfin", "Tu música,", "desde tu servidor.", "FLAC directo, letras sincronizadas, ReplayGain y temporizador — gratis."),
-            ("Sin conexión", "Tu música,", "incluso offline.", "Descarga canciones, álbumes, artistas y playlists con calidad configurable."),
-            ("CarPlay y Siri", "Hecho para", "CarPlay y Siri.", "Índice A–Z, playlists, Atajos y control por voz en el auto sin distracciones."),
-            ("App Universal Apple", "iPhone, iPad,", "Mac y Apple TV.", "Una app nativa con widgets, Apple Watch, Chromecast y control remoto."),
-            ("Cola y Búsqueda", "Búsqueda rápida.", "Cola en vivo.", "Edita playlists y cola, usa AirPlay y sincroniza favoritos con Jellyfin."),
+            ('Ephyrio para Jellyfin', 'Tu música,', 'desde tu servidor.', 'FLAC directo, letras sincronizadas, ReplayGain y temporizador — gratis.'),
+            ('EQ de 10 Bandas y Crossfade', 'Ajusta tu sonido', 'en tiempo real.', 'Ecualizador de 10 bandas con preajustes, preampli y crossfade suave.'),
+            ('Sin conexión', 'Tu música,', 'incluso offline.', 'Descarga canciones, álbumes, artistas y playlists con calidad configurable.'),
+            ('CarPlay y Siri', 'Hecho para', 'CarPlay y Siri.', 'Índice A–Z, playlists, Atajos y control por voz en el auto sin distracciones.'),
+            ('App Universal Apple', 'iPhone, iPad,', 'Mac y Apple TV.', 'Una app nativa con widgets, Apple Watch, Chromecast y control remoto.'),
+            ('Cola y Búsqueda', 'Búsqueda rápida.', 'Cola en vivo.', 'Edita playlists y cola, usa AirPlay y sincroniza favoritos con Jellyfin.'),
         ],
         "iPad": [
-            ("Ephyrio para Jellyfin", "Tu biblioteca,", "nativa en iPad.", "Navegación rápida con FLAC directo, letras sincronizadas y ReplayGain."),
-            ("Reproduciendo", "Protagonismo para", "cada portada.", "Letras sincronizadas, Chromecast y AirPlay, temporizador y cola editable."),
-            ("Sin conexión", "Lleva tu música", "a donde vayas.", "Descarga canciones, álbumes, artistas y playlists con calidad elegible."),
-            ("Búsqueda Rápida", "Encuentra cualquier", "canción al instante.", "Busca canciones, álbumes, artistas y playlists en todo tu servidor."),
-            ("Cola en Vivo", "Organiza tu cola", "como tú quieras.", "Edita playlists, alterna cuentas y sincroniza favoritos con Jellyfin."),
+            ('Ephyrio para Jellyfin', 'Tu biblioteca,', 'nativa en iPad.', 'Navegación rápida con FLAC directo, letras sincronizadas y ReplayGain.'),
+            ('Reproduciendo', 'Protagonismo para', 'cada portada.', 'Letras sincronizadas, Chromecast y AirPlay, temporizador y cola editable.'),
+            ('EQ de 10 Bandas y Crossfade', 'Ajusta cada banda', 'en tiempo real.', 'Ecualizador de 10 bandas con preajustes, preamplificador y crossfade.'),
+            ('Sin conexión', 'Lleva tu música', 'a donde vayas.', 'Descarga canciones, álbumes, artistas y playlists con calidad elegible.'),
+            ('Búsqueda Rápida', 'Encuentra cualquier', 'canción al instante.', 'Busca canciones, álbumes, artistas y playlists en todo tu servidor.'),
+            ('Cola en Vivo', 'Organiza tu cola', 'como tú quieras.', 'Edita playlists, alterna cuentas y sincroniza favoritos con Jellyfin.'),
         ],
         "Mac": [
-            ("macOS Nativo", "Reproductor nativo ", "para tu Mac.", "FLAC directo, Descargas offline con calidad, letras y ReplayGain."),
-            ("Biblioteca Completa", "Explora todos tus ", "álbumes y artistas.", "Tabla ordenable, edición completa de playlists, cuentas y filtros."),
-            ("Búsqueda Instantánea", "Busca en todo ", "tu servidor.", "Atajos de teclado, temporizador, teclas multimedia y envío desde iPhone."),
-            ("Cola con Arrastre", "Edita tu cola ", "en vivo.", "Panel de cola y letras sincronizadas con tu servidor Jellyfin."),
+            ('macOS Nativo', 'Reproductor nativo ', 'para tu Mac.', 'FLAC directo, Descargas offline con calidad, letras y ReplayGain.'),
+            ('EQ de 10 Bandas y Crossfade', 'Ecualizador de 10 ', 'bandas y crossfade.', 'Controles en vivo, preajustes, preamplificador y transición suave.'),
+            ('Biblioteca Completa', 'Explora todos tus ', 'álbumes y artistas.', 'Tabla ordenable, edición completa de playlists, cuentas y filtros.'),
+            ('Búsqueda Instantánea', 'Busca en todo ', 'tu servidor.', 'Atajos de teclado, temporizador, teclas multimedia y envío desde iPhone.'),
+            ('Cola con Arrastre', 'Edita tu cola ', 'en vivo.', 'Panel de cola y letras sincronizadas con tu servidor Jellyfin.'),
         ],
         "TV": [
-            ("Apple TV Nativo", "Tu música Jellyfin ", "en Apple TV.", "Modo Ambiente, letras sincronizadas, temporizador y Siri Remote."),
-            ("Pantalla Grande", "Estanterías para ", "tu sala.", "Recientes, nuevos álbumes, favoritos, varias cuentas y mezclas."),
-            ("Reproduciendo", "Portadas nítidas y ", "línea de tiempo.", "Control de cola, ReplayGain y envío instantáneo desde tu iPhone."),
+            ('Apple TV Nativo', 'Tu música Jellyfin ', 'en Apple TV.', 'Modo Ambiente, letras sincronizadas, temporizador y Siri Remote.'),
+            ('EQ de 10 Bandas y Crossfade', 'Ecualizador de 10 ', 'bandas en Apple TV.', 'Preajustes, preamplificador, crossfade y avance 2×–4× en la línea de tiempo.'),
+            ('Pantalla Grande', 'Estanterías para ', 'tu sala.', 'Recientes, nuevos álbumes, favoritos, varias cuentas y mezclas.'),
+            ('Reproduciendo', 'Portadas nítidas y ', 'línea de tiempo.', 'Control de cola, ReplayGain y envío instantáneo desde tu iPhone.'),
         ],
         "Watch": [
-            ("Apple Watch", "Control en", "tu muñeca.", ""),
-            ("Cola en Vivo", "Elige la", "siguiente.", ""),
-            ("Acceso Rápido", "Favoritos y", "playlists.", ""),
+            ('Apple Watch', 'Control en', 'tu muñeca.', ''),
+            ('Cola en Vivo', 'Elige la', 'siguiente.', ''),
+            ('Acceso Rápido', 'Favoritos y', 'playlists.', ''),
         ],
     },
     "de-DE": {
         "iPhone": [
-            ("Ephyrio für Jellyfin", "Deine Musik,", "von deinem Server.", "FLAC-Direct-Play, Songtexte, ReplayGain und Sleep-Timer — kostenlos."),
-            ("Offline hören", "Deine Musik,", "auch offline.", "Lade Songs, Alben, Interpreten & Playlists in wählbarer Qualität herunter."),
-            ("CarPlay & Siri", "Gemacht für", "CarPlay & Siri.", "A–Z-Bibliothek, Playlists, Kurzbefehle und Sprachsteuerung im Auto."),
-            ("Universal-App", "iPhone, iPad,", "Mac & Apple TV.", "Eine native App mit Widgets, Apple Watch, Chromecast & Fernsteuerung."),
-            ("Suche & Warteschlange", "Sofortsuche.", "Live-Warteschlange.", "Playlists bearbeiten, AirPlay nutzen und Favoriten mit Jellyfin abgleichen."),
+            ('Ephyrio für Jellyfin', 'Deine Musik,', 'von deinem Server.', 'FLAC-Direct-Play, Songtexte, ReplayGain und Sleep-Timer — kostenlos.'),
+            ('10-Band-EQ & Crossfade', 'Forme deinen', 'Sound live.', '10-Band-Equalizer mit Presets, Vorverstärker und sanftem Crossfade.'),
+            ('Offline hören', 'Deine Musik,', 'auch offline.', 'Lade Songs, Alben, Interpreten & Playlists in wählbarer Qualität herunter.'),
+            ('CarPlay & Siri', 'Gemacht für', 'CarPlay & Siri.', 'A–Z-Bibliothek, Playlists, Kurzbefehle und Sprachsteuerung im Auto.'),
+            ('Universal-App', 'iPhone, iPad,', 'Mac & Apple TV.', 'Eine native App mit Widgets, Apple Watch, Chromecast & Fernsteuerung.'),
+            ('Suche & Warteschlange', 'Sofortsuche.', 'Live-Warteschlange.', 'Playlists bearbeiten, AirPlay nutzen und Favoriten mit Jellyfin abgleichen.'),
         ],
         "iPad": [
-            ("Ephyrio für Jellyfin", "Deine Bibliothek,", "nativ auf dem iPad.", "Schnelles Stöbern mit direktem FLAC, Liedtexten und ReplayGain."),
-            ("Wiedergabe", "Albumcover im", "Mittelpunkt.", "Liedtexte, Chromecast & AirPlay, Sleep-Timer und Live-Warteschlange."),
-            ("Offline hören", "Nimm deine Alben", "einfach offline mit.", "Lade Songs, Alben, Interpreten und Playlists in deiner Wunschqualität."),
-            ("Sofortsuche", "Jeden Titel in", "Sekunden finden.", "Durchsuche Songs, Alben, Interpreten und Playlists auf deinem Server."),
-            ("Live-Warteschlange", "Deine Warteschlange", "genau nach Plan.", "Playlists bearbeiten, Konten wechseln und Favoriten synchronisieren."),
+            ('Ephyrio für Jellyfin', 'Deine Bibliothek,', 'nativ auf dem iPad.', 'Schnelles Stöbern mit direktem FLAC, Liedtexten und ReplayGain.'),
+            ('Wiedergabe', 'Albumcover im', 'Mittelpunkt.', 'Liedtexte, Chromecast & AirPlay, Sleep-Timer und Live-Warteschlange.'),
+            ('10-Band-EQ & Crossfade', 'Jedes Band live', 'fein abstimmen.', '10-Band-Equalizer mit Presets, Vorverstärker und sanftem Crossfade.'),
+            ('Offline hören', 'Nimm deine Alben', 'einfach offline mit.', 'Lade Songs, Alben, Interpreten und Playlists in deiner Wunschqualität.'),
+            ('Sofortsuche', 'Jeden Titel in', 'Sekunden finden.', 'Durchsuche Songs, Alben, Interpreten und Playlists auf deinem Server.'),
+            ('Live-Warteschlange', 'Deine Warteschlange', 'genau nach Plan.', 'Playlists bearbeiten, Konten wechseln und Favoriten synchronisieren.'),
         ],
         "Mac": [
-            ("Natives macOS", "Nativer Player ", "für deinen Mac.", "FLAC-Direct-Play, Offline-Downloads mit Qualität, Songtexte & ReplayGain."),
-            ("Volle Mediathek", "Alle Alben und ", "Interpreten.", "Sortierbare Tabelle, volle Playlist-Bearbeitung, Konten und Filter."),
-            ("Sofortsuche", "Durchsuche deinen ", "ganzen Server.", "Tastenkürzel, Sleep-Timer, Medientasten und Übergabe vom iPhone."),
-            ("Drag & Drop", "Warteschlange ", "live bearbeiten.", "Warteschlangen- und Liedtext-Inspektor synchron zu deinem Server."),
+            ('Natives macOS', 'Nativer Player ', 'für deinen Mac.', 'FLAC-Direct-Play, Offline-Downloads mit Qualität, Songtexte & ReplayGain.'),
+            ('10-Band-EQ & Crossfade', 'Echtzeit-10-Band- ', 'EQ & Crossfade.', 'Live-Regler, Presets, Vorverstärker und fließende Titelübergänge.'),
+            ('Volle Mediathek', 'Alle Alben und ', 'Interpreten.', 'Sortierbare Tabelle, volle Playlist-Bearbeitung, Konten und Filter.'),
+            ('Sofortsuche', 'Durchsuche deinen ', 'ganzen Server.', 'Tastenkürzel, Sleep-Timer, Medientasten und Übergabe vom iPhone.'),
+            ('Drag & Drop', 'Warteschlange ', 'live bearbeiten.', 'Warteschlangen- und Liedtext-Inspektor synchron zu deinem Server.'),
         ],
         "TV": [
-            ("Natives Apple TV", "Deine Jellyfin-Musik ", "auf Apple TV.", "Ambient-Modus, synchronisierte Liedtexte, Sleep-Timer & Siri Remote."),
-            ("Großer Bildschirm", "Regale fürs ", "Wohnzimmer.", "Zuletzt gehört, neue Alben, Favoriten, mehrere Konten und Mixes."),
-            ("Wiedergabe", "Scharfe Cover und ", "Zeitleiste.", "Warteschlange, ReplayGain und direkte Übergabe vom iPhone."),
+            ('Natives Apple TV', 'Deine Jellyfin-Musik ', 'auf Apple TV.', 'Ambient-Modus, synchronisierte Liedtexte, Sleep-Timer & Siri Remote.'),
+            ('10-Band-EQ & Crossfade', '10-Band-Equalizer ', 'auf Apple TV.', 'Presets, Vorverstärker, Crossfade und 2×–4× Spulen auf der Zeitleiste.'),
+            ('Großer Bildschirm', 'Regale fürs ', 'Wohnzimmer.', 'Zuletzt gehört, neue Alben, Favoriten, mehrere Konten und Mixes.'),
+            ('Wiedergabe', 'Scharfe Cover und ', 'Zeitleiste.', 'Warteschlange, ReplayGain und direkte Übergabe vom iPhone.'),
         ],
         "Watch": [
-            ("Apple Watch", "Steuerung am", "Handgelenk.", ""),
-            ("Warteschlange", "Direkt zum", "nächsten Song.", ""),
-            ("Schnellzugriff", "Favoriten &", "Playlists.", ""),
+            ('Apple Watch', 'Steuerung am', 'Handgelenk.', ''),
+            ('Warteschlange', 'Direkt zum', 'nächsten Song.', ''),
+            ('Schnellzugriff', 'Favoriten &', 'Playlists.', ''),
         ],
     },
     "fr-FR": {
         "iPhone": [
-            ("Ephyrio pour Jellyfin", "Votre musique,", "depuis votre serveur.", "FLAC direct, paroles synchronisées, ReplayGain et minuteur — gratuit."),
-            ("Écoute hors ligne", "Votre musique,", "même hors ligne.", "Téléchargez titres, albums, artistes et playlists à la qualité voulue."),
-            ("CarPlay et Siri", "Pensé pour", "CarPlay et Siri.", "Index A–Z, playlists, Raccourcis et commande vocale mains libres."),
-            ("App Universelle", "iPhone, iPad,", "Mac et Apple TV.", "Une app native avec widgets, Apple Watch, Chromecast et télécommande."),
-            ("File et Recherche", "Recherche rapide.", "File en direct.", "Éditez playlists et file, diffusez en AirPlay et synchronisez Jellyfin."),
+            ('Ephyrio pour Jellyfin', 'Votre musique,', 'depuis votre serveur.', 'FLAC direct, paroles synchronisées, ReplayGain et minuteur — gratuit.'),
+            ('Égaliseur 10 Bandes & Crossfade', 'Sculptez le son', 'en temps réel.', 'Égaliseur 10 bandes avec préréglages, préampli et fondu enchaîné.'),
+            ('Écoute hors ligne', 'Votre musique,', 'même hors ligne.', 'Téléchargez titres, albums, artistes et playlists à la qualité voulue.'),
+            ('CarPlay et Siri', 'Pensé pour', 'CarPlay et Siri.', 'Index A–Z, playlists, Raccourcis et commande vocale mains libres.'),
+            ('App Universelle', 'iPhone, iPad,', 'Mac et Apple TV.', 'Une app native avec widgets, Apple Watch, Chromecast et télécommande.'),
+            ('File et Recherche', 'Recherche rapide.', 'File en direct.', 'Éditez playlists et file, diffusez en AirPlay et synchronisez Jellyfin.'),
         ],
         "iPad": [
-            ("Ephyrio pour Jellyfin", "Votre bibliothèque,", "native sur iPad.", "Navigation fluide avec FLAC direct, paroles synchronisées et ReplayGain."),
-            ("Lecture en cours", "Vos pochettes au", "premier plan.", "Paroles synchronisées, Chromecast, AirPlay, minuteur et file en direct."),
-            ("Hors ligne", "Emportez vos albums", "partout avec vous.", "Téléchargez titres, albums, artistes et playlists avec qualité au choix."),
-            ("Recherche Rapide", "Trouvez chaque titre", "en un instant.", "Explorez morceaux, albums, artistes et playlists sur tout le serveur."),
-            ("File en Direct", "Composez votre file", "selon vos envies.", "Éditez vos playlists, changez de compte et synchronisez vos favoris."),
+            ('Ephyrio pour Jellyfin', 'Votre bibliothèque,', 'native sur iPad.', 'Navigation fluide avec FLAC direct, paroles synchronisées et ReplayGain.'),
+            ('Lecture en cours', 'Vos pochettes au', 'premier plan.', 'Paroles synchronisées, Chromecast, AirPlay, minuteur et file en direct.'),
+            ('Égaliseur 10 Bandes & Crossfade', 'Réglez chaque', 'bande en direct.', 'Égaliseur 10 bandes avec préréglages, préampli et fondu enchaîné.'),
+            ('Hors ligne', 'Emportez vos albums', 'partout avec vous.', 'Téléchargez titres, albums, artistes et playlists avec qualité au choix.'),
+            ('Recherche Rapide', 'Trouvez chaque titre', 'en un instant.', 'Explorez morceaux, albums, artistes et playlists sur tout le serveur.'),
+            ('File en Direct', 'Composez votre file', 'selon vos envies.', 'Éditez vos playlists, changez de compte et synchronisez vos favoris.'),
         ],
         "Mac": [
-            ("macOS Natif", "Lecteur natif ", "pour votre Mac.", "FLAC direct, Téléchargements hors ligne, paroles et ReplayGain."),
-            ("Bibliothèque Complète", "Parcourez tous vos ", "albums et artistes.", "Tableau triable, édition complète des playlists, comptes et filtres."),
-            ("Recherche Instantanée", "Cherchez sur tout ", "votre serveur.", "Raccourcis clavier, minuteur, touches multimédias et relais iPhone."),
-            ("Glisser-Déposer", "Modifiez votre file ", "en direct.", "Inspecteur de file et paroles synchronisées avec votre serveur."),
+            ('macOS Natif', 'Lecteur natif ', 'pour votre Mac.', 'FLAC direct, Téléchargements hors ligne, paroles et ReplayGain.'),
+            ('Égaliseur 10 Bandes & Crossfade', 'Égaliseur 10 bandes ', 'et crossfade.', 'Curseurs en direct, préréglages, préampli et transitions fluides.'),
+            ('Bibliothèque Complète', 'Parcourez tous vos ', 'albums et artistes.', 'Tableau triable, édition complète des playlists, comptes et filtres.'),
+            ('Recherche Instantanée', 'Cherchez sur tout ', 'votre serveur.', 'Raccourcis clavier, minuteur, touches multimédias et relais iPhone.'),
+            ('Glisser-Déposer', 'Modifiez votre file ', 'en direct.', 'Inspecteur de file et paroles synchronisées avec votre serveur.'),
         ],
         "TV": [
-            ("Apple TV Natif", "Votre musique ", "sur Apple TV.", "Mode Ambiant, paroles synchronisées, minuteur et Siri Remote."),
-            ("Grand Écran", "Pensé pour ", "votre salon.", "Écoutes récentes, albums, favoris, multi-comptes et mix instantanés."),
-            ("Lecture en Cours", "Pochettes nettes et ", "ligne de temps.", "Gestion de file, ReplayGain et transfert instantané depuis l’iPhone."),
+            ('Apple TV Natif', 'Votre musique ', 'sur Apple TV.', 'Mode Ambiant, paroles synchronisées, minuteur et Siri Remote.'),
+            ('Égaliseur 10 Bandes & Crossfade', 'Égaliseur 10 bandes ', 'sur Apple TV.', 'Préréglages, préampli, crossfade et avance rapide 2×–4× sur la timeline.'),
+            ('Grand Écran', 'Pensé pour ', 'votre salon.', 'Écoutes récentes, albums, favoris, multi-comptes et mix instantanés.'),
+            ('Lecture en Cours', 'Pochettes nettes et ', 'ligne de temps.', 'Gestion de file, ReplayGain et transfert instantané depuis l’iPhone.'),
         ],
         "Watch": [
-            ("Apple Watch", "Contrôle au", "poignet.", ""),
-            ("File d’attente", "Passez à", "chaque titre.", ""),
-            ("Accès Rapide", "Favoris et", "playlists.", ""),
+            ('Apple Watch', 'Contrôle au', 'poignet.', ''),
+            ('File d’attente', 'Passez à', 'chaque titre.', ''),
+            ('Accès Rapide', 'Favoris et', 'playlists.', ''),
         ],
     },
     "it": {
         "iPhone": [
-            ("Ephyrio per Jellyfin", "La tua musica,", "dal tuo server.", "FLAC diretto, testi sincronizzati, ReplayGain e timer — gratis."),
-            ("Ascolto offline", "La tua musica,", "anche offline.", "Scarica brani, album, artisti e playlist con qualità configurabile."),
-            ("CarPlay e Siri", "Creato per", "CarPlay e Siri.", "Indice A–Z, playlist, Comandi Rapidi e controllo vocale in auto."),
-            ("App Universale", "iPhone, iPad,", "Mac e Apple TV.", "Un’app nativa con widget, Apple Watch, Chromecast e controllo remoto."),
-            ("Coda e Ricerca", "Ricerca istantanea.", "Coda dal vivo.", "Modifica playlist e coda, usa AirPlay e sincronizza con Jellyfin."),
+            ('Ephyrio per Jellyfin', 'La tua musica,', 'dal tuo server.', 'FLAC diretto, testi sincronizzati, ReplayGain e timer — gratis.'),
+            ('EQ 10 Bande e Crossfade', 'Modella il suono', 'in tempo reale.', 'Equalizzatore a 10 bande con preset, preamplificatore e crossfade.'),
+            ('Ascolto offline', 'La tua musica,', 'anche offline.', 'Scarica brani, album, artisti e playlist con qualità configurabile.'),
+            ('CarPlay e Siri', 'Creato per', 'CarPlay e Siri.', 'Indice A–Z, playlist, Comandi Rapidi e controllo vocale in auto.'),
+            ('App Universale', 'iPhone, iPad,', 'Mac e Apple TV.', 'Un’app nativa con widget, Apple Watch, Chromecast e controllo remoto.'),
+            ('Coda e Ricerca', 'Ricerca istantanea.', 'Coda dal vivo.', 'Modifica playlist e coda, usa AirPlay e sincronizza con Jellyfin.'),
         ],
         "iPad": [
-            ("Ephyrio per Jellyfin", "La tua libreria,", "nativa su iPad.", "Sfoglia album e playlist con FLAC diretto, testi e ReplayGain."),
-            ("In riproduzione", "Copertine sempre", "in primo piano.", "Testi sincronizzati, Chromecast e AirPlay, timer e coda modificabile."),
-            ("Ascolto offline", "Porta i tuoi album", "sempre con te.", "Scarica brani, album, artisti e playlist con la qualità che preferisci."),
-            ("Ricerca Rapida", "Trova ogni brano", "in un secondo.", "Cerca brani, album, artisti e playlist in tutto il tuo server."),
-            ("Coda dal Vivo", "Organizza la coda", "a modo tuo.", "Modifica playlist, cambia account e sincronizza i preferiti."),
+            ('Ephyrio per Jellyfin', 'La tua libreria,', 'nativa su iPad.', 'Sfoglia album e playlist con FLAC diretto, testi e ReplayGain.'),
+            ('In riproduzione', 'Copertine sempre', 'in primo piano.', 'Testi sincronizzati, Chromecast e AirPlay, timer e coda modificabile.'),
+            ('EQ 10 Bande e Crossfade', 'Regola ogni banda', 'in tempo reale.', 'Equalizzatore a 10 bande con preset, preamplificatore e crossfade.'),
+            ('Ascolto offline', 'Porta i tuoi album', 'sempre con te.', 'Scarica brani, album, artisti e playlist con la qualità che preferisci.'),
+            ('Ricerca Rapida', 'Trova ogni brano', 'in un secondo.', 'Cerca brani, album, artisti e playlist in tutto il tuo server.'),
+            ('Coda dal Vivo', 'Organizza la coda', 'a modo tuo.', 'Modifica playlist, cambia account e sincronizza i preferiti.'),
         ],
         "Mac": [
-            ("macOS Nativo", "Lettore nativo ", "per il tuo Mac.", "FLAC diretto, Download offline con qualità, testi e ReplayGain."),
-            ("Libreria Completa", "Esplora tutti gli ", "album e artisti.", "Tabella ordinabile, modifica completa delle playlist, account e filtri."),
-            ("Ricerca Istantanea", "Cerca su tutto ", "il tuo server.", "Scorciatoie, timer, tasti multimediali e passaggio da iPhone."),
-            ("Trascina in Coda", "Modifica la coda ", "dal vivo.", "Ispettore di coda e testi sincronizzati con la tua libreria."),
+            ('macOS Nativo', 'Lettore nativo ', 'per il tuo Mac.', 'FLAC diretto, Download offline con qualità, testi e ReplayGain.'),
+            ('EQ 10 Bande e Crossfade', 'Equalizzatore a 10 ', 'bande e crossfade.', 'Cursori in tempo reale, preset, preampli e transizioni fluide.'),
+            ('Libreria Completa', 'Esplora tutti gli ', 'album e artisti.', 'Tabella ordinabile, modifica completa delle playlist, account e filtri.'),
+            ('Ricerca Istantanea', 'Cerca su tutto ', 'il tuo server.', 'Scorciatoie, timer, tasti multimediali e passaggio da iPhone.'),
+            ('Trascina in Coda', 'Modifica la coda ', 'dal vivo.', 'Ispettore di coda e testi sincronizzati con la tua libreria.'),
         ],
         "TV": [
-            ("Apple TV Nativo", "La tua musica ", "su Apple TV.", "Modalità Ambiente, testi sincronizzati, timer e Siri Remote."),
-            ("Grande Schermo", "Scaffali creati ", "per il salotto.", "Ascolti recenti, nuovi album, preferiti, multi-account e mix."),
-            ("In riproduzione", "Copertine nitide e ", "timeline precisa.", "Gestione coda, ReplayGain e passaggio immediato da iPhone."),
+            ('Apple TV Nativo', 'La tua musica ', 'su Apple TV.', 'Modalità Ambiente, testi sincronizzati, timer e Siri Remote.'),
+            ('EQ 10 Bande e Crossfade', 'Equalizzatore a 10 ', 'bande su Apple TV.', 'Preset, preamplificatore, crossfade e avanzamento 2×–4× sulla timeline.'),
+            ('Grande Schermo', 'Scaffali creati ', 'per il salotto.', 'Ascolti recenti, nuovi album, preferiti, multi-account e mix.'),
+            ('In riproduzione', 'Copertine nitide e ', 'timeline precisa.', 'Gestione coda, ReplayGain e passaggio immediato da iPhone.'),
         ],
         "Watch": [
-            ("Apple Watch", "Controllo dal", "tuo polso.", ""),
-            ("In Coda", "Scegli il", "prossimo brano.", ""),
-            ("Accesso Rapido", "Preferiti e", "playlist.", ""),
+            ('Apple Watch', 'Controllo dal', 'tuo polso.', ''),
+            ('In Coda', 'Scegli il', 'prossimo brano.', ''),
+            ('Accesso Rapido', 'Preferiti e', 'playlist.', ''),
         ],
     },
     "no": {
         "iPhone": [
-            ("Ephyrio for Jellyfin", "Musikken din,", "fra egen server.", "Direkte FLAC, sangtekster, ReplayGain og søvntimer — helt gratis."),
-            ("Offline-lytting", "Musikken din,", "også offline.", "Last ned låter, album, artister og lister med valgfri lydkvalitet."),
-            ("CarPlay og Siri", "Laget for", "CarPlay og Siri.", "A–Å-bibliotek, spillelister, Snarveier og håndfri stemmestyring."),
-            ("Universell Apple-app", "iPhone, iPad,", "Mac og Apple TV.", "Én nativ app med widgeter, Apple Watch, Chromecast og fjernstyring."),
-            ("Kø og Hurtigsøk", "Lynraskt søk.", "Kø i sanntid.", "Rediger lister og kø, strøm via AirPlay og synkroniser med Jellyfin."),
+            ('Ephyrio for Jellyfin', 'Musikken din,', 'fra egen server.', 'Direkte FLAC, sangtekster, ReplayGain og søvntimer — helt gratis.'),
+            ('10-bånds EQ & Crossfade', 'Form lyden din', 'i sanntid.', '10-bånds equalizer med forhåndsinnstillinger, forforsterker og crossfade.'),
+            ('Offline-lytting', 'Musikken din,', 'også offline.', 'Last ned låter, album, artister og lister med valgfri lydkvalitet.'),
+            ('CarPlay og Siri', 'Laget for', 'CarPlay og Siri.', 'A–Å-bibliotek, spillelister, Snarveier og håndfri stemmestyring.'),
+            ('Universell Apple-app', 'iPhone, iPad,', 'Mac og Apple TV.', 'Én nativ app med widgeter, Apple Watch, Chromecast og fjernstyring.'),
+            ('Kø og Hurtigsøk', 'Lynraskt søk.', 'Kø i sanntid.', 'Rediger lister og kø, strøm via AirPlay og synkroniser med Jellyfin.'),
         ],
         "iPad": [
-            ("Ephyrio for Jellyfin", "Biblioteket ditt,", "nativt på iPad.", "Rask navigering med direkte FLAC, sangtekster og ReplayGain."),
-            ("Spiller nå", "Albumomslag i", "fokus.", "Sangtekster, Chromecast og AirPlay, søvntimer og redigerbar kø."),
-            ("Offline-lytting", "Ta albumene med", "overalt offline.", "Last ned sanger, album, artister og lister i valgfri lydkvalitet."),
-            ("Hurtigsøk", "Finn enhver låt", "på sekunder.", "Søk i sanger, album, artister og spillelister på hele serveren."),
-            ("Kø i Sanntid", "Form køen din", "slik du vil.", "Rediger lister, bytt konto og synkroniser favoritter med Jellyfin."),
+            ('Ephyrio for Jellyfin', 'Biblioteket ditt,', 'nativt på iPad.', 'Rask navigering med direkte FLAC, sangtekster og ReplayGain.'),
+            ('Spiller nå', 'Albumomslag i', 'fokus.', 'Sangtekster, Chromecast og AirPlay, søvntimer og redigerbar kø.'),
+            ('10-bånds EQ & Crossfade', 'Juster hvert bånd', 'i sanntid.', '10-bånds equalizer med forhåndsinnstillinger, forforsterker og crossfade.'),
+            ('Offline-lytting', 'Ta albumene med', 'overalt offline.', 'Last ned sanger, album, artister og lister i valgfri lydkvalitet.'),
+            ('Hurtigsøk', 'Finn enhver låt', 'på sekunder.', 'Søk i sanger, album, artister og spillelister på hele serveren.'),
+            ('Kø i Sanntid', 'Form køen din', 'slik du vil.', 'Rediger lister, bytt konto og synkroniser favoritter med Jellyfin.'),
         ],
         "Mac": [
-            ("Nativ macOS", "Nativ spiller ", "for din Mac.", "Direkte FLAC, offline-nedlastinger med kvalitet, sangtekster & ReplayGain."),
-            ("Fullt Bibliotek", "Utforsk alle ", "album og artister.", "Sorterbar tabell, full spillelistredigering, kontoer og filtre."),
-            ("Hurtigsøk", "Søk gjennom ", "hele serveren.", "Hurtigtaster, søvntimer, medietaster og fjernstyring fra iPhone."),
-            ("Dra og Slipp", "Rediger køen ", "i sanntid.", "Kø- og sangtekstpanel synkronisert med biblioteket ditt."),
+            ('Nativ macOS', 'Nativ spiller ', 'for din Mac.', 'Direkte FLAC, offline-nedlastinger med kvalitet, sangtekster & ReplayGain.'),
+            ('10-bånds EQ & Crossfade', 'Sanntids 10-bånds ', 'EQ og crossfade.', 'Direkte frekvensspaker, forhåndsinnstillinger, forforsterker og crossfade.'),
+            ('Fullt Bibliotek', 'Utforsk alle ', 'album og artister.', 'Sorterbar tabell, full spillelistredigering, kontoer og filtre.'),
+            ('Hurtigsøk', 'Søk gjennom ', 'hele serveren.', 'Hurtigtaster, søvntimer, medietaster og fjernstyring fra iPhone.'),
+            ('Dra og Slipp', 'Rediger køen ', 'i sanntid.', 'Kø- og sangtekstpanel synkronisert med biblioteket ditt.'),
         ],
         "TV": [
-            ("Nativ Apple TV", "Musikken din ", "på Apple TV.", "Ambient-modus, synkroniserte sangtekster, søvntimer og Siri Remote."),
-            ("Storskjerm", "Hyller laget ", "for stua.", "Nylig spilt, nye album, favoritter, flere kontoer og mikser."),
-            ("Spiller nå", "Skarpe omslag og ", "tidslinje.", "Køkontroll, ReplayGain og direkte overføring fra iPhone."),
+            ('Nativ Apple TV', 'Musikken din ', 'på Apple TV.', 'Ambient-modus, synkroniserte sangtekster, søvntimer og Siri Remote.'),
+            ('10-bånds EQ & Crossfade', '10-bånds equalizer ', 'på Apple TV.', 'Forhåndsinnstillinger, forforsterker, crossfade og 2×–4× spoling.'),
+            ('Storskjerm', 'Hyller laget ', 'for stua.', 'Nylig spilt, nye album, favoritter, flere kontoer og mikser.'),
+            ('Spiller nå', 'Skarpe omslag og ', 'tidslinje.', 'Køkontroll, ReplayGain og direkte overføring fra iPhone.'),
         ],
         "Watch": [
-            ("Apple Watch", "Styring rett", "fra håndleddet.", ""),
-            ("Neste i køen", "Hopp til", "hvilken låt.", ""),
-            ("Hurtigvalg", "Favoritter og", "spillelister.", ""),
+            ('Apple Watch', 'Styring rett', 'fra håndleddet.', ''),
+            ('Neste i køen', 'Hopp til', 'hvilken låt.', ''),
+            ('Hurtigvalg', 'Favoritter og', 'spillelister.', ''),
         ],
     },
 }
-
 CARPLAY_LABELS = {
     "en-US": ("CarPlay", "Home", "Library", "Playlists", "Search", "“Hey Siri, play Nova Reyes on Ephyrio”"),
     "en-GB": ("CarPlay", "Home", "Library", "Playlists", "Search", "“Hey Siri, play Nova Reyes on Ephyrio”"),
@@ -548,140 +583,8 @@ html, body {
 
 
 def prepare_mac_captures(tmp_root: Path) -> Path:
-    """Composite the 4 new flat-vector demo covers into a temp copy of the Mac captures.
-
-    Leaves docs/design/store/captures/Mac untouched while ensuring Mac slides and iPhone Slide 4
-    display the exact same coherent vector album art as iPhone, iPad, and Apple TV.
-    """
-    out_mac = tmp_root / "Mac"
-    cover_files = {
-        "glass": COVERS / "glass-tides.png",
-        "ember": COVERS / "ember-hours.png",
-        "static": COVERS / "static-bloom.png",
-        "field": COVERS / "fieldnotes.png",
-    }
-
-    # Pre-build masked 1024->target tiles per size/radius
-    tile_cache: dict[tuple[str, int, int, str], Path] = {}
-
-    def get_tile(kind: str, w: int, h: int, shape: str) -> Path:
-        key = (kind, w, h, shape)
-        if key in tile_cache:
-            return tile_cache[key]
-        out_tile = tmp_root / f"tile-{kind}-{w}x{h}-{shape}.png"
-        src = cover_files[kind]
-        if shape == "circle":
-            cx, cy = w // 2, h // 2
-            mask_cmd = f"fill black rectangle 0,0 {w},{h} fill white circle {cx},{cy} {cx},1"
-        else:
-            r = int(shape.split("r")[1])
-            mask_cmd = f"fill black rectangle 0,0 {w},{h} fill white roundrectangle 0,0 {w-1},{h-1} {r},{r}"
-        subprocess.run(
-            [
-                "magick",
-                str(src),
-                "-resize", f"{w}x{h}^",
-                "-gravity", "center",
-                "-extent", f"{w}x{h}",
-                "(",
-                "+clone",
-                "-alpha", "extract",
-                "-draw", mask_cmd,
-                ")",
-                "-alpha", "off",
-                "-compose", "CopyOpacity",
-                "-composite",
-                str(out_tile),
-            ],
-            check=True,
-            capture_output=True,
-        )
-        tile_cache[key] = out_tile
-        return out_tile
-
-    # Gold favorite heart badge mask (28x28 circular badge)
-    badge_mask = tmp_root / "heart-badge-mask.png"
-    subprocess.run(
-        [
-            "magick",
-            "-size", "34x34", "xc:black",
-            "-fill", "white",
-            "-draw", "circle 17,17 17,2",
-            str(badge_mask),
-        ],
-        check=True,
-        capture_output=True,
-    )
-
-    def patch_image(src_png: Path, dst_png: Path, placements: list[tuple[str, int, int, int, int, str]], badges: list[tuple[int, int]]) -> None:
-        dst_png.parent.mkdir(parents=True, exist_ok=True)
-        cmd = ["magick", str(src_png)]
-        for kind, x, y, w, h, shape in placements:
-            tile = get_tile(kind, w, h, shape)
-            cmd.extend([str(tile), "-geometry", f"+{x}+{y}", "-compose", "Over", "-composite"])
-        # Preserve original circular gold favorite heart badges on top of replaced tiles
-        for idx, (bx, by) in enumerate(badges):
-            badge_crop = tmp_root / f"badge-{dst_png.parent.name}-{dst_png.stem}-{idx}.png"
-            subprocess.run(
-                [
-                    "magick", str(src_png),
-                    "-crop", f"34x34+{bx}+{by}", "+repage",
-                    str(badge_mask), "-alpha", "off", "-compose", "CopyOpacity", "-composite",
-                    str(badge_crop),
-                ],
-                check=True,
-                capture_output=True,
-            )
-            cmd.extend([str(badge_crop), "-geometry", f"+{bx}+{by}", "-compose", "Over", "-composite"])
-        cmd.extend(["-colorspace", "sRGB", "-alpha", "off", "-depth", "8", "-define", "png:color-type=2", str(dst_png)])
-        subprocess.run(cmd, check=True, capture_output=True)
-
-    # Exact pixel coordinates measured across all 6 Mac locales (1280x800)
-    home_placements = [
-        ("glass", 234, 125, 160, 160, "r12"),
-        ("glass", 414, 125, 160, 160, "r12"),
-        ("glass", 594, 125, 160, 160, "r12"),
-        ("glass", 234, 411, 160, 160, "r12"),
-        ("ember", 414, 411, 160, 160, "r12"),
-        ("static", 594, 411, 160, 160, "r12"),
-        ("field", 774, 411, 160, 160, "r12"),
-        ("glass", 146, 716, 55, 55, "r8"),
-    ]
-    home_badges = [(355, 532)]
-
-    albums_placements = [
-        ("ember", 234, 76, 152, 152, "r12"),
-        ("field", 408, 76, 152, 152, "r12"),
-        ("glass", 582, 76, 152, 152, "r12"),
-        ("static", 756, 76, 152, 152, "r12"),
-        ("glass", 146, 716, 55, 55, "r8"),
-    ]
-    albums_badges = [(695, 189)]
-
-    search_placements = [
-        ("glass", 234, 185, 151, 151, "r12"),
-        ("glass", 405, 185, 150, 151, "r12"),
-        ("glass", 576, 185, 150, 151, "r12"),
-        ("glass", 234, 448, 151, 151, "circle"),
-        ("glass", 146, 716, 55, 55, "r8"),
-    ]
-
-    queue_placements = home_placements + [
-        ("glass", 992, 113, 40, 40, "r6"),
-        ("glass", 992, 177, 40, 40, "r6"),
-        ("glass", 992, 241, 40, 40, "r6"),
-    ]
-
-    for cap_loc in sorted(set(CAPTURE_LOCALE.values())):
-        src_dir = CAPTURES / "Mac" / cap_loc
-        dst_dir = out_mac / cap_loc
-        patch_image(src_dir / "01-home.png", dst_dir / "01-home.png", home_placements, home_badges)
-        patch_image(src_dir / "02-albums.png", dst_dir / "02-albums.png", albums_placements, albums_badges)
-        patch_image(src_dir / "03-search.png", dst_dir / "03-search.png", search_placements, [])
-        patch_image(src_dir / "05-queue.png", dst_dir / "05-queue.png", queue_placements, home_badges)
-
-    return out_mac
-
+    """Use freshly captured native Mac screenshots directly (real demo covers are bundled in StoreCaptureMode)."""
+    return CAPTURES / "Mac"
 
 def iphone_header_html(eyebrow: str, line1: str, line2: str, subtitle: str, uid: str, hl_size: int | None = None) -> str:
     size_attr = f' style="font-size:{hl_size}px"' if hl_size is not None else ""
@@ -795,6 +698,21 @@ html, body, .canvas { width: 1206px; height: 2622px; }
     <img class="phone-screen" src="{shot}" alt="Now Playing"/>
   </div></div></div>"""
     elif idx == 1:
+        shot = b64_uri(iphone_dir / "06-equalizer.png")
+        extra_css += """
+.phone-stage {
+  position: absolute; left: 50%; top: 730px;
+  transform: translateX(-50%) rotate(1.4deg);
+  width: 920px; height: 1980px; z-index: 15;
+}
+.phone-shell { width: 100%; height: 100%; }
+"""
+        body = f"""
+  <div class="phone-stage"><div class="phone-shell"><div class="phone-screen-wrap">
+    <div class="dynamic-island"></div>
+    <img class="phone-screen" src="{shot}" alt="10-Band Equalizer"/>
+  </div></div></div>"""
+    elif idx == 2:
         shot = b64_uri(iphone_dir / "05-downloads.png")
         extra_css += """
 .phone-stage {
@@ -809,7 +727,7 @@ html, body, .canvas { width: 1206px; height: 2622px; }
     <div class="dynamic-island"></div>
     <img class="phone-screen" src="{shot}" alt="Offline Downloads"/>
   </div></div></div>"""
-    elif idx == 2:
+    elif idx == 3:
         cp_title, t_home, t_lib, t_pl, t_search, siri_quote = CARPLAY_LABELS[locale]
         cover_uri = b64_uri(COVERS / "glass-tides.png")
         home_uri = b64_uri(iphone_dir / "01-home.png")
@@ -921,7 +839,7 @@ html, body, .canvas { width: 1206px; height: 2622px; }
     <div class="dynamic-island"></div>
     <img class="phone-screen" src="{home_uri}" alt="Ephyrio Home"/>
   </div></div></div>"""
-    elif idx == 3:
+    elif idx == 4:
         mac_uri = b64_uri(mac_dir / cap_loc / "02-albums.png")
         tv_uri = b64_uri(tv_dir / "04-player.png")
         phone_uri = b64_uri(iphone_dir / "03-player.png")
@@ -1034,7 +952,7 @@ def render_ipad_html(locale: str, idx: int, spec: tuple[str, str, str, str]) -> 
     w, h = 2064, 2752
     eyebrow, line1, line2, subtitle = spec
     cap_loc = CAPTURE_LOCALE[locale]
-    files = ["01-home.png", "03-player.png", "05-downloads.png", "02-search.png", "04-queue.png"]
+    files = ["01-home.png", "03-player.png", "06-equalizer.png", "05-downloads.png", "02-search.png", "04-queue.png"]
     shot_uri = b64_uri(CAPTURES / "iPad" / cap_loc / files[idx])
     uid = f"ipad-{locale}-{idx}"
     tilt = "-0.8deg" if idx % 2 == 0 else "0.8deg"
@@ -1107,7 +1025,7 @@ def render_landscape_html(family: str, locale: str, idx: int, spec: tuple[str, s
     uid = f"{family.lower()}-{locale}-{idx}"
     if family == "Mac":
         w, h = 1280, 800
-        files = ["01-home.png", "02-albums.png", "03-search.png", "05-queue.png"]
+        files = ["01-home.png", "06-equalizer.png", "02-albums.png", "03-search.png", "05-queue.png"]
         shot_uri = b64_uri(mac_dir / cap_loc / files[idx])
         pad_top, pad_x = 34, 72
         eb_size, hl_size, sub_size = 18, 42, 20
@@ -1115,7 +1033,7 @@ def render_landscape_html(family: str, locale: str, idx: int, spec: tuple[str, s
         frame_top, frame_w, frame_h, frame_rad, frame_pad = 196, 900, 562, 20, 8
     else:
         w, h = 1920, 1080
-        files = ["04-player.png", "01-home.png", "05-queue.png"]
+        files = ["04-player.png", "06-equalizer.png", "01-home.png", "05-queue.png"]
         shot_uri = b64_uri(CAPTURES / "TV" / cap_loc / files[idx])
         pad_top, pad_x = 50, 110
         eb_size, hl_size, sub_size = 24, 62, 28

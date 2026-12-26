@@ -22,7 +22,13 @@ struct NowPlayingView: View {
     @Environment(\.artworkStore) private var store
     @State private var wash: Color?
     @State private var showsDevices = false
-    @State private var showsEqualizer = false
+    @State private var showsEqualizer: Bool = {
+        #if DEBUG
+        return StoreCaptureMode.isActive && StoreCaptureMode.scene == "equalizer"
+        #else
+        return false
+        #endif
+    }()
     @State private var panel: Panel = {
         #if DEBUG
         if StoreCaptureMode.isActive {

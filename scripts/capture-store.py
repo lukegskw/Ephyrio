@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Capture real DEBUG views with original demo art, then validate RGB store PNGs."""
-import argparse, hashlib, html, json, os, shutil, signal, struct, subprocess, tempfile, time
+import argparse, base64, hashlib, html, json, os, shutil, signal, struct, subprocess, tempfile, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/release-materials/screenshots'
 LANGUAGES = {'en-US':'en', 'pt-BR':'pt-BR', 'es-ES':'es', 'de-DE':'de', 'fr-FR':'fr', 'it':'it'}
 SCENES = {
-    'iPhone':['home','search','player','queue','downloads'],
-    'iPad':['home','search','player','queue','downloads'],
-    'TV':['home','library','search','player','queue'],
-    'Mac':['home','albums','search','artists','queue'],
+    'iPhone':['home','search','player','queue','downloads','equalizer'],
+    'iPad':['home','search','player','queue','downloads','equalizer'],
+    'TV':['home','library','search','player','queue','equalizer'],
+    'Mac':['home','albums','search','artists','queue','equalizer'],
 }
 SIZES = {'iPhone':(1206,2622), 'iPad':(2064,2752), 'TV':(1920,1080), 'Mac':(1280,800)}
 
@@ -53,6 +53,45 @@ def present_mac(products, output, identity, locale, scene):
     pidfile.write_text(json.dumps({'pid':process.pid}))
     print('Presented silent Mac fixture:',locale,scene,'PID',process.pid,flush=True)
 
+def capture_mac(products, output, identity):
+    app = output.parent / 'capture-app/Ephyrio.app'
+    if app.exists():
+        shutil.rmtree(app)
+    shutil.copytree(products / 'Debug/Ephyrio.app', app)
+    shutil.copytree(ROOT / 'docs/release/media/covers', app / 'Contents/Resources/StoreCovers', dirs_exist_ok=True)
+    run(['codesign', '--force', '--deep', '--sign', identity, '--preserve-metadata=entitlements', str(app)])
+    with tempfile.TemporaryDirectory(prefix='ephyrio-mac-shot-') as folder:
+        for locale, language in LANGUAGES.items():
+            for index, scene in enumerate(SCENES['Mac'], 1):
+                raw = Path(folder) / f'{locale}-{index:02d}-{scene}.png'
+                target = output / 'Mac' / locale / f'{index:02d}-{scene}.png'
+                target.parent.mkdir(parents=True, exist_ok=True)
+                res = run([
+                    str(app / 'Contents/MacOS/Ephyrio'),
+                    '--ui-testing-mac', '--store-capture',
+                    '--store-scene', scene,
+                    '--app-language', language,
+                    '-AppleLanguages', f'({language})',
+                    '--store-output', '-',
+                ], timeout=30, text=True)
+                b64 = None
+                for line in res.stdout.splitlines():
+                    if line.startswith('EPHYRIO_PNG_B64:'):
+                        b64 = line.split(':', 1)[1].strip()
+                        break
+                if not b64:
+                    raise RuntimeError(f'Missing Mac capture stdout payload: {locale}/{scene}')
+                raw.write_bytes(base64.b64decode(b64))
+                run([
+                    'magick', str(raw),
+                    '-resize', '1280x800!',
+                    '-background', '#0d100e', '-alpha', 'remove', '-alpha', 'off',
+                    '-colorspace', 'sRGB', '-depth', '8', '-define', 'png:color-type=2',
+                    str(target),
+                ])
+                print('Mac', locale, scene, flush=True)
+
+
 def capture_simulator(udid, family, scene, language, target):
     args=['--ui-testing-tv' if family=='TV' else '--ui-testing-shell', '--store-capture',
           '--store-scene',scene,'--app-language',language,'-AppleLanguages',f'({language})']
@@ -69,6 +108,8 @@ def capture_simulator(udid, family, scene, language, target):
                 text=' '.join(json.loads(run([str(ROOT/'build/release-materials/recognize-capture'),str(raw)],text=True).stdout)).casefold()
                 if scene=='library':
                     expected={'en':'albums','pt-BR':'álbuns','es':'álbumes','de':'alben','fr':'albums','it':'album'}[language]
+                elif scene=='equalizer':
+                    expected='16k'
                 else:expected='low tide'
                 if expected in text:
                     rgb(raw,target);return
@@ -126,9 +167,11 @@ def main():
     families=a.families or ['iPhone','iPad','TV']
     for family in families:
         if family=='Mac':
-            raise SystemExit('Mac scenes use --present-mac and native CUA capture; see STORE-ASSETS.md.')
+            capture_mac(a.products, a.output, a.mac_sign_identity)
+            continue
         else:
             udid=devices[family]
+            run(['xcrun','simctl','bootstatus',udid,'-b'], timeout=120)
             app=a.products/('Debug-appletvsimulator' if family=='TV' else 'Debug-iphonesimulator')/'Ephyrio.app'
             run(['xcrun','simctl','install',udid,str(app)])
             container=Path(run(['xcrun','simctl','get_app_container',udid,'com.gigliodev.ephyrio','data'],text=True).stdout.strip())

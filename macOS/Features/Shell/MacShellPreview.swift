@@ -11,13 +11,22 @@ import JellyCore
     let downloads: DownloadManager
     let streaming: StreamingSettingsModel
     private init() {
-        player = PlayerEngine(backend: MacSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
+        let backend = MacSilentBackend()
+        player = PlayerEngine(backend: backend) { URL(string: "https://audio.invalid/\($0.id)") }
         let args = ProcessInfo.processInfo.arguments
         if !args.contains("--empty-queue") {
             player.play(ComponentPreviewData.tracks, startingAt: args.contains("--long-title") ? 2 : 0)
+            if StoreCaptureMode.isActive {
+                backend.onEvent?(.timeChanged(elapsed: 94, duration: 222))
+                backend.onEvent?(.streamMetricsChanged(StreamMetrics(codec: "FLAC", bitrateKbps: 2_304, sampleRateHz: 96_000, bitDepth: 24)))
+            }
             player.pause()
         }
         let streaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
+        if StoreCaptureMode.isActive {
+            streaming.setCrossfadeSeconds(6)
+            streaming.setEqualizer(EqualizerSettings(isEnabled: true, preset: .bassBoost, preampDB: -1))
+        }
         let downloads = DownloadManager(
             store: DownloadFileStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("mac-download-preview-" + UUID().uuidString)),
             transport: MacPreviewDownloadTransport(), validate: { _ in true }, quality: { streaming.downloadQuality })
@@ -250,6 +259,22 @@ private struct MacPreviewWindowProbe: NSViewRepresentable {
                     window.setFrame(frame, display: true)
                     window.makeKeyAndOrderFront(nil)
                     NSApplication.shared.activate()
+                    if let outIndex = arguments.firstIndex(of: "--store-output"), arguments.indices.contains(outIndex + 1) {
+                        let outArg = arguments[outIndex + 1]
+                        try? await Task.sleep(for: .milliseconds(1600))
+                        if let png = Self.captureWindowPNG(window) {
+                            if outArg == "-" {
+                                let line = "EPHYRIO_PNG_B64:" + png.base64EncodedString() + "\n"
+                                FileHandle.standardOutput.write(Data(line.utf8))
+                                try? FileHandle.standardOutput.synchronize()
+                            } else {
+                                let outURL = URL(fileURLWithPath: outArg)
+                                try? FileManager.default.createDirectory(at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                                try? png.write(to: outURL)
+                            }
+                        }
+                        exit(0)
+                    }
                 } else if arguments.contains("--minimum-window") {
                     var frame = window.frame
                     frame.size = window.minSize
@@ -259,6 +284,71 @@ private struct MacPreviewWindowProbe: NSViewRepresentable {
                     StartupTrace.log("Mac fixture window frame \(window.frame), minimum \(window.minSize)")
                 }
             }
+        }
+
+        private static func flattenVisualEffects(in view: NSView) {
+            if let vev = view as? NSVisualEffectView {
+                vev.state = .inactive
+                vev.wantsLayer = true
+                vev.layer?.backgroundColor = CGColor(red: 0.086, green: 0.102, blue: 0.094, alpha: 1.0)
+                if let sublayers = vev.layer?.sublayers {
+                    for sub in sublayers where String(describing: type(of: sub)).contains("Backdrop") || String(describing: type(of: sub)).contains("Material") {
+                        sub.isHidden = true
+                    }
+                }
+            }
+            for child in view.subviews {
+                flattenVisualEffects(in: child)
+            }
+        }
+
+        private static func captureWindowPNG(_ window: NSWindow) -> Data? {
+            guard let rootView = window.contentView?.superview ?? window.contentView else { return nil }
+            let size = rootView.bounds.size
+            let width = max(Int(size.width.rounded()), 1)
+            let height = max(Int(size.height.rounded()), 1)
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            guard let ctx = CGContext(
+                data: nil, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return nil }
+
+            // Fill with the app's graphite ink background and flatten WindowServer-only backdrop layers so the
+            // native sidebar items remain crisp in offscreen renders.
+            ctx.setFillColor(red: 0.051, green: 0.063, blue: 0.055, alpha: 1.0)
+            ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+
+            flattenVisualEffects(in: rootView)
+            rootView.layoutSubtreeIfNeeded()
+            if let baseRep = rootView.bitmapImageRepForCachingDisplay(in: rootView.bounds) {
+                rootView.cacheDisplay(in: rootView.bounds, to: baseRep)
+                if let cg = baseRep.cgImage {
+                    ctx.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+                }
+            }
+
+            if let sheet = window.attachedSheet,
+               let sheetView = sheet.contentView?.superview ?? sheet.contentView {
+                sheetView.layoutSubtreeIfNeeded()
+                ctx.setFillColor(red: 0, green: 0, blue: 0, alpha: 0.42)
+                ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+                let ox = sheet.frame.origin.x - window.frame.origin.x
+                let oy = sheet.frame.origin.y - window.frame.origin.y
+                ctx.saveGState()
+                ctx.translateBy(x: ox, y: oy)
+                if let sheetLayer = sheetView.layer {
+                    sheetLayer.render(in: ctx)
+                } else if let sheetRep = sheetView.bitmapImageRepForCachingDisplay(in: sheetView.bounds),
+                          let cg = sheetRep.cgImage {
+                    ctx.draw(cg, in: CGRect(origin: .zero, size: sheet.frame.size))
+                }
+                ctx.restoreGState()
+            }
+
+            guard let cgImage = ctx.makeImage() else { return nil }
+            let bitmap = NSBitmapImageRep(cgImage: cgImage)
+            return bitmap.representation(using: .png, properties: [:])
         }
     }
 }

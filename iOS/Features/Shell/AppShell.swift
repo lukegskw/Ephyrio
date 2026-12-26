@@ -33,7 +33,7 @@ struct AppShell: View {
     @State private var isSigningOut = false
     @State private var showsNowPlaying: Bool = {
         #if DEBUG
-        return StoreCaptureMode.isActive && ["player", "queue"].contains(StoreCaptureMode.scene)
+        return StoreCaptureMode.isActive && ["player", "queue", "equalizer"].contains(StoreCaptureMode.scene)
         #else
         return false
         #endif

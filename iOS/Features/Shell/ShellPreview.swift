@@ -26,6 +26,10 @@ struct ShellPreview: View {
 
     init(queued: Bool) {
         let streaming = StreamingSettingsModel(store: InMemoryStreamingSettings())
+        if StoreCaptureMode.isActive {
+            streaming.setCrossfadeSeconds(6)
+            streaming.setEqualizer(EqualizerSettings(isEnabled: true, preset: .bassBoost, preampDB: -1))
+        }
         let player = Self.player(queued: queued)
         _streaming = State(initialValue: streaming)
         _player = State(initialValue: player)
@@ -136,7 +140,10 @@ struct ShellPreview: View {
         if queued {
             player.play(ComponentPreviewData.tracks)
             backend.onEvent?(.timeChanged(elapsed: 94, duration: 222))
-            if StoreCaptureMode.isActive { player.pause() }
+            if StoreCaptureMode.isActive {
+                backend.onEvent?(.streamMetricsChanged(StreamMetrics(codec: "FLAC", bitrateKbps: 2_304, sampleRateHz: 96_000, bitDepth: 24)))
+                player.pause()
+            }
         }
         return player
     }

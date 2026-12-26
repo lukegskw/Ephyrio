@@ -53,11 +53,23 @@ import JellyCore
             return SearchResults(tracks: tracks, albums: albums, artists: artists, playlists: playlists)
         }
         if StoreCaptureMode.isActive && StoreCaptureMode.scene == "search" { search.setQuery("Nova"); search.submit() }
-        let engine = PlayerEngine(backend: TVSilentBackend()) { URL(string: "https://audio.invalid/\($0.id)") }
+        if StoreCaptureMode.isActive {
+            streaming.setCrossfadeSeconds(6)
+            streaming.setEqualizer(EqualizerSettings(isEnabled: true, preset: .bassBoost, preampDB: -1))
+        }
+        let backend = TVSilentBackend()
+        let engine = PlayerEngine(backend: backend) { URL(string: "https://audio.invalid/\($0.id)") }
         player = engine
         sleepTimer = SleepTimer(engine: engine)
         lyrics = Self.makePreviewLyrics()
-        if !ProcessInfo.processInfo.arguments.contains("--tv-empty-queue") { player.play(tracks); player.pause() }
+        if !ProcessInfo.processInfo.arguments.contains("--tv-empty-queue") {
+            player.play(tracks)
+            if StoreCaptureMode.isActive {
+                backend.onEvent?(.timeChanged(elapsed: 94, duration: 222))
+                backend.onEvent?(.streamMetricsChanged(StreamMetrics(codec: "FLAC", bitrateKbps: 2_304, sampleRateHz: 96_000, bitDepth: 24)))
+            }
+            player.pause()
+        }
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--tv-query"),
            ProcessInfo.processInfo.arguments.indices.contains(index + 1) {
             search.setQuery(ProcessInfo.processInfo.arguments[index + 1])
@@ -145,7 +157,7 @@ struct TVPreviewView: View {
         let args = ProcessInfo.processInfo.arguments
         if StoreCaptureMode.isActive {
             switch StoreCaptureMode.scene {
-            case "player", "queue": return .nowPlaying
+            case "player", "queue", "equalizer": return .nowPlaying
             case "search": return .search
             case "library": return .library
             default: return .home
