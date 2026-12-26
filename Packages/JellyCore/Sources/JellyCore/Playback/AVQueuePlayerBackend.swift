@@ -43,6 +43,8 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     private var player = AVQueuePlayer()
     private var currentItem: AVPlayerItem?
+    private var currentLoadTask: Task<Void, Never>?
+    private var currentLoadGeneration: UInt64 = 0
     private var nextItem: AVPlayerItem?
     private var pendingNextURL: URL?
     private var nextPreloadTask: Task<Void, Never>?
@@ -103,6 +105,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     public func load(current: URL, next: URL?, autoplay: Bool) {
         cancelCrossfade()
+        cancelCurrentLoad()
         cancelNextPreload()
         cancelEQAttachTasks()
         if player.status == .failed {
@@ -127,14 +130,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         }
 
         player.automaticallyWaitsToMinimizeStalling = !current.isFileURL
-
-        let (item, gainState) = makeItem(current, initialGain: userVolume * gainScale)
-        currentItem = item
-        currentGainState = gainState
-        player.insert(item, after: nil)
-
-        intendedPlaying = autoplay
-        autoplay ? player.play() : player.pause()
+        insertCurrentItem(url: current, autoplay: autoplay)
     }
 
     public func setNext(_ url: URL?) {
@@ -198,6 +194,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             let seekURL = StreamURLBuilder.withStartTimeTicks(target, on: baseURL)
             streamTimeOffset = target
 
+            cancelCurrentLoad()
             cancelNextPreload()
             cancelEQAttachTasks()
             player.removeAllItems()
@@ -207,16 +204,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
             nextItem = nil
             nextGainState = nil
 
-            let (newItem, newGainState) = makeItem(seekURL, initialGain: userVolume * gainScale)
-            currentItem = newItem
-            currentGainState = newGainState
-            player.insert(newItem, after: nil)
-
-            if intendedPlaying {
-                player.play()
-            } else {
-                player.pause()
-            }
+            insertCurrentItem(url: seekURL, autoplay: intendedPlaying)
 
             onEvent?(.timeChanged(elapsed: target, duration: nil))
             return
@@ -241,6 +229,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     public func stop() {
         intendedPlaying = false
         cancelCrossfade()
+        cancelCurrentLoad()
         cancelNextPreload()
         cancelEQAttachTasks()
         player.pause()
@@ -285,6 +274,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     private func rebuildPlayer() {
         cancelCrossfade()
+        cancelCurrentLoad()
         cancelNextPreload()
         cancelEQAttachTasks()
         if let timeObserver {
@@ -325,6 +315,58 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         // Skip redundant writes to `AVPlayer.volume` so CoreAudio is not disturbed while playing.
         if targetPlayer.volume != desiredPlayerVolume {
             targetPlayer.volume = desiredPlayerVolume
+        }
+    }
+
+    private func cancelCurrentLoad() {
+        currentLoadGeneration &+= 1
+        currentLoadTask?.cancel()
+        currentLoadTask = nil
+    }
+
+    private func insertCurrentItem(url: URL, autoplay: Bool) {
+        let (item, gainState) = makeItem(url, initialGain: userVolume * gainScale)
+        currentItem = item
+        currentGainState = gainState
+        intendedPlaying = autoplay
+
+        if looksLikeHLS(url) {
+            player.insert(item, after: nil)
+            autoplay ? player.play() : player.pause()
+            return
+        }
+
+        // Prepare and attach the audio tap while `item` is still detached from `AVQueuePlayer`. Mutating
+        // `currentItem.audioMix` after `player.play()` has already started rendering audio forces CoreAudio to rebuild
+        // the live audio graph — most noticeable as a brief hiccup a few seconds into the first track after launch.
+        currentLoadGeneration &+= 1
+        let generation = currentLoadGeneration
+        let expectedItemID = ObjectIdentifier(item)
+        currentLoadTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let tracks = (try? await item.asset.loadTracks(withMediaType: .audio)) ?? []
+            if self.currentLoadGeneration == generation {
+                self.currentLoadTask = nil
+            }
+            guard !Task.isCancelled,
+                  self.currentLoadGeneration == generation,
+                  let liveCurrent = self.currentItem,
+                  ObjectIdentifier(liveCurrent) == expectedItemID else {
+                return
+            }
+            gainState.setTargetGain(self.userVolume * self.gainScale)
+            if let audioTrack = tracks.first {
+                self.configureTapVolumeBridge(for: gainState)
+                liveCurrent.audioMix = EqualizerAudioTap.makeAudioMix(
+                    for: audioTrack, state: self.equalizerTapState, gainState: gainState
+                )
+            }
+            self.player.insert(liveCurrent, after: nil)
+            if self.intendedPlaying {
+                self.player.play()
+            } else {
+                self.player.pause()
+            }
         }
     }
 
@@ -483,7 +525,6 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         case .readyToPlay:
             materializeNextIfReady()
             inspectCurrentItemMetrics()
-            attachAudioTapIfNeeded(to: currentItem, gainState: currentGainState)
         default:
             break
         }
@@ -498,6 +539,9 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     private func currentItemChanged() {
         let now = player.currentItem
+        // Ignore `player.currentItem == nil` notifications while a newly loaded `currentItem` is preparing its audio
+        // mix before insertion (e.g. the async KVO from `player.removeAllItems()` during a track switch).
+        if now == nil, currentLoadTask != nil { return }
         guard now !== currentItem else { return }
 
         cancelNextPreload()
@@ -603,6 +647,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     private func beginCrossfade(duration effectiveFade: TimeInterval) {
         guard let standbyPlayer, let standbyItem, crossfadeTask == nil else { return }
+        cancelCurrentLoad()
         cancelNextPreload()
 
         let outgoing = player
