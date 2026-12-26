@@ -117,7 +117,9 @@ public struct StreamInfo: Sendable, Equatable {
         return formattedSampleRate
     }
 
-    /// The concise format portion shown before the delivery method.
+    /// The concise format portion shown before the delivery method. Bitrate appears on the pill only for transcodes
+    /// (confirming the configured bitrate cap); Direct Play and Offline keep the pill clean and expose bitrate in the
+    /// detail popover.
     public var compactFormatLabel: String {
         if delivery == .transcode {
             if let codec, let bitrateKbps, bitrateKbps > 0 { return "\(codec) \(bitrateKbps) kbps" }
@@ -125,8 +127,6 @@ public struct StreamInfo: Sendable, Equatable {
             if let bitrateKbps, bitrateKbps > 0 { return "\(bitrateKbps) kbps" }
             return ""
         }
-        if isLossless, let codec { return codec }
-        if let codec, let bitrateKbps, bitrateKbps > 0 { return "\(codec) \(bitrateKbps) kbps" }
         return codec ?? ""
     }
 
@@ -152,10 +152,19 @@ public struct StreamInfo: Sendable, Equatable {
             resolvedDelivery = delivery
         }
 
+        // Once a non-HLS track's bitrate has been measured, keep it stable so incremental VBR estimates don't jitter
+        // across play/pause cycles.
+        let resolvedBitrateKbps: Int?
+        if isVerified, !metrics.isHLS, let existing = bitrateKbps {
+            resolvedBitrateKbps = existing
+        } else {
+            resolvedBitrateKbps = metrics.bitrateKbps ?? bitrateKbps
+        }
+
         return StreamInfo(
             delivery: resolvedDelivery,
             codec: resolvedCodec,
-            bitrateKbps: metrics.bitrateKbps ?? bitrateKbps,
+            bitrateKbps: resolvedBitrateKbps,
             sampleRateHz: metrics.sampleRateHz ?? sampleRateHz,
             bitDepth: metrics.bitDepth ?? bitDepth,
             isVerified: true

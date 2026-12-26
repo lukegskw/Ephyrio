@@ -11,6 +11,8 @@ import JellyCore
         #expect(StreamQualityBadge(info: verified, compact: true).badgeText == "FLAC · Direct Play")
         let transcode = StreamInfo(delivery: .transcode, codec: "AAC", bitrateKbps: 192)
         #expect(StreamQualityBadge(info: transcode).badgeText == "AAC 192 kbps · Transcode")
+        let directMP3 = StreamInfo(delivery: .directPlay, codec: "MP3", bitrateKbps: 320, sampleRateHz: 44_100, isVerified: true)
+        #expect(StreamQualityBadge(info: directMP3).badgeText == "MP3 · Direct Play")
         let offline = StreamInfo(delivery: .offline, codec: "FLAC", sampleRateHz: 44_100, bitDepth: 16)
         #expect(StreamQualityBadge(info: offline).badgeText == "FLAC · 16-bit / 44.1 kHz · Offline")
         #expect(StreamQualityBadge(info: StreamInfo(delivery: .offline)).badgeText == "Offline")

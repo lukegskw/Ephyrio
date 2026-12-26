@@ -785,10 +785,13 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
         let lastEvent = item.accessLog()?.events.last
         let uri = lastEvent?.uri?.lowercased() ?? ""
         let isHLS = uri.contains(".m3u8") || uri.contains(".ts") || uri.contains("/hls")
-        let accessLogBitrateKbps: Int? = {
-            let indicated = lastEvent?.indicatedBitrate ?? 0
-            let observed = lastEvent?.observedBitrate ?? 0
-            let bps = indicated > 0 ? indicated : observed
+        let isProgressiveTranscode = (item.asset as? AVURLAsset).map {
+            StreamURLBuilder.isProgressiveTranscodeURL($0.url)
+        } ?? false
+        // Only trust `indicatedBitrate` (the manifest's declared encoding rate). `observedBitrate` measures
+        // instantaneous network download throughput and fluctuates wildly across play/pause bursts.
+        let indicatedBitrateKbps: Int? = {
+            let bps = lastEvent?.indicatedBitrate ?? 0
             guard bps > 0 else { return nil }
             let kbps = Int((bps / 1000.0).rounded())
             return kbps >= 8 ? kbps : nil
@@ -814,14 +817,14 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
                     }
                 }
             }
-            if let rate = try? await track.load(.estimatedDataRate), rate > 8000 {
+            if !isProgressiveTranscode, let rate = try? await track.load(.estimatedDataRate), rate > 8000 {
                 trackBitrateKbps = Int((Double(rate) / 1000.0).rounded())
             }
         }
 
         guard !Task.isCancelled, currentItem === item else { return }
 
-        let bitrateKbps = isHLS ? (accessLogBitrateKbps ?? trackBitrateKbps) : (trackBitrateKbps ?? accessLogBitrateKbps)
+        let bitrateKbps = isHLS ? (indicatedBitrateKbps ?? trackBitrateKbps) : (trackBitrateKbps ?? indicatedBitrateKbps)
         let metrics = StreamMetrics(codec: codec, bitrateKbps: bitrateKbps,
                                     sampleRateHz: sampleRateHz, bitDepth: bitDepth, isHLS: isHLS)
 

@@ -100,6 +100,26 @@ private func fileURL(_ name: String) -> URL {
         #expect(merged.delivery == .offline)
     }
 
+    @Test func compactFormatLabelShowsBitrateOnlyForTranscodes() {
+        let directMP3 = StreamInfo(delivery: .directPlay, codec: "MP3", bitrateKbps: 320, isVerified: true)
+        #expect(directMP3.compactFormatLabel == "MP3")
+        #expect(directMP3.technicalSummary == "320 kbps")
+
+        let offlineMP3 = StreamInfo(delivery: .offline, codec: "MP3", bitrateKbps: 320, isVerified: true)
+        #expect(offlineMP3.compactFormatLabel == "MP3")
+
+        let transcodeAAC = StreamInfo(delivery: .transcode, codec: "AAC", bitrateKbps: 192, isVerified: true)
+        #expect(transcodeAAC.compactFormatLabel == "AAC 192 kbps")
+    }
+
+    @Test func mergingKeepsVerifiedNonHLSBitrateStableAcrossSubsequentUpdates() {
+        let baseline = StreamInfo(delivery: .directPlay, codec: "MP3")
+        let first = baseline.merging(StreamMetrics(codec: "MP3", bitrateKbps: 320, sampleRateHz: 44100))
+        let afterPauseResume = first.merging(StreamMetrics(codec: "MP3", bitrateKbps: 287, sampleRateHz: 44100))
+        #expect(first.bitrateKbps == 320)
+        #expect(afterPauseResume.bitrateKbps == 320)
+    }
+
     @Test(arguments: [
         (44100, "44.1 kHz"), (48000, "48 kHz"), (88200, "88.2 kHz"), (192000, "192 kHz"),
     ])
