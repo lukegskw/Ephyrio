@@ -38,8 +38,8 @@ public final class InMemoryStreamingSettings: StreamingSettingsStore, @unchecked
     public func save(_ settings: StreamingSettings) { lock.withLock { value = settings } }
 }
 
-/// The live streaming choices. The player reads `settings` every time it builds a stream address and reloads the
-/// current remote stream when the active network's quality changes.
+/// The live streaming choices. The player reads `settings` every time it builds a stream address and refreshes any
+/// preloaded next track when quality changes; the track already playing keeps the quality it began with.
 @MainActor @Observable
 public final class StreamingSettingsModel {
     public private(set) var settings: StreamingSettings

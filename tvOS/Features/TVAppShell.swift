@@ -232,7 +232,7 @@ private struct TVSettingsView: View {
                     }
                     .jellyRowButton()
                     .accessibilityIdentifier("tv.settings.quality")
-                    Text(L10n.text("Changes apply immediately to streamed songs."))
+                    Text(L10n.text("Changes apply to the next song."))
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
                 }

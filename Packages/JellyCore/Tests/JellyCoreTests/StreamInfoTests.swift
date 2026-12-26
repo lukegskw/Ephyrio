@@ -174,13 +174,12 @@ private final class StreamInfoBackend: PlaybackBackend {
     var onEvent: (@MainActor (PlaybackEvent) -> Void)?
     struct Load: Equatable { let current: URL; let next: URL?; let autoplay: Bool }
     private(set) var loads: [Load] = []
-    private(set) var seeks: [TimeInterval] = []
-    private(set) var playCount = 0
+    private(set) var nextSets: [URL?] = []
     func load(current: URL, next: URL?, autoplay: Bool) { loads.append(.init(current: current, next: next, autoplay: autoplay)) }
-    func setNext(_ url: URL?) {}
-    func play() { playCount += 1 }
+    func setNext(_ url: URL?) { nextSets.append(url) }
+    func play() {}
     func pause() {}
-    func seek(to seconds: TimeInterval) async { seeks.append(seconds) }
+    func seek(to seconds: TimeInterval) async {}
     func stop() {}
     func emit(_ event: PlaybackEvent) { onEvent?(event) }
 }
@@ -248,7 +247,7 @@ private final class StreamInfoBackend: PlaybackBackend {
         #expect(engine.streamInfo == StreamInfo(delivery: .transcode, codec: "AAC", bitrateKbps: 128))
     }
 
-    @Test func reloadCurrentStreamForQualityChangeAppliesImmediatelyWhilePlayingOrPaused() async {
+    @Test func refreshPreloadForQualityChangeUpdatesNextTrackWithoutInterruptingCurrent() {
         let settings = StreamingSettingsModel(store: InMemoryStreamingSettings())
         let backend = StreamInfoBackend()
         let engine = PlayerEngine(
@@ -262,35 +261,17 @@ private final class StreamInfoBackend: PlaybackBackend {
             }
         )
         settings.onQualityChanged = { network in
-            if network == .wifi { engine.reloadCurrentStreamForQualityChange() }
+            if network == .wifi { engine.refreshPreloadForQualityChange() }
         }
         engine.play([track("a", container: "flac"), track("b", container: "flac")])
         backend.emit(.timeChanged(elapsed: 45, duration: 200))
-        #expect(engine.streamInfo?.delivery == .directPlay)
+        #expect(backend.loads.count == 1)
 
-        // Switching quality while playing reloads silently, seeks to the saved position, and resumes.
         settings.setQuality(.kbps192, for: .wifi)
-        await Task.yield()
-        await Task.yield()
-        #expect(engine.streamInfo == StreamInfo(delivery: .transcode, codec: "AAC", bitrateKbps: 192))
-        #expect(backend.loads.last?.current.absoluteString == "https://music.test/a/192")
-        #expect(backend.loads.last?.next?.absoluteString == "https://music.test/b/192")
-        #expect(backend.loads.last?.autoplay == false, "deferred until the silent seek completes")
-        #expect(backend.seeks == [45])
-        #expect(backend.playCount == 1)
-        #expect(engine.isPlaying)
-        #expect(engine.elapsed == 45)
 
-        // Switching quality while paused reloads paused at the same position without resuming playback.
-        engine.pause()
-        settings.setQuality(.original, for: .wifi)
-        await Task.yield()
-        await Task.yield()
-        #expect(engine.streamInfo == StreamInfo(delivery: .directPlay, codec: "FLAC"))
-        #expect(backend.loads.last?.current.absoluteString == "https://music.test/a/original")
-        #expect(backend.seeks == [45, 45])
-        #expect(backend.playCount == 1, "must stay paused")
-        #expect(!engine.isPlaying)
+        #expect(backend.loads.count == 1, "must never restart or reload the playing track")
         #expect(engine.elapsed == 45)
+        #expect(engine.streamInfo == StreamInfo(delivery: .directPlay, codec: "FLAC"))
+        #expect(backend.nextSets == [URL(string: "https://music.test/b/192")!])
     }
 }

@@ -639,7 +639,7 @@ final class AppEnvironment {
         player = engine
         streaming.onQualityChanged = { [engine, network] changedNetwork in
             guard changedNetwork == network.kind else { return }
-            engine.reloadCurrentStreamForQualityChange()
+            engine.refreshPreloadForQualityChange()
         }
         engine.setReplayGainMode(streaming.replayGain)
         streaming.onReplayGainChanged = { [engine] mode in engine.setReplayGainMode(mode) }

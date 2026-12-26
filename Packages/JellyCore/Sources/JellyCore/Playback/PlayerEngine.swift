@@ -343,45 +343,10 @@ public final class PlayerEngine {
         refreshPreload()
     }
 
-    /// Reloads the currently loaded remote stream with the latest quality settings, preserving its playback position
-    /// and play/pause state. Offline tracks stay untouched (only the preloaded next track is refreshed).
-    public func reloadCurrentStreamForQualityChange() {
-        guard let currentIndex, let track = currentTrack, !needsReload else { return }
-        if resolvedLocalURL(track) != nil {
-            refreshPreload()
-            return
-        }
-        let position = elapsed
-        let wasPlaying = isPlaying
-        let nextURL = streamURL(track)
-        let usesProgressiveOffset = position > 0.5 && nextURL.map(StreamURLBuilder.isProgressiveTranscodeURL) == true
-        let needsSilentSeek = position > 0.5 && !usesProgressiveOffset
-
-        load(
-            from: currentIndex,
-            autoplay: wasPlaying,
-            startAt: usesProgressiveOffset ? position : nil,
-            deferBackendPlay: needsSilentSeek
-        )
-
-        if needsSilentSeek {
-            // Keep the visible clock anchored at `position` while the fresh item loads and seeks there silently, so
-            // there is no brief intro blip or scrubber jump to 0:00.
-            keepsRestoredPosition = true
-            elapsed = position
-            let epoch = positionEpoch
-            Task { @MainActor [weak self] in
-                guard let self, self.positionEpoch == epoch else { return }
-                await self.backend.seek(to: position)
-                guard self.positionEpoch == epoch else { return }
-                if wasPlaying {
-                    self.keepsRestoredPosition = false
-                    if self.isPlaying {
-                        self.backend.play()
-                    }
-                }
-            }
-        }
+    /// Refreshes the preloaded next track when the active network's streaming quality changes, without interrupting
+    /// or restarting the currently playing track.
+    public func refreshPreloadForQualityChange() {
+        refreshPreload()
     }
 
     /// Recomputes the current track's baseline `streamInfo`. Used after routing changes (Chromecast connect/disconnect)
@@ -397,8 +362,7 @@ public final class PlayerEngine {
     // MARK: Loading
 
     /// Starts the first playable track at or after `index`, skipping tracks without a stream URL.
-    private func load(from index: Int, autoplay: Bool, forceReclaim: Bool = false,
-                      startAt: TimeInterval? = nil, deferBackendPlay: Bool = false) {
+    private func load(from index: Int, autoplay: Bool, forceReclaim: Bool = false, startAt: TimeInterval? = nil) {
         var candidate = index
         while queueState.items.indices.contains(candidate) {
             let track = queueState.items[candidate].track
@@ -431,7 +395,7 @@ public final class PlayerEngine {
                 if autoplay { session?.activate(forceReclaim: forceReclaim || !wasPlaying) }
                 applyNormalizationGain()
                 backend.currentTrackDuration = track.duration
-                backend.load(current: startURL, next: preloadURL(), autoplay: autoplay && !deferBackendPlay)
+                backend.load(current: startURL, next: preloadURL(), autoplay: autoplay)
                 return
             }
             error = .noStreamURL(trackID: track.id)
