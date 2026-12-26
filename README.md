@@ -18,7 +18,7 @@
 
 ## Features
 
-- **Direct play, transcoding & ReplayGain:** FLAC, ALAC, WAV, MP3, and AAC direct play, configurable HLS/AAC transcoding per network (Wi-Fi vs. cellular), ReplayGain loudness normalization (track or album), and Sleep Timer.
+- **Direct play, live quality badge, 10-band EQ, crossfade & ReplayGain:** FLAC, ALAC, WAV, MP3, and AAC direct play, configurable transcoding per network (Wi-Fi vs. cellular), live stream quality inspection badge (format, bit depth, sample rate, transcode bitrate, or offline), real-time 10-band equalizer with presets & preamp, configurable equal-power crossfade, ReplayGain loudness normalization (track or album), and Sleep Timer.
 - **Home & discovery:** Recently played (deduplicated by album), recently added albums, favorites, top artists, random albums, balanced Artist Mixes, and automatic continuous playback (Autoplay via `InstantMix`).
 - **Full library, playlists & multi-account:** Browse albums, artists, songs, playlists, genres, and favorites with sparse paging, sorting, A–Z index, Music Library filter, multiple Jellyfin accounts, and full playlist editing (reorder, remove, rename, delete).
 - **Synced lyrics (iOS, macOS, tvOS):** Fetches lyrics directly from your Jellyfin server (`GET /Audio/{id}/Lyrics`) with zero third-party network calls, line-by-line sync, scroll takeover, tap/click/select-to-seek, plain-text fallback, and offline disk cache.
@@ -27,7 +27,7 @@
 - **Casting & remote playback handoff:** Jellyfin remote session control & queue handoff to Apple TV and Mac, Chromecast audio casting (Wi-Fi/Bonjour only, no Bluetooth prompt), and AirPlay.
 - **Apple Watch companion remote:** `WatchConnectivity` remote with Now Playing, Digital Crown volume, Up Next queue, and quick library browsing.
 - **Mac workspace:** Native `NavigationSplitView` sidebar, dedicated Downloads view, sortable track `Table`, trailing queue/lyrics inspector, expanded player, drag-and-drop into queue/playlists, keyboard shortcuts, media keys, and built-in Sparkle 2 updates on the direct DMG.
-- **Apple TV experience:** Living Room Ambient full-screen mode with dominant-color artwork backdrops and synced lyrics, iPhone playback handoff receiver, focus-driven shelves, timeline seeking, queue sheet, and QR links for support/privacy.
+- **Apple TV experience:** Living Room Ambient full-screen mode with dominant-color artwork backdrops and synced lyrics, iPhone playback handoff receiver, focus-driven shelves, 10-band equalizer, crossfade, Apple TV-style hold-to-scan timeline seeking (`2×–4×`), queue sheet, and QR links for support/privacy.
 - **6 languages:** English, Brazilian Portuguese, Spanish, German, French, and Italian (system default or in-app override).
 
 ## Quick start (build from source)
