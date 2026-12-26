@@ -751,8 +751,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
     }
 
     private func looksLikeHLS(_ url: URL) -> Bool {
-        let lower = url.path.lowercased()
-        return lower.hasSuffix(".m3u8") || lower.hasSuffix(".ts") || lower.contains("/hls")
+        StreamMetrics.isHLSURL(url)
     }
 
     private func cancelEQAttachTasks() {
@@ -783,8 +782,7 @@ public final class AVQueuePlayerBackend: PlaybackBackend {
 
     private func collectMetrics(for item: AVPlayerItem) async {
         let lastEvent = item.accessLog()?.events.last
-        let uri = lastEvent?.uri?.lowercased() ?? ""
-        let isHLS = uri.contains(".m3u8") || uri.contains(".ts") || uri.contains("/hls")
+        let isHLS = StreamMetrics.isHLSURI(lastEvent?.uri)
         let isProgressiveTranscode = (item.asset as? AVURLAsset).map {
             StreamURLBuilder.isProgressiveTranscodeURL($0.url)
         } ?? false

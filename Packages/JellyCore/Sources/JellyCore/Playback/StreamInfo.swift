@@ -49,6 +49,19 @@ public struct StreamMetrics: Sendable, Equatable {
         }
     }
 
+    /// True only when a stream URL's **path** (never its hostname or query string) identifies an HLS playlist or
+    /// segment — so hostnames such as Tailscale's `*.ts.net` and query parameters like `TranscodingProtocol=hls` are
+    /// never mistaken for an active HLS transcode.
+    public static func isHLSURL(_ url: URL) -> Bool {
+        let path = url.path.lowercased()
+        return path.hasSuffix(".m3u8") || path.hasSuffix(".ts") || path.contains("/hls/") || path.hasSuffix("/hls")
+    }
+
+    public static func isHLSURI(_ raw: String?) -> Bool {
+        guard let raw, let url = URL(string: raw) else { return false }
+        return isHLSURL(url)
+    }
+
     /// A display codec for an `AudioFormatID`, or nil for a format we do not label.
     public static func codecName(for formatID: AudioFormatID) -> String? {
         switch formatID {

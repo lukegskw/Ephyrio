@@ -153,6 +153,19 @@ private func fileURL(_ name: String) -> URL {
         #expect(StreamMetrics.codecName(for: kAudioFormatOpus) == "OPUS")
         #expect(StreamMetrics.codecName(for: 0xDEAD) == nil)
     }
+
+    @Test func detectsHLSFromPathOnlyNeverFromHostnameOrQuery() {
+        // Tailscale `*.ts.net` hostnames and universal-endpoint query params must never be misclassified as HLS.
+        #expect(!StreamMetrics.isHLSURI("https://jellyfin.tail1234.ts.net/Audio/abc/universal?TranscodingProtocol=hls&TranscodingContainer=ts"))
+        #expect(!StreamMetrics.isHLSURI("https://music.example.ts.net/Audio/abc/stream.flac"))
+        #expect(!StreamMetrics.isHLSURI(nil))
+        #expect(!StreamMetrics.isHLSURI(""))
+
+        // Real HLS playlists and transport-stream segments in the path must be detected.
+        #expect(StreamMetrics.isHLSURI("https://jellyfin.tail1234.ts.net/Audio/abc/main.m3u8?ApiKey=tok"))
+        #expect(StreamMetrics.isHLSURI("https://jellyfin.example.com/Audio/abc/hls1/main/0.ts?ApiKey=tok"))
+        #expect(StreamMetrics.isHLSURI("https://jellyfin.example.com/Audio/abc/hls/segment"))
+    }
 }
 
 @MainActor
