@@ -127,6 +127,7 @@ def deliver_target(target, skip_metadata:, skip_screenshots:, skip_creative_asse
     UI.user_error!("edit_live cannot be used together with screenshot or creative asset uploads (both require an editable App Store version).")
   end
 
+  sync_shots = truthy?(options[:sync_screenshots])
   deliver_args = {
     api_key: load_asc_api_key,
     app_identifier: APP_IDENTIFIER,
@@ -136,7 +137,8 @@ def deliver_target(target, skip_metadata:, skip_screenshots:, skip_creative_asse
     skip_binary_upload: true,
     skip_metadata: skip_metadata,
     skip_screenshots: skip_screenshots,
-    overwrite_screenshots: !skip_screenshots,
+    overwrite_screenshots: !skip_screenshots && !sync_shots,
+    sync_screenshots: !skip_screenshots && sync_shots,
     submit_for_review: false,
     force: true,
     run_precheck_before_submit: false,
