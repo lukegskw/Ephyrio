@@ -1649,47 +1649,6 @@
         }
       }
     },
-    "A lower quality uses less data; the server converts the song. A change applies from the next song that starts.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine niedrigere Qualität verbraucht weniger Daten; der Server konvertiert den Titel. Änderungen gelten ab dem nächsten Titel."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A lower quality uses less data; the server converts the song. A change applies from the next song that starts."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una calidad menor usa menos datos; el servidor convierte la canción. El cambio se aplica a partir de la siguiente canción."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une qualité inférieure utilise moins de données ; le serveur convertit le morceau. Le changement s’applique au morceau suivant."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una qualità inferiore usa meno dati; il server converte il brano. La modifica si applica dal brano successivo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma qualidade menor usa menos dados; o servidor converte a música. A alteração vale a partir da próxima música."
-          }
-        }
-      }
-    },
     "A server answered, but it doesn't look like Jellyfin.": {
       "extractionState": "manual",
       "localizations": {
@@ -4620,88 +4579,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alterar"
-          }
-        }
-      }
-    },
-    "Changes apply to the next song that starts.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Änderungen gelten ab dem nächsten Titel."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes apply to the next song that starts."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los cambios se aplican a partir de la siguiente canción."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les changements s’appliquent au morceau suivant."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le modifiche si applicano dal brano successivo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As alterações valem a partir da próxima música."
-          }
-        }
-      }
-    },
-    "Changes apply to the next song.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Änderungen gelten für den nächsten Titel."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes apply to the next song."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los cambios se aplican a la siguiente canción."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les changements s’appliquent au morceau suivant."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le modifiche si applicano al brano successivo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As alterações valem para a próxima música."
           }
         }
       }
@@ -26680,6 +26557,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toque para esquerda ou direita para avançar 10 segundos, ou segure para 2× a 4×"
+          }
+        }
+      }
+    },
+    "A lower quality uses less data; the server converts the song.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine niedrigere Qualität verbraucht weniger Daten; der Server konvertiert den Titel."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A lower quality uses less data; the server converts the song."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una calidad menor usa menos datos; el servidor convierte la canción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une qualité inférieure utilise moins de données ; le serveur convertit le morceau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una qualità inferiore consuma meno dati; il server converte il brano."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma qualidade menor usa menos dados; o servidor converte a música."
+          }
+        }
+      }
+    },
+    "Changes apply immediately to streamed songs.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderungen gelten sofort für gestreamte Titel."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes apply immediately to streamed songs."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios se aplican de inmediato a las canciones en streaming."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modifications s'appliquent immédiatement aux morceaux en streaming."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modifiche si applicano subito ai brani in streaming."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As alterações valem imediatamente para músicas em streaming."
           }
         }
       }

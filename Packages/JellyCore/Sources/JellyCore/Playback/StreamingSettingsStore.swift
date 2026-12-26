@@ -38,12 +38,13 @@ public final class InMemoryStreamingSettings: StreamingSettingsStore, @unchecked
     public func save(_ settings: StreamingSettings) { lock.withLock { value = settings } }
 }
 
-/// The live streaming choices. The player reads `settings` every time it builds a stream address, so a change in
-/// Settings applies to the next track that starts; the track already playing keeps the quality it began with.
+/// The live streaming choices. The player reads `settings` every time it builds a stream address and reloads the
+/// current remote stream when the active network's quality changes.
 @MainActor @Observable
 public final class StreamingSettingsModel {
     public private(set) var settings: StreamingSettings
     @ObservationIgnored private let store: any StreamingSettingsStore
+    @ObservationIgnored public var onQualityChanged: (@MainActor (NetworkKind) -> Void)?
     @ObservationIgnored public var onReplayGainChanged: (@MainActor (ReplayGainMode) -> Void)?
     @ObservationIgnored public var onCrossfadeChanged: (@MainActor (Int) -> Void)?
     @ObservationIgnored public var onEqualizerChanged: (@MainActor (EqualizerSettings) -> Void)?
@@ -60,11 +61,15 @@ public final class StreamingSettingsModel {
     public var equalizer: EqualizerSettings { settings.equalizer }
 
     public func setQuality(_ quality: StreamQuality, for network: NetworkKind) {
+        let previous = settings.quality(for: network)
         switch network {
         case .wifi: settings.wifi = quality
         case .cellular: settings.cellular = quality
         }
         store.save(settings)
+        if previous != quality {
+            onQualityChanged?(network)
+        }
     }
 
     public func setDownloadQuality(_ quality: StreamQuality) {

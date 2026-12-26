@@ -133,7 +133,7 @@ struct SettingsView: View {
                 } header: {
                     Text(L10n.text("Streaming quality"))
                 } footer: {
-                    Text(L10n.text("A lower quality uses less data; the server converts the song. A change applies from the next song that starts."))
+                    Text(L10n.text("A lower quality uses less data; the server converts the song."))
                 }
                 .listRowBackground(Theme.ink2)
 

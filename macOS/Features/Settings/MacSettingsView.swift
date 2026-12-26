@@ -139,7 +139,7 @@ struct MacSettingsView: View {
             }
             Section(L10n.text("Streaming quality")) {
                 quality(L10n.text("Wi-Fi / Ethernet"), network: .wifi)
-                                Text(L10n.text("Changes apply to the next song that starts."))
+                                Text(L10n.text("Changes apply immediately to streamed songs."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section(L10n.text("Downloads")) {

@@ -7,15 +7,17 @@ import JellyCore
     @Test func streamQualityBadgeFormatsVerifiedLosslessAndCompactVariants() {
         let verified = StreamInfo(delivery: .directPlay, codec: "FLAC", bitrateKbps: 2_304,
                                   sampleRateHz: 96_000, bitDepth: 24, isVerified: true)
-        #expect(StreamQualityBadge(info: verified).badgeText == "FLAC · 24-bit / 96 kHz · Direct Play")
-        #expect(StreamQualityBadge(info: verified, compact: true).badgeText == "FLAC · Direct Play")
+        #expect(StreamQualityBadge(info: verified).badgeText == "FLAC · 24-bit / 96 kHz")
+        #expect(StreamQualityBadge(info: verified, compact: true).badgeText == "FLAC")
         let transcode = StreamInfo(delivery: .transcode, codec: "AAC", bitrateKbps: 192)
         #expect(StreamQualityBadge(info: transcode).badgeText == "AAC 192 kbps · Transcode")
         let directMP3 = StreamInfo(delivery: .directPlay, codec: "MP3", bitrateKbps: 320, sampleRateHz: 44_100, isVerified: true)
-        #expect(StreamQualityBadge(info: directMP3).badgeText == "MP3 · Direct Play")
+        #expect(StreamQualityBadge(info: directMP3).badgeText == "MP3")
         let offline = StreamInfo(delivery: .offline, codec: "FLAC", sampleRateHz: 44_100, bitDepth: 16)
         #expect(StreamQualityBadge(info: offline).badgeText == "FLAC · 16-bit / 44.1 kHz · Offline")
+        #expect(StreamQualityBadge(info: offline, compact: true).badgeText == "FLAC · Offline")
         #expect(StreamQualityBadge(info: StreamInfo(delivery: .offline)).badgeText == "Offline")
+        #expect(StreamQualityBadge(info: StreamInfo(delivery: .directPlay)).badgeText == "Direct Play")
     }
 
     @Test func equalizerAndCrossfadeCopyFormatCleanly() {

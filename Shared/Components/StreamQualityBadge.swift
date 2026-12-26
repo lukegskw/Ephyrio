@@ -67,11 +67,17 @@ struct StreamQualityBadge: View {
 
     @MainActor var badgeText: String {
         let format = info.compactFormatLabel
+        let showDelivery = info.delivery != .directPlay
         let delivery = info.delivery.displayName
+        var parts: [String] = []
+        if !format.isEmpty { parts.append(format) }
         if !compact, info.isLossless, let tech = info.technicalSummary {
-            return format.isEmpty ? "\(tech) · \(delivery)" : "\(format) · \(tech) · \(delivery)"
+            parts.append(tech)
         }
-        return format.isEmpty ? delivery : "\(format) · \(delivery)"
+        if showDelivery || parts.isEmpty {
+            parts.append(delivery)
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var iconName: String {

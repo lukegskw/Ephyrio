@@ -637,6 +637,10 @@ final class AppEnvironment {
             return builder.url(for: track, quality: quality, preferProgressiveTranscode: streaming.equalizer.isEnabled)
         }
         player = engine
+        streaming.onQualityChanged = { [engine, network] changedNetwork in
+            guard changedNetwork == network.kind else { return }
+            engine.reloadCurrentStreamForQualityChange()
+        }
         engine.setReplayGainMode(streaming.replayGain)
         streaming.onReplayGainChanged = { [engine] mode in engine.setReplayGainMode(mode) }
         engine.setCrossfadeDuration(TimeInterval(streaming.crossfadeSeconds))
